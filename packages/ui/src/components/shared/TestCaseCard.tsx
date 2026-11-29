@@ -52,6 +52,16 @@ export default function TestCaseCard({ testCase, showSteps, runId }: TestCaseCar
   const [isExpanded, setIsExpanded] = useState(false);
   const [isLoadingDetails, setIsLoadingDetails] = useState(false);
   const [detailedCase, setDetailedCase] = useState<TestCase>(testCase);
+
+  const hasDetails = Boolean(
+    (detailedCase.steps && detailedCase.steps.length > 0) ||
+    (detailedCase.errors && detailedCase.errors.length > 0) ||
+    (detailedCase.stdout && detailedCase.stdout.length > 0) ||
+    (detailedCase.stderr && detailedCase.stderr.length > 0) ||
+    (detailedCase.attachments && detailedCase.attachments.length > 0) ||
+    (detailedCase.annotations && detailedCase.annotations.length > 0) ||
+    (detailedCase.failedAttempts && detailedCase.failedAttempts.length > 0)
+  );
   const isFlaky = isFlakyTest(testCase);
   const effectiveStatus = isFlaky ? 'flaky' : testCase.status;
   const config = statusConfig[effectiveStatus];
@@ -152,7 +162,7 @@ export default function TestCaseCard({ testCase, showSteps, runId }: TestCaseCar
   const statusIcons = {
     passed: (
       <svg
-        className="h-3 w-3"
+        className="size-3"
         fill="none"
         viewBox="0 0 24 24"
         stroke="currentColor"
@@ -163,7 +173,7 @@ export default function TestCaseCard({ testCase, showSteps, runId }: TestCaseCar
     ),
     failed: (
       <svg
-        className="h-3 w-3"
+        className="size-3"
         fill="none"
         viewBox="0 0 24 24"
         stroke="currentColor"
@@ -174,7 +184,7 @@ export default function TestCaseCard({ testCase, showSteps, runId }: TestCaseCar
     ),
     skipped: (
       <svg
-        className="h-3 w-3"
+        className="size-3"
         fill="none"
         viewBox="0 0 24 24"
         stroke="currentColor"
@@ -185,7 +195,7 @@ export default function TestCaseCard({ testCase, showSteps, runId }: TestCaseCar
     ),
     timedOut: (
       <svg
-        className="h-3 w-3"
+        className="size-3"
         fill="none"
         viewBox="0 0 24 24"
         stroke="currentColor"
@@ -200,7 +210,7 @@ export default function TestCaseCard({ testCase, showSteps, runId }: TestCaseCar
     ),
     interrupted: (
       <svg
-        className="h-3 w-3"
+        className="size-3"
         fill="none"
         viewBox="0 0 24 24"
         stroke="currentColor"
@@ -215,7 +225,7 @@ export default function TestCaseCard({ testCase, showSteps, runId }: TestCaseCar
     ),
     flaky: (
       <svg
-        className="h-3 w-3"
+        className="size-3"
         fill="none"
         viewBox="0 0 24 24"
         stroke="currentColor"
@@ -236,29 +246,29 @@ export default function TestCaseCard({ testCase, showSteps, runId }: TestCaseCar
       className={`rounded-md shadow-sm ring-1 ring-black/5 dark:ring-white/10 ${config.bg} transition-all duration-200 hover:shadow-md`}
     >
       <div
-        className="cursor-pointer hover:bg-surface-100/50 dark:hover:bg-surface-200/30 rounded-md transition-colors"
-        onClick={handleToggle}
+        className={`${hasDetails ? 'cursor-pointer ' : ''}rounded-md transition-colors hover:bg-surface-100/50 dark:hover:bg-surface-200/30`}
+        onClick={hasDetails ? handleToggle : undefined}
       >
         <div className="flex items-center justify-between px-3 py-2">
           {/* Left side */}
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex min-w-0 items-center gap-2.5">
             {/* Status indicator */}
             <span
-              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${config.dot}`}
+              className={`flex size-5 shrink-0 items-center justify-center rounded-full ${config.dot}`}
             >
               {statusIcons[effectiveStatus]}
             </span>
 
             {/* Test name */}
-            <span className="text-sm font-medium text-text-ink dark:text-text-on-primary truncate">
+            <span className="truncate text-sm font-medium text-text-ink dark:text-text-on-primary">
               {testCase.title}
             </span>
           </div>
 
           {/* Right side */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex shrink-0 items-center gap-2">
             <span
-              className={`hidden sm:inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${config.dot}`}
+              className={`hidden items-center rounded-full px-2 py-0.5 text-xs font-semibold sm:inline-flex ${config.dot}`}
             >
               {effectiveStatus === 'timedOut'
                 ? 'Timed Out'
@@ -268,65 +278,67 @@ export default function TestCaseCard({ testCase, showSteps, runId }: TestCaseCar
             </span>
             {testCase.attempts && testCase.attempts > 1 && (
               <span
-                className="hidden sm:inline-flex items-center rounded-full bg-surface-200/80 text-text-body-mid ring-1 ring-border-default px-2 py-0.5 text-xs font-semibold dark:bg-surface-200/50 dark:text-text-muted dark:ring-surface-200"
+                className="hidden items-center rounded-full bg-surface-200/80 px-2 py-0.5 text-xs font-semibold text-text-body-mid ring-1 ring-border-default sm:inline-flex dark:bg-surface-200/50 dark:text-text-muted dark:ring-surface-200"
                 title={`Retried ${testCase.attempts - 1} time${testCase.attempts - 1 === 1 ? '' : 's'}`}
               >
                 {testCase.attempts - 1} {testCase.attempts - 1 === 1 ? 'Retry' : 'Retries'}
               </span>
             )}
-            <span className="text-xs font-medium text-text-body-mid dark:text-text-muted tabular-nums">
+            <span className="text-xs font-medium text-text-body-mid tabular-nums dark:text-text-muted">
               {formatDuration(
                 testCase.steps && testCase.steps.length > 0
                   ? testCase.steps.reduce((acc, step) => acc + (step.duration || 0), 0)
                   : testCase.duration
               )}
             </span>
-            <button
-              className="rounded p-1 text-text-body-mid hover:bg-surface-100 dark:hover:bg-surface-200 hover:text-text-ink dark:hover:text-text-on-primary transition-colors flex items-center justify-center"
-              title={isExpanded ? 'Hide details' : 'Show details'}
-              onClick={(e) => {
-                e.stopPropagation();
-                handleToggle();
-              }}
-            >
-              {isLoadingDetails ? (
-                <svg
-                  className="h-4 w-4 animate-spin text-text-body-mid"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                >
-                  <circle
-                    className="opacity-25"
-                    cx="12"
-                    cy="12"
-                    r="10"
+            {hasDetails && (
+              <button
+                className="flex items-center justify-center rounded p-1 text-text-body-mid transition-colors hover:bg-surface-100 hover:text-text-ink dark:hover:bg-surface-200 dark:hover:text-text-on-primary"
+                title={isExpanded ? 'Hide details' : 'Show details'}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleToggle();
+                }}
+              >
+                {isLoadingDetails ? (
+                  <svg
+                    className="size-4 animate-spin text-text-body-mid"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                  >
+                    <circle
+                      className="opacity-25"
+                      cx="12"
+                      cy="12"
+                      r="10"
+                      stroke="currentColor"
+                      strokeWidth="4"
+                    />
+                    <path
+                      className="opacity-75"
+                      fill="currentColor"
+                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                    />
+                  </svg>
+                ) : (
+                  <svg
+                    className={`size-4 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}
+                    fill="none"
+                    viewBox="0 0 24 24"
                     stroke="currentColor"
-                    strokeWidth="4"
-                  />
-                  <path
-                    className="opacity-75"
-                    fill="currentColor"
-                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                  />
-                </svg>
-              ) : (
-                <svg
-                  className={`h-4 w-4 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                >
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                </svg>
-              )}
-            </button>
+                    strokeWidth={2}
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                  </svg>
+                )}
+              </button>
+            )}
           </div>
         </div>
 
         {/* Tags row */}
         {testCase.tags && testCase.tags.length > 0 && (
-          <div className="flex items-center gap-1.5 px-3 pb-2 flex-wrap">
+          <div className="flex flex-wrap items-center gap-1.5 px-3 pb-2">
             {testCase.tags.map((tag) => {
               const color = getTagColor(tag);
               return (
@@ -343,9 +355,9 @@ export default function TestCaseCard({ testCase, showSteps, runId }: TestCaseCar
       </div>
 
       {/* Hidden Detail Section */}
-      {isExpanded && (
+      {hasDetails && isExpanded && (
         <div className="border-t border-border-default">
-          <div className="px-3 py-3">
+          <div className="p-3">
             <TestCaseDetail testCase={detailedCase} showSteps={showSteps} />
           </div>
         </div>

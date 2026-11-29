@@ -344,11 +344,8 @@ export default function StepCategoryTrend({
       cols.push({
         key: cat.key,
         header: (
-          <span className="flex items-center gap-1.5 justify-end">
-            <span
-              className="h-2 w-2 rounded-full shrink-0"
-              style={{ backgroundColor: cat.color }}
-            />
+          <span className="flex items-center justify-end gap-1.5">
+            <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: cat.color }} />
             <span>{cat.label}</span>
           </span>
         ),
@@ -394,7 +391,7 @@ export default function StepCategoryTrend({
       align: 'right',
       cell: (row) =>
         row.hasStepData ? (
-          <span className="font-bold tabular-nums text-text-ink dark:text-text-on-primary">
+          <span className="font-bold text-text-ink tabular-nums dark:text-text-on-primary">
             {row.totalSteps}
           </span>
         ) : (
@@ -406,10 +403,14 @@ export default function StepCategoryTrend({
     return cols;
   }, [viewMode]);
 
+  if (!hasAnyStepData) {
+    return null;
+  }
+
   return (
-    <section className="rounded-md border border-border-default bg-surface-50 p-5 shadow-xs space-y-6">
+    <section className="space-y-6 rounded-md border border-border-default bg-surface-50 p-5 shadow-xs">
       {/* Header & Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
             <h2 className="text-lg font-bold text-text-ink dark:text-text-on-primary">
@@ -426,7 +427,7 @@ export default function StepCategoryTrend({
         {/* View Mode Toggle */}
         <div
           ref={viewModeContainerRef}
-          className="relative inline-flex items-center rounded-lg border border-border-default bg-surface-100 dark:bg-surface-950/70 p-0.5 text-xs font-semibold shrink-0 shadow-2xs"
+          className="relative inline-flex shrink-0 items-center rounded-lg border border-border-default bg-surface-100 p-0.5 text-xs font-semibold shadow-2xs dark:bg-surface-950/70"
         >
           {/* Sliding Active Pill Indicator */}
           <div
@@ -437,7 +438,7 @@ export default function StepCategoryTrend({
               height: `${viewModeIndicator.height}px`,
               opacity: viewModeIndicator.opacity,
             }}
-            className="pointer-events-none absolute left-0 top-0 rounded-md bg-canvas shadow-xs ring-1 ring-border-default/80 dark:bg-surface-200 dark:ring-1 dark:ring-white/20 dark:shadow-md transition-all duration-250 ease-[cubic-bezier(0.2,0,0,1)]"
+            className="pointer-events-none absolute top-0 left-0 rounded-md bg-canvas shadow-xs ring-1 ring-border-default/80 transition-all duration-250 ease-[cubic-bezier(0.2,0,0,1)] dark:bg-surface-200 dark:shadow-md dark:ring-1 dark:ring-white/20"
           />
 
           <button
@@ -446,10 +447,10 @@ export default function StepCategoryTrend({
             }}
             type="button"
             onClick={() => setViewMode('percent')}
-            className={`relative z-10 px-3 py-1 text-xs font-semibold rounded-md transition-colors duration-150 cursor-pointer ${
+            className={`relative z-10 cursor-pointer rounded-md px-3 py-1 text-xs font-semibold transition-colors duration-150 ${
               viewMode === 'percent'
                 ? 'text-text-ink dark:text-text-on-primary'
-                : 'text-text-body-mid hover:text-text-ink hover:bg-surface-200/40 dark:text-text-muted dark:hover:text-text-on-primary'
+                : 'text-text-body-mid hover:bg-surface-200/40 hover:text-text-ink dark:text-text-muted dark:hover:text-text-on-primary'
             }`}
           >
             % Normalized
@@ -460,10 +461,10 @@ export default function StepCategoryTrend({
             }}
             type="button"
             onClick={() => setViewMode('count')}
-            className={`relative z-10 px-3 py-1 text-xs font-semibold rounded-md transition-colors duration-150 cursor-pointer ${
+            className={`relative z-10 cursor-pointer rounded-md px-3 py-1 text-xs font-semibold transition-colors duration-150 ${
               viewMode === 'count'
                 ? 'text-text-ink dark:text-text-on-primary'
-                : 'text-text-body-mid hover:text-text-ink hover:bg-surface-200/40 dark:text-text-muted dark:hover:text-text-on-primary'
+                : 'text-text-body-mid hover:bg-surface-200/40 hover:text-text-ink dark:text-text-muted dark:hover:text-text-on-primary'
             }`}
           >
             Step Count
@@ -474,9 +475,9 @@ export default function StepCategoryTrend({
       {/* Recharts Stacked Bar Trend Chart or Empty State */}
       {!hasAnyStepData ? (
         <div className="flex h-72 flex-col items-center justify-center rounded-md border border-dashed border-border-default bg-surface-100/50 p-6 text-center">
-          <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-surface-200 text-text-muted">
+          <div className="mx-auto mb-2 flex size-10 items-center justify-center rounded-full bg-surface-200 text-text-muted">
             <svg
-              className="h-5 w-5 text-text-body-mid dark:text-text-muted"
+              className="size-5 text-text-body-mid dark:text-text-muted"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -510,10 +511,10 @@ export default function StepCategoryTrend({
             onToggle={(e) => setIsTableOpen(e.currentTarget.open)}
             className="group overflow-hidden rounded-md border border-border-default bg-surface-100/40 transition-colors"
           >
-            <summary className="flex cursor-pointer select-none items-center justify-between p-3 text-xs font-semibold text-text-ink transition-colors hover:bg-surface-100 dark:text-text-on-primary">
+            <summary className="flex cursor-pointer items-center justify-between p-3 text-xs font-semibold text-text-ink transition-colors select-none hover:bg-surface-100 dark:text-text-on-primary">
               <div className="flex items-center gap-2">
                 <svg
-                  className={`h-4 w-4 text-text-body-mid transition-transform duration-200 ${
+                  className={`size-4 text-text-body-mid transition-transform duration-200 ${
                     isTableOpen ? 'rotate-90' : ''
                   }`}
                   fill="none"

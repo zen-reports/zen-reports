@@ -1,0 +1,58 @@
+{
+  "name": "@zen-reports/zen-reporter-vitest",
+  "version": "1.0.0-dev",
+  "type": "module",
+  "description": "Beautiful test execution reports for Vitest",
+  "main": "dist/reporter.cjs",
+  "module": "dist/reporter.js",
+  "types": "dist/reporter.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/reporter.d.ts",
+      "import": "./dist/reporter.js",
+      "require": "./dist/reporter.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "author": {
+    "name": "Arpan Patelia",
+    "email": "arpan.is@gmail.com"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": "^22.5.0 || ^24.0.0 || ^26.0.0"
+  },
+  "scripts": {
+    "build:reporter": "vite build --config vite.reporter.config.ts && tsc -p tsconfig.lib.json",
+    "build:template": "node scripts/copy-template.mjs",
+    "build": "mkdir -p dist && npm run build:template && npm run build:reporter"
+  },
+  "dependencies": {
+    "@zen-reports/zen-cli": "^1.0.0-dev",
+    "@zen-reports/zen-core": "^1.0.0-dev",
+    "picocolors": "^1.1.1"
+  },
+  "peerDependencies": {
+    "@duckdb/node-api": ">=2.0.0-r.1",
+    "vitest": ">=3.0.0"
+  },
+  "peerDependenciesMeta": {
+    "vitest": {
+      "optional": true
+    },
+    "@duckdb/node-api": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@vitest/ui": "^5.1.2",
+    "@zen-reports/zen-ui": "^1.0.0-dev",
+    "typescript": "^6.0.3",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.2"
+  }
+}
