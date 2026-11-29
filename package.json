@@ -23,6 +23,7 @@
   "scripts": {
     "dev": "npm run dev:playwright",
     "dev:playwright": "npm run build:core && npm run build:cli && cross-env ZEN_REPORT_DIR=packages/reporter-playwright/zen-report npm run dev -w @zen-reports/zen-ui",
+    "dev:vitest": "npm run build:core && npm run build:cli && cross-env ZEN_REPORT_DIR=packages/reporter-vitest/zen-report npm run dev -w @zen-reports/zen-ui",
     "build:core": "npm run build -w @zen-reports/zen-core",
     "build:cli": "npm run build -w @zen-reports/zen-cli",
     "build:ui": "npm run build -w @zen-reports/zen-ui",
@@ -33,6 +34,7 @@
     "test": "npm test -w @zen-reports/zen-reporter-playwright",
     "test:vitest": "npm exec -w @zen-reports/zen-reporter-vitest -- vitest run",
     "show": "npm run build:cli && node packages/cli/bin/zen-reporter.js show",
+    "show:vitest": "npm run build:cli && cd packages/reporter-vitest && node ../../packages/cli/bin/zen-reporter.js show",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "lint:unused": "npx tsc --noEmit --noUnusedLocals --noUnusedParameters",
