@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { getOsName, getPlaywrightVersion, getZenReporterVersion } from '../packages/cli/src/system';
+import { getOsName, getPlaywrightVersion, getZenReporterVersion } from '../../cli/src/system';
 
 test.describe('System Diagnostics & Shared Utilities Tests', () => {
   test('getOsName returns a non-empty string', () => {

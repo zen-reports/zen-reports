@@ -39,7 +39,3 @@ Thumbs.db
 
 # Log files
 logs/*.log
-
-# Package build output
-arpanp-zen-core-*.tgz
-zen-reports-zen-reporter-*.tgz

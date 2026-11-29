@@ -13,8 +13,13 @@ const __dirname = dirname(__filename);
 // Monorepo root is two levels up from packages/ui
 const MONOREPO_ROOT = resolve(__dirname, '../..');
 
-// Default report output directory (e.g. <root>/zen-report)
-const REPORT_DIR = resolve(MONOREPO_ROOT, process.env.PW_REPORTER_OUTPUT || 'zen-report');
+// Default report output directory (e.g. <root>/packages/reporter-playwright/zen-report)
+const REPORT_DIR = resolve(
+  MONOREPO_ROOT,
+  process.env.ZEN_REPORT_DIR ||
+    process.env.PW_REPORTER_OUTPUT ||
+    'packages/reporter-playwright/zen-report'
+);
 
 // Dev server middleware that serves report.json, history.json, attachments, and historical run APIs during `npm run dev`
 const serveReportAssets: Plugin = {

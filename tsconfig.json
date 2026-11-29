@@ -18,6 +18,11 @@
       "@zen-reports/zen-core": ["./packages/core/src/index.ts"]
     }
   },
-  "include": ["tests/**/*.ts", "*.config.ts", "*.config.mjs"],
+  "include": [
+    "packages/reporter-playwright/tests/**/*.ts",
+    "packages/reporter-playwright/*.config.ts",
+    "*.config.ts",
+    "*.config.mjs"
+  ],
   "exclude": ["node_modules"]
 }

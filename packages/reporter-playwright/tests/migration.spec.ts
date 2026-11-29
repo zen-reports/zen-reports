@@ -2,8 +2,8 @@
 import { expect, test } from '@playwright/test';
 import * as fs from 'fs';
 import * as path from 'path';
-import { migrateJsonlToSqlite } from '../packages/cli/src/history/migration';
-import { SqliteHistoryStore } from '../packages/cli/src/history/SqliteHistoryStore';
+import { migrateJsonlToSqlite } from '../../cli/src/history/migration';
+import { SqliteHistoryStore } from '../../cli/src/history/SqliteHistoryStore';
 
 test.describe('JSONL to SQLite Migration Tests', () => {
   function createSampleJsonl(filePath: string, runId: string, runName: string) {

@@ -48,7 +48,7 @@ test.describe('CryptoUtils Performance Optimizations Tests', () => {
 
 test.describe('Range Selection Parser Tests', () => {
   test('parses single numbers, lists, ranges and "all"', async () => {
-    const { parseRangeSelection } = await import('../packages/cli/bin/commands/history.js');
+    const { parseRangeSelection } = await import('../../cli/bin/commands/history.js');
 
     expect(parseRangeSelection('', 10)).toEqual([]);
     expect(parseRangeSelection('all', 5)).toEqual([1, 2, 3, 4, 5]);
@@ -69,8 +69,7 @@ test.describe('Range Selection Parser Tests', () => {
 
 test.describe('Markdown Summary Generator Tests', () => {
   test('generates markdown summary with environment info strip', async () => {
-    const { generateMarkdownSummaryFromReport } =
-      await import('../packages/cli/bin/commands/summary.js');
+    const { generateMarkdownSummaryFromReport } = await import('../../cli/bin/commands/summary.js');
 
     const reportData = {
       testRun: {
@@ -106,8 +105,7 @@ test.describe('Markdown Summary Generator Tests', () => {
   });
 
   test('omits environment info strip gracefully when metadata is missing', async () => {
-    const { generateMarkdownSummaryFromReport } =
-      await import('../packages/cli/bin/commands/summary.js');
+    const { generateMarkdownSummaryFromReport } = await import('../../cli/bin/commands/summary.js');
 
     const reportData = {
       testRun: {

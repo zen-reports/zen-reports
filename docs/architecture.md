@@ -6,8 +6,10 @@ lint/test/format scripts, and the Playwright test configuration. All runtime cod
 ```text
 zen-reports/
 ├── package.json               # Monorepo root (npm workspaces: packages/*)
-├── playwright.config.ts       # Playwright config for the repo's own test suite
-├── tests/                     # Playwright specs for Zen Reporter itself
+├── packages/
+│   └── reporter-playwright/
+│       ├── playwright.config.ts  # Playwright config for the reporter test suite
+│       └── tests/                # Playwright specs for Zen Reporter itself
 ├── zen-report/                # Generated self-contained report bundle output
 └── packages/
     ├── core/                  # @zen-reports/zen-core                → see [core](packages/core.md)

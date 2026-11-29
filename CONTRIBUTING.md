@@ -57,5 +57,5 @@ Prefer these package scripts over invoking `tsc`/`vite`/`prettier` directly.
 
 ## Testing
 
-- The repo's own test suite uses **Playwright only** (`tests/`). No other test runner is configured.
+- The repo's own Playwright test suite lives in `packages/reporter-playwright/tests/`.
 - ⚠️ Some tests **intentionally** fail or time out to produce realistic failure fixtures for the reporter output. Do not attempt to "fix" them.
