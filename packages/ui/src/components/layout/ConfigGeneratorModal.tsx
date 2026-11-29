@@ -63,7 +63,7 @@ interface ConfigState {
 function ModifiedDot() {
   return (
     <span
-      className="inline-block w-1.5 h-1.5 rounded-full bg-accent-blue shrink-0"
+      className="inline-block size-1.5 shrink-0 rounded-full bg-accent-blue"
       title="Modified from active configuration"
     />
   );
@@ -457,7 +457,6 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
         const histObj: Record<string, unknown> = {
           mode: 'remote',
           serverUrl: serverUrl.trim() || '<ENTER_SERVER_URL>',
-          projectId: projectId.trim() || '<ENTER_PROJECT_ID>',
         };
         if (runId) histObj.runId = runId;
         if (!fallbackToLocal) histObj.fallbackToLocal = false;
@@ -609,7 +608,6 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
     // History
     if (historyMode === 'remote') {
       const isMissingServerUrl = !serverUrl.trim();
-      const isMissingProjectId = !projectId.trim();
 
       lines.push({ text: `        history: {`, isChanged: isHistoryModeChanged });
       lines.push({ text: `          mode: 'remote',`, isChanged: isHistoryModeChanged });
@@ -621,12 +619,6 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
       });
       lines.push({
         text: `          apiKey: process.env.ZEN_REPORTER_API_KEY,`,
-        isChanged: isHistoryModeChanged,
-      });
-      lines.push({
-        text: isMissingProjectId
-          ? `          projectId: '<ENTER_PROJECT_ID>', // TODO: Replace with your project ID`
-          : `          projectId: '${projectId.trim()}',`,
         isChanged: isHistoryModeChanged,
       });
       if (runId) {
@@ -722,7 +714,6 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
     consoleProgress,
     openAutomatically,
     serverUrl,
-    projectId,
     runId,
     fallbackToLocal,
     timeoutMs,
@@ -769,7 +760,7 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
       title={
         <div className="flex items-center gap-2">
           <svg
-            className="h-5 w-5 text-accent-blue shrink-0"
+            className="size-5 shrink-0 text-accent-blue"
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -785,7 +776,7 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
       }
       subtitle={
         totalChangedCount > 0 ? (
-          <span className="text-accent-blue font-medium">
+          <span className="font-medium text-accent-blue">
             {totalChangedCount} setting{totalChangedCount > 1 ? 's' : ''} modified from active
             configuration (highlighted in preview)
           </span>
@@ -797,42 +788,42 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
         <div className="flex items-center gap-2 select-none">
           {totalChangedCount > 0 ? (
             <>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-accent-blue/15 text-accent-blue border border-accent-blue/30">
-                <span className="w-1.5 h-1.5 rounded-full bg-accent-blue animate-pulse" />
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-accent-blue/30 bg-accent-blue/15 px-2.5 py-0.5 text-[11px] font-medium text-accent-blue">
+                <span className="size-1.5 animate-pulse rounded-full bg-accent-blue" />
                 <span>Modified configuration</span>
               </span>
               <button
                 type="button"
                 onClick={handleResetAll}
-                className="text-xs font-semibold text-accent-blue hover:underline cursor-pointer px-2.5 py-1 rounded bg-accent-blue/10 border border-accent-blue/20 transition-colors"
+                className="cursor-pointer rounded border border-accent-blue/20 bg-accent-blue/10 px-2.5 py-1 text-xs font-semibold text-accent-blue transition-colors hover:underline"
               >
                 Reset all
               </button>
             </>
           ) : (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-surface-200/50 dark:bg-surface-950 text-text-body-mid dark:text-text-muted border border-border-default/70">
-              <span className="w-1.5 h-1.5 rounded-full bg-success-500" />
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-border-default/70 bg-surface-200/50 px-2.5 py-0.5 text-[11px] font-medium text-text-body-mid dark:bg-surface-950 dark:text-text-muted">
+              <span className="size-1.5 rounded-full bg-success-500" />
               <span>Active configuration</span>
             </span>
           )}
         </div>
       }
       maxWidthClass="max-w-5xl lg:max-w-6xl"
-      maxHeightClass="max-h-[92vh]"
+      maxHeightClass="max-h-[95vh]"
     >
-      <div className="flex flex-col lg:flex-row gap-5 h-full min-h-0">
+      <div className="flex h-full min-h-0 flex-col gap-5 lg:flex-row">
         {/* Left column: Visual Form Controls */}
-        <div className="w-full lg:w-[48%] space-y-2 text-xs shrink-0">
+        <div className="w-full shrink-0 space-y-2 text-xs lg:w-[48%]">
           {/* General Settings */}
-          <div className="space-y-2 rounded-lg border border-border-default/80 bg-surface-50/50 dark:bg-surface-100/40 p-2.5">
-            <h4 className="font-bold text-text-ink dark:text-text-on-primary uppercase tracking-wider text-[10px]">
+          <div className="space-y-2 rounded-lg border border-border-default/80 bg-surface-50/50 p-2.5 dark:bg-surface-100/40">
+            <h4 className="text-[10px] font-bold tracking-wider text-text-ink uppercase dark:text-text-on-primary">
               General Settings
             </h4>
 
             {/* Project Name & Test Run Name (2-column layout) */}
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="font-medium text-text-ink dark:text-text-on-primary flex items-center gap-1.5 mb-1">
+                <label className="mb-1 flex items-center gap-1.5 font-medium text-text-ink dark:text-text-on-primary">
                   <span>Project Name</span>
                   {isProjectNameChanged && <ModifiedDot />}
                 </label>
@@ -841,7 +832,7 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
                   value={projectName}
                   onChange={(e) => setProjectName(e.target.value)}
                   placeholder="My E2E Project"
-                  className={`w-full rounded-md border bg-canvas px-2.5 py-1 text-xs text-text-ink dark:text-text-on-primary focus:border-accent-blue focus:outline-hidden transition-colors ${
+                  className={`w-full rounded-md border bg-canvas px-2.5 py-1 text-xs text-text-ink transition-colors focus:border-accent-blue focus:outline-hidden dark:text-text-on-primary ${
                     isProjectNameChanged
                       ? 'border-accent-blue ring-1 ring-accent-blue/30'
                       : 'border-border-default'
@@ -850,7 +841,7 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
               </div>
 
               <div>
-                <label className="font-medium text-text-ink dark:text-text-on-primary flex items-center gap-1.5 mb-1">
+                <label className="mb-1 flex items-center gap-1.5 font-medium text-text-ink dark:text-text-on-primary">
                   <span>Test Run Name</span>
                   {isTestRunNameChanged && <ModifiedDot />}
                 </label>
@@ -859,7 +850,7 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
                   value={testRunName}
                   onChange={(e) => setTestRunName(e.target.value)}
                   placeholder="Nightly Build #{N}"
-                  className={`w-full rounded-md border bg-canvas px-2.5 py-1 text-xs text-text-ink dark:text-text-on-primary focus:border-accent-blue focus:outline-hidden transition-colors ${
+                  className={`w-full rounded-md border bg-canvas px-2.5 py-1 text-xs text-text-ink transition-colors focus:border-accent-blue focus:outline-hidden dark:text-text-on-primary ${
                     isTestRunNameChanged
                       ? 'border-accent-blue ring-1 ring-accent-blue/30'
                       : 'border-border-default'
@@ -870,12 +861,12 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
 
             {/* Output Directory */}
             <div>
-              <label className="font-medium text-text-ink dark:text-text-on-primary flex items-center gap-1.5 mb-1">
+              <label className="mb-1 flex items-center gap-1.5 font-medium text-text-ink dark:text-text-on-primary">
                 <span>Output Directory</span>
                 {!activeConfig?.isCustomOutputDir &&
                   !isOutputDirChanged &&
                   outputDir === 'zen-report' && (
-                    <span className="text-[10px] text-text-muted font-normal">(Using default)</span>
+                    <span className="text-[10px] font-normal text-text-muted">(Using default)</span>
                   )}
                 {isOutputDirChanged && <ModifiedDot />}
               </label>
@@ -884,7 +875,7 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
                 value={outputDir}
                 onChange={(e) => setOutputDir(e.target.value)}
                 placeholder="zen-report"
-                className={`w-full rounded-md border bg-canvas px-2.5 py-1 text-xs text-text-ink dark:text-text-on-primary focus:border-accent-blue focus:outline-hidden transition-colors ${
+                className={`w-full rounded-md border bg-canvas px-2.5 py-1 text-xs text-text-ink transition-colors focus:border-accent-blue focus:outline-hidden dark:text-text-on-primary ${
                   isOutputDirChanged
                     ? 'border-accent-blue ring-1 ring-accent-blue/30'
                     : 'border-border-default'
@@ -894,25 +885,25 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
           </div>
 
           {/* Theme & Display Options */}
-          <div className="space-y-2 rounded-lg border border-border-default/80 bg-surface-50/50 dark:bg-surface-100/40 p-2.5">
-            <h4 className="font-bold text-text-ink dark:text-text-on-primary uppercase tracking-wider text-[10px]">
+          <div className="space-y-2 rounded-lg border border-border-default/80 bg-surface-50/50 p-2.5 dark:bg-surface-100/40">
+            <h4 className="text-[10px] font-bold tracking-wider text-text-ink uppercase dark:text-text-on-primary">
               Theme & Presentation
             </h4>
 
             <div className="grid grid-cols-2 gap-2.5">
               {/* Theme */}
               <div>
-                <label className="font-medium text-text-ink dark:text-text-on-primary flex items-center gap-1.5 mb-1">
+                <label className="mb-1 flex items-center gap-1.5 font-medium text-text-ink dark:text-text-on-primary">
                   <span>Theme</span>
                   {!activeConfig?.isCustomTheme && !isThemeChanged && theme === 'Bamboo' && (
-                    <span className="text-[10px] text-text-muted font-normal">(Using default)</span>
+                    <span className="text-[10px] font-normal text-text-muted">(Using default)</span>
                   )}
                   {isThemeChanged && <ModifiedDot />}
                 </label>
                 <select
                   value={theme}
                   onChange={(e) => setTheme(e.target.value as 'Bamboo' | 'Lotus' | 'Oasis')}
-                  className={`w-full rounded-md border bg-canvas px-2.5 py-1 text-xs text-text-ink dark:text-text-on-primary focus:border-accent-blue focus:outline-hidden cursor-pointer transition-colors ${
+                  className={`w-full cursor-pointer rounded-md border bg-canvas px-2.5 py-1 text-xs text-text-ink transition-colors focus:border-accent-blue focus:outline-hidden dark:text-text-on-primary ${
                     isThemeChanged
                       ? 'border-accent-blue ring-1 ring-accent-blue/30'
                       : 'border-border-default'
@@ -926,12 +917,12 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
 
               {/* Dark Mode */}
               <div>
-                <label className="font-medium text-text-ink dark:text-text-on-primary flex items-center gap-1.5 mb-1">
+                <label className="mb-1 flex items-center gap-1.5 font-medium text-text-ink dark:text-text-on-primary">
                   <span>Dark Mode State</span>
                   {!activeConfig?.isCustomDarkMode &&
                     !isDarkModeChanged &&
                     darkMode === 'system' && (
-                      <span className="text-[10px] text-text-muted font-normal">
+                      <span className="text-[10px] font-normal text-text-muted">
                         (Using default)
                       </span>
                     )}
@@ -940,7 +931,7 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
                 <select
                   value={darkMode}
                   onChange={(e) => setDarkMode(e.target.value as 'system' | 'true' | 'false')}
-                  className={`w-full rounded-md border bg-canvas px-2.5 py-1 text-xs text-text-ink dark:text-text-on-primary focus:border-accent-blue focus:outline-hidden cursor-pointer transition-colors ${
+                  className={`w-full cursor-pointer rounded-md border bg-canvas px-2.5 py-1 text-xs text-text-ink transition-colors focus:border-accent-blue focus:outline-hidden dark:text-text-on-primary ${
                     isDarkModeChanged
                       ? 'border-accent-blue ring-1 ring-accent-blue/30'
                       : 'border-border-default'
@@ -961,11 +952,11 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
                   id="cfg-summary-html"
                   checked={singleSummaryFile}
                   onChange={(e) => setSingleSummaryFile(e.target.checked)}
-                  className="rounded border-border-default text-accent-blue focus:ring-accent-blue cursor-pointer"
+                  className="cursor-pointer rounded border-border-default text-accent-blue focus:ring-accent-blue"
                 />
                 <label
                   htmlFor="cfg-summary-html"
-                  className="font-medium text-text-ink dark:text-text-on-primary flex items-center gap-1.5 cursor-pointer"
+                  className="flex cursor-pointer items-center gap-1.5 font-medium text-text-ink dark:text-text-on-primary"
                 >
                   <span>
                     Standalone <code className="text-accent-blue">summary.html</code>
@@ -985,11 +976,11 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
                   id="cfg-minimal-report"
                   checked={minimalReport}
                   onChange={(e) => setMinimalReport(e.target.checked)}
-                  className="rounded border-border-default text-accent-blue focus:ring-accent-blue cursor-pointer"
+                  className="cursor-pointer rounded border-border-default text-accent-blue focus:ring-accent-blue"
                 />
                 <label
                   htmlFor="cfg-minimal-report"
-                  className="font-medium text-text-ink dark:text-text-on-primary flex items-center gap-1.5 cursor-pointer"
+                  className="flex cursor-pointer items-center gap-1.5 font-medium text-text-ink dark:text-text-on-primary"
                 >
                   <span>Minimal Report</span>
                   {isMinimalReportChanged && <ModifiedDot />}
@@ -1003,18 +994,79 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
             </div>
           </div>
 
-          {/* History Mode & Execution */}
-          <div className="space-y-2 rounded-lg border border-border-default/80 bg-surface-50/50 dark:bg-surface-100/40 p-2.5">
-            <h4 className="font-bold text-text-ink dark:text-text-on-primary uppercase tracking-wider text-[10px]">
-              History & Execution
+          {/* Execution */}
+          <div className="space-y-2 rounded-lg border border-border-default/80 bg-surface-50/50 p-2.5 dark:bg-surface-100/40">
+            <h4 className="text-[10px] font-bold tracking-wider text-text-ink uppercase dark:text-text-on-primary">
+              Execution
+            </h4>
+            <div className="grid grid-cols-2 gap-2.5">
+              {/* Console Progress */}
+              <div>
+                <label className="mb-1 flex items-center gap-1.5 font-medium text-text-ink dark:text-text-on-primary">
+                  <span>Console Progress</span>
+                  {!isConsoleProgressChanged && consoleProgress === 'auto' && (
+                    <span className="text-[10px] font-normal text-text-muted">(Using default)</span>
+                  )}
+                  {isConsoleProgressChanged && <ModifiedDot />}
+                </label>
+                <select
+                  value={consoleProgress}
+                  onChange={(e) =>
+                    setConsoleProgress(e.target.value as 'auto' | 'line' | 'dot' | 'false')
+                  }
+                  className={`w-full cursor-pointer rounded-md border bg-canvas px-2.5 py-1 text-xs text-text-ink transition-colors focus:border-accent-blue focus:outline-hidden dark:text-text-on-primary ${
+                    isConsoleProgressChanged
+                      ? 'border-accent-blue ring-1 ring-accent-blue/30'
+                      : 'border-border-default'
+                  }`}
+                >
+                  <option value="auto">Auto (detect TTY)</option>
+                  <option value="line">Single Line Ticker</option>
+                  <option value="dot">Multi-Line Dot Mode</option>
+                  <option value="false">Disabled (Silent)</option>
+                </select>
+              </div>
+
+              {/* Open Automatically */}
+              <div>
+                <label className="mb-1 flex items-center gap-1.5 font-medium text-text-ink dark:text-text-on-primary">
+                  <span>Auto-Open Report</span>
+                  {!isOpenAutomaticallyChanged && openAutomatically === 'never' && (
+                    <span className="text-[10px] font-normal text-text-muted">(Using default)</span>
+                  )}
+                  {isOpenAutomaticallyChanged && <ModifiedDot />}
+                </label>
+                <select
+                  value={openAutomatically}
+                  onChange={(e) =>
+                    setOpenAutomatically(e.target.value as 'never' | 'always' | 'on-failure-only')
+                  }
+                  className={`w-full cursor-pointer rounded-md border bg-canvas px-2.5 py-1 text-xs text-text-ink transition-colors focus:border-accent-blue focus:outline-hidden dark:text-text-on-primary ${
+                    isOpenAutomaticallyChanged
+                      ? 'border-accent-blue ring-1 ring-accent-blue/30'
+                      : 'border-border-default'
+                  }`}
+                >
+                  <option value="never">Never</option>
+                  <option value="on-failure-only">On Failure Only</option>
+                  <option value="always">Always</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* History */}
+          <div className="space-y-2 rounded-lg border border-border-default/80 bg-surface-50/50 p-2.5 dark:bg-surface-100/40">
+            <h4 className="text-[10px] font-bold tracking-wider text-text-ink uppercase dark:text-text-on-primary">
+              History
             </h4>
 
             {/* History Mode */}
             <div>
-              <label className="font-medium text-text-ink dark:text-text-on-primary flex items-center gap-1.5 mb-1">
+              <label className="mb-1 flex items-center gap-1.5 font-medium text-text-ink dark:text-text-on-primary">
                 <span>History Recording Mode</span>
                 {!isHistoryModeChanged && historyMode === 'auto' && (
-                  <span className="text-[10px] text-text-muted font-normal">(Using default)</span>
+                  <span className="text-[10px] font-normal text-text-muted">(Using default)</span>
                 )}
                 {isHistoryModeChanged && <ModifiedDot />}
               </label>
@@ -1031,7 +1083,7 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
                     if (!maxRuns) setMaxRuns('1000');
                   }
                 }}
-                className={`w-full rounded-md border bg-canvas px-2.5 py-1 text-xs text-text-ink dark:text-text-on-primary focus:border-accent-blue focus:outline-hidden cursor-pointer transition-colors ${
+                className={`w-full cursor-pointer rounded-md border bg-canvas px-2.5 py-1 text-xs text-text-ink transition-colors focus:border-accent-blue focus:outline-hidden dark:text-text-on-primary ${
                   isHistoryModeChanged
                     ? 'border-accent-blue ring-1 ring-accent-blue/30'
                     : 'border-border-default'
@@ -1045,48 +1097,42 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
             </div>
 
             {historyMode === 'remote' && (
-              <div className="p-2.5 rounded-md bg-canvas border border-border-default space-y-1.5">
+              <div className="space-y-1.5 rounded-md border border-border-default bg-canvas p-2.5">
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="font-medium text-text-ink dark:text-text-on-primary flex items-center gap-1.5 mb-1">
+                    <label className="mb-1 flex items-center gap-1.5 font-medium text-text-ink dark:text-text-on-primary">
                       <span>Server URL</span>
-                      <span className="text-[10px] text-amber-500/90 font-normal">(Required)</span>
+                      <span className="text-[10px] font-normal text-amber-500/90">(Required)</span>
                     </label>
                     <input
                       type="text"
                       value={serverUrl}
                       onChange={(e) => setServerUrl(e.target.value)}
                       placeholder="https://zen-reporter.your-company.com"
-                      className="w-full rounded-md border border-border-default bg-surface-50 dark:bg-surface-100 px-2.5 py-1 text-xs text-text-ink dark:text-text-on-primary focus:border-accent-blue focus:outline-hidden"
+                      className="w-full rounded-md border border-border-default bg-surface-50 px-2.5 py-1 text-xs text-text-ink focus:border-accent-blue focus:outline-hidden dark:bg-surface-100 dark:text-text-on-primary"
                     />
                   </div>
                   <div>
-                    <label className="font-medium text-text-ink dark:text-text-on-primary flex items-center gap-1.5 mb-1">
-                      <span>Project Identifier</span>
-                      <span className="text-[10px] text-amber-500/90 font-normal">(Required)</span>
+                    <label className="mb-1 flex items-center gap-1.5 font-medium text-text-ink dark:text-text-on-primary">
+                      <span>API Key</span>
+                      <span className="text-[10px] font-normal text-amber-500/90">(Required)</span>
+                      <InfoTooltip text="Uses process.env.ZEN_REPORTER_API_KEY" position="top" />
                     </label>
                     <input
                       type="text"
-                      value={projectId}
-                      onChange={(e) => setProjectId(e.target.value)}
-                      placeholder="my-project"
-                      className="w-full rounded-md border border-border-default bg-surface-50 dark:bg-surface-100 px-2.5 py-1 text-xs text-text-ink dark:text-text-on-primary focus:border-accent-blue focus:outline-hidden"
+                      readOnly
+                      value="process.env.ZEN_REPORTER_API_KEY"
+                      className="w-full cursor-default rounded-md border border-border-default bg-surface-100/70 px-2.5 py-1 font-mono text-xs text-text-muted focus:outline-hidden dark:bg-surface-100/40"
                     />
                   </div>
                 </div>
-                <div className="flex items-center justify-between text-[10px] text-text-muted pt-0.5">
-                  <span>
-                    Uses{' '}
-                    <code className="text-accent-blue font-mono">
-                      process.env.ZEN_REPORTER_API_KEY
-                    </code>
-                  </span>
-                  <div className="flex items-center gap-1 shrink-0">
+                <div className="flex items-center pt-0.5 text-[10px] text-text-muted">
+                  <div className="flex shrink-0 items-center gap-1">
                     <span>Server storage & DB info</span>
                     <InfoTooltip
-                      text="The Playwright test runner connects via HTTP and uploads artifacts via presigned URLs. Database (DATABASE_URL) and object storage (S3/GCS/Azure) are configured on your backend server container, not in Playwright."
+                      text="Zen Reporter connects via HTTP and uploads artifacts via presigned URLs. Database (DATABASE_URL) and object storage (S3/GCS/Azure) are configured on your backend server container, not in Zen Reporter."
                       position="top"
-                      isLast
+                      isFirst
                     />
                   </div>
                 </div>
@@ -1099,7 +1145,7 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
                 <button
                   type="button"
                   onClick={() => setIsAdvancedHistoryOpen(!isAdvancedHistoryOpen)}
-                  className="w-full px-2.5 py-1.5 flex items-center justify-between text-left font-medium text-text-ink dark:text-text-on-primary hover:bg-surface-100/50 dark:hover:bg-surface-100/20 transition-colors cursor-pointer"
+                  className="flex w-full cursor-pointer items-center justify-between px-2.5 py-1.5 text-left font-medium text-text-ink transition-colors hover:bg-surface-100/50 dark:text-text-on-primary dark:hover:bg-surface-100/20"
                 >
                   <span className="flex items-center gap-1.5 text-[11px]">
                     <span>Advanced History Settings</span>
@@ -1112,7 +1158,7 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
                         maxRuns !== initialConfig.maxRuns) && <ModifiedDot />}
                   </span>
                   <svg
-                    className={`w-3.5 h-3.5 text-text-muted transition-transform duration-200 ${
+                    className={`size-3.5 text-text-muted transition-transform duration-200 ${
                       isAdvancedHistoryOpen ? 'rotate-180' : ''
                     }`}
                     fill="none"
@@ -1125,12 +1171,12 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
                 </button>
 
                 {isAdvancedHistoryOpen && (
-                  <div className="p-2.5 pt-1.5 border-t border-border-default/70 space-y-2 bg-surface-50/30 dark:bg-surface-100/20">
+                  <div className="space-y-2 border-t border-border-default/70 bg-surface-50/30 p-2.5 pt-1.5 dark:bg-surface-100/20">
                     {historyMode === 'remote' ? (
                       <>
                         <div className="grid grid-cols-2 gap-2.5">
                           <div>
-                            <label className="text-[11px] font-medium text-text-ink dark:text-text-on-primary flex items-center gap-1.5 mb-1">
+                            <label className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-text-ink dark:text-text-on-primary">
                               <span>Run ID (Optional)</span>
                               <InfoTooltip
                                 text="Unique identifier for deduplication across sharded CI runs. When omitted, Zen Reporter falls back to CI environment variables (ZEN_REPORTER_RUN_ID or GITHUB_RUN_ID), then a deterministic ID derived from the run's start time, name, and shard."
@@ -1143,14 +1189,14 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
                               value={runId}
                               onChange={(e) => setRunId(e.target.value)}
                               placeholder="e.g. process.env.GITHUB_RUN_ID"
-                              className="w-full rounded-md border border-border-default bg-canvas px-2 py-1 text-xs text-text-ink dark:text-text-on-primary focus:border-accent-blue focus:outline-hidden"
+                              className="w-full rounded-md border border-border-default bg-canvas px-2 py-1 text-xs text-text-ink focus:border-accent-blue focus:outline-hidden dark:text-text-on-primary"
                             />
                           </div>
                           <div>
-                            <label className="text-[11px] font-medium text-text-ink dark:text-text-on-primary flex items-center gap-1.5 mb-1">
+                            <label className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-text-ink dark:text-text-on-primary">
                               <span>Timeout (ms)</span>
                               {timeoutMs === '5000' && (
-                                <span className="text-[10px] text-text-muted font-normal">
+                                <span className="text-[10px] font-normal text-text-muted">
                                   (Using default)
                                 </span>
                               )}
@@ -1162,25 +1208,25 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
                               value={timeoutMs}
                               onChange={(e) => setTimeoutMs(e.target.value)}
                               placeholder="5000"
-                              className="w-full rounded-md border border-border-default bg-canvas px-2 py-1 text-xs text-text-ink dark:text-text-on-primary focus:border-accent-blue focus:outline-hidden"
+                              className="w-full rounded-md border border-border-default bg-canvas px-2 py-1 text-xs text-text-ink focus:border-accent-blue focus:outline-hidden dark:text-text-on-primary"
                             />
                           </div>
                         </div>
-                        <div className="flex items-center gap-2 select-none pt-0.5">
+                        <div className="flex items-center gap-2 pt-0.5 select-none">
                           <input
                             type="checkbox"
                             id="cfg-fallback-to-local"
                             checked={fallbackToLocal}
                             onChange={(e) => setFallbackToLocal(e.target.checked)}
-                            className="rounded border-border-default text-accent-blue focus:ring-accent-blue cursor-pointer"
+                            className="cursor-pointer rounded border-border-default text-accent-blue focus:ring-accent-blue"
                           />
                           <label
                             htmlFor="cfg-fallback-to-local"
-                            className="text-[11px] font-medium text-text-ink dark:text-text-on-primary cursor-pointer flex items-center gap-1.5"
+                            className="flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-text-ink dark:text-text-on-primary"
                           >
                             <span>Fallback to local SQLite if remote unreachable</span>
                             {fallbackToLocal && (
-                              <span className="text-[10px] text-text-muted font-normal">
+                              <span className="text-[10px] font-normal text-text-muted">
                                 (Using default)
                               </span>
                             )}
@@ -1195,10 +1241,10 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
                     ) : (
                       <div className="grid grid-cols-3 gap-2">
                         <div>
-                          <label className="text-[11px] font-medium text-text-ink dark:text-text-on-primary flex items-center gap-1.5 mb-1">
+                          <label className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-text-ink dark:text-text-on-primary">
                             <span>Database File</span>
                             {dbFilename === 'history.db' && (
-                              <span className="text-[10px] text-text-muted font-normal">
+                              <span className="text-[10px] font-normal text-text-muted">
                                 (Using default)
                               </span>
                             )}
@@ -1208,14 +1254,14 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
                             value={dbFilename}
                             onChange={(e) => setDbFilename(e.target.value)}
                             placeholder="history.db"
-                            className="w-full rounded-md border border-border-default bg-canvas px-2 py-1 text-xs text-text-ink dark:text-text-on-primary focus:border-accent-blue focus:outline-hidden"
+                            className="w-full rounded-md border border-border-default bg-canvas px-2 py-1 text-xs text-text-ink focus:border-accent-blue focus:outline-hidden dark:text-text-on-primary"
                           />
                         </div>
                         <div>
-                          <label className="text-[11px] font-medium text-text-ink dark:text-text-on-primary flex items-center gap-1.5 mb-1">
+                          <label className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-text-ink dark:text-text-on-primary">
                             <span>Report Runs</span>
                             {windowSize === '50' && (
-                              <span className="text-[10px] text-text-muted font-normal">
+                              <span className="text-[10px] font-normal text-text-muted">
                                 (Using default)
                               </span>
                             )}
@@ -1226,14 +1272,14 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
                             value={windowSize}
                             onChange={(e) => setWindowSize(e.target.value)}
                             placeholder="50"
-                            className="w-full rounded-md border border-border-default bg-canvas px-2 py-1 text-xs text-text-ink dark:text-text-on-primary focus:border-accent-blue focus:outline-hidden"
+                            className="w-full rounded-md border border-border-default bg-canvas px-2 py-1 text-xs text-text-ink focus:border-accent-blue focus:outline-hidden dark:text-text-on-primary"
                           />
                         </div>
                         <div>
-                          <label className="text-[11px] font-medium text-text-ink dark:text-text-on-primary flex items-center gap-1.5 mb-1">
+                          <label className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-text-ink dark:text-text-on-primary">
                             <span>Retention Limit</span>
                             {maxRuns === '1000' && (
-                              <span className="text-[10px] text-text-muted font-normal">
+                              <span className="text-[10px] font-normal text-text-muted">
                                 (Using default)
                               </span>
                             )}
@@ -1244,7 +1290,7 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
                             value={maxRuns}
                             onChange={(e) => setMaxRuns(e.target.value)}
                             placeholder="1000"
-                            className="w-full rounded-md border border-border-default bg-canvas px-2 py-1 text-xs text-text-ink dark:text-text-on-primary focus:border-accent-blue focus:outline-hidden"
+                            className="w-full rounded-md border border-border-default bg-canvas px-2 py-1 text-xs text-text-ink focus:border-accent-blue focus:outline-hidden dark:text-text-on-primary"
                           />
                         </div>
                       </div>
@@ -1253,73 +1299,18 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
                 )}
               </div>
             )}
-
-            <div className="grid grid-cols-2 gap-2.5">
-              {/* Console Progress */}
-              <div>
-                <label className="font-medium text-text-ink dark:text-text-on-primary flex items-center gap-1.5 mb-1">
-                  <span>Console Progress</span>
-                  {!isConsoleProgressChanged && consoleProgress === 'auto' && (
-                    <span className="text-[10px] text-text-muted font-normal">(Using default)</span>
-                  )}
-                  {isConsoleProgressChanged && <ModifiedDot />}
-                </label>
-                <select
-                  value={consoleProgress}
-                  onChange={(e) =>
-                    setConsoleProgress(e.target.value as 'auto' | 'line' | 'dot' | 'false')
-                  }
-                  className={`w-full rounded-md border bg-canvas px-2.5 py-1 text-xs text-text-ink dark:text-text-on-primary focus:border-accent-blue focus:outline-hidden cursor-pointer transition-colors ${
-                    isConsoleProgressChanged
-                      ? 'border-accent-blue ring-1 ring-accent-blue/30'
-                      : 'border-border-default'
-                  }`}
-                >
-                  <option value="auto">Auto (detect TTY)</option>
-                  <option value="line">Single Line Ticker</option>
-                  <option value="dot">Multi-Line Dot Mode</option>
-                  <option value="false">Disabled (Silent)</option>
-                </select>
-              </div>
-
-              {/* Open Automatically */}
-              <div>
-                <label className="font-medium text-text-ink dark:text-text-on-primary flex items-center gap-1.5 mb-1">
-                  <span>Auto-Open Report</span>
-                  {!isOpenAutomaticallyChanged && openAutomatically === 'never' && (
-                    <span className="text-[10px] text-text-muted font-normal">(Using default)</span>
-                  )}
-                  {isOpenAutomaticallyChanged && <ModifiedDot />}
-                </label>
-                <select
-                  value={openAutomatically}
-                  onChange={(e) =>
-                    setOpenAutomatically(e.target.value as 'never' | 'always' | 'on-failure-only')
-                  }
-                  className={`w-full rounded-md border bg-canvas px-2.5 py-1 text-xs text-text-ink dark:text-text-on-primary focus:border-accent-blue focus:outline-hidden cursor-pointer transition-colors ${
-                    isOpenAutomaticallyChanged
-                      ? 'border-accent-blue ring-1 ring-accent-blue/30'
-                      : 'border-border-default'
-                  }`}
-                >
-                  <option value="never">Never</option>
-                  <option value="on-failure-only">On Failure Only</option>
-                  <option value="always">Always</option>
-                </select>
-              </div>
-            </div>
           </div>
         </div>
 
         {/* Right column: Resultant Code Preview */}
-        <div className="flex-1 flex flex-col min-w-0 bg-surface-100/60 dark:bg-surface-950 rounded-lg border border-border-default overflow-hidden">
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-border-default bg-surface-100/60 dark:bg-surface-950">
           {/* Code Header Bar */}
-          <div className="flex items-center justify-between gap-3 px-3 py-2 border-b border-border-default bg-surface-50 dark:bg-surface-950 shrink-0">
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border-default bg-surface-50 px-3 py-2 dark:bg-surface-950">
             {/* Left: Segmented File Switcher with Smooth Sliding Indicator (matching ThemeControls style & animation) */}
             <div className="flex items-center gap-2.5">
               <div
                 ref={tabsContainerRef}
-                className="relative inline-flex items-center h-8.5 rounded-lg border border-border-default bg-surface-100 dark:bg-surface-950/70 p-0.5 shadow-2xs shrink-0"
+                className="relative inline-flex h-8.5 shrink-0 items-center rounded-lg border border-border-default bg-surface-100 p-0.5 shadow-2xs dark:bg-surface-950/70"
               >
                 {/* Sliding Indicator */}
                 <div
@@ -1330,7 +1321,7 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
                     height: `${tabIndicator.height}px`,
                     opacity: tabIndicator.opacity,
                   }}
-                  className="pointer-events-none absolute left-0 top-0 rounded-md bg-canvas shadow-xs ring-1 ring-border-default/80 dark:bg-surface-200 dark:ring-1 dark:ring-white/20 dark:shadow-md transition-all duration-250 ease-[cubic-bezier(0.2,0,0,1)]"
+                  className="pointer-events-none absolute top-0 left-0 rounded-md bg-canvas shadow-xs ring-1 ring-border-default/80 transition-all duration-250 ease-[cubic-bezier(0.2,0,0,1)] dark:bg-surface-200 dark:shadow-md dark:ring-1 dark:ring-white/20"
                 />
 
                 <button
@@ -1339,10 +1330,10 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
                   }}
                   type="button"
                   onClick={() => setFormat('ts')}
-                  className={`relative z-10 px-3 h-full flex items-center text-xs font-sans transition-colors duration-150 cursor-pointer ${
+                  className={`relative z-10 flex h-full cursor-pointer items-center px-3 font-sans text-xs transition-colors duration-150 ${
                     format === 'ts'
                       ? 'font-bold text-text-ink dark:text-text-on-primary'
-                      : 'text-text-body-mid hover:text-text-ink hover:bg-surface-200/40 dark:text-text-muted dark:hover:text-text-on-primary font-medium'
+                      : 'font-medium text-text-body-mid hover:bg-surface-200/40 hover:text-text-ink dark:text-text-muted dark:hover:text-text-on-primary'
                   }`}
                 >
                   TypeScript (.ts)
@@ -1354,10 +1345,10 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
                   }}
                   type="button"
                   onClick={() => setFormat('js')}
-                  className={`relative z-10 px-3 h-full flex items-center text-xs font-sans transition-colors duration-150 cursor-pointer ${
+                  className={`relative z-10 flex h-full cursor-pointer items-center px-3 font-sans text-xs transition-colors duration-150 ${
                     format === 'js'
                       ? 'font-bold text-text-ink dark:text-text-on-primary'
-                      : 'text-text-body-mid hover:text-text-ink hover:bg-surface-200/40 dark:text-text-muted dark:hover:text-text-on-primary font-medium'
+                      : 'font-medium text-text-body-mid hover:bg-surface-200/40 hover:text-text-ink dark:text-text-muted dark:hover:text-text-on-primary'
                   }`}
                 >
                   JavaScript (.js)
@@ -1369,10 +1360,10 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
                   }}
                   type="button"
                   onClick={() => setFormat('json')}
-                  className={`relative z-10 px-3 h-full flex items-center text-xs font-sans transition-colors duration-150 cursor-pointer ${
+                  className={`relative z-10 flex h-full cursor-pointer items-center px-3 font-sans text-xs transition-colors duration-150 ${
                     format === 'json'
                       ? 'font-bold text-text-ink dark:text-text-on-primary'
-                      : 'text-text-body-mid hover:text-text-ink hover:bg-surface-200/40 dark:text-text-muted dark:hover:text-text-on-primary font-medium'
+                      : 'font-medium text-text-body-mid hover:bg-surface-200/40 hover:text-text-ink dark:text-text-muted dark:hover:text-text-on-primary'
                   }`}
                 >
                   JSON (zen.config.json)
@@ -1385,16 +1376,16 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
               type="button"
               onClick={handleCopy}
               title="Copy clean runnable Playwright config"
-              className={`rounded-full px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors shrink-0 ${
+              className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold shadow-xs transition-colors ${
                 copied
                   ? 'bg-success-500 text-white dark:text-surface-950'
-                  : 'text-text-on-primary dark:text-surface-950 bg-accent-blue hover:bg-accent-blue/90'
+                  : 'bg-accent-blue text-text-on-primary hover:bg-accent-blue/90 dark:text-surface-950'
               }`}
             >
               {copied ? (
                 <>
                   <svg
-                    className="h-4 w-4 text-white dark:text-surface-950"
+                    className="size-4 text-white dark:text-surface-950"
                     fill="none"
                     viewBox="0 0 24 24"
                     stroke="currentColor"
@@ -1407,7 +1398,7 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
               ) : (
                 <>
                   <svg
-                    className="h-4 w-4 text-text-on-primary dark:text-surface-950"
+                    className="size-4 text-text-on-primary dark:text-surface-950"
                     fill="none"
                     viewBox="0 0 24 24"
                     stroke="currentColor"
@@ -1427,7 +1418,7 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
 
           {/* Syntax Highlighted Resultant Code Viewer (aligned with UniversalPreviewModal text log viewport) */}
           <div className="flex-1 overflow-auto p-4 font-mono text-xs leading-relaxed text-text-ink dark:text-slate-200">
-            <pre className="font-mono whitespace-pre w-fit min-w-full">
+            <pre className="w-fit min-w-full font-mono whitespace-pre">
               {configLines.map((line, idx) => {
                 const highlighted = highlightSyntaxLine(
                   line.text,
@@ -1442,7 +1433,7 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
                   <div
                     /* eslint-disable-next-line @eslint-react/no-array-index-key */
                     key={`cfg-line-${idx}`}
-                    className={`px-3 py-0.5 font-mono flex items-start gap-2 ${bgClass} transition-colors`}
+                    className={`flex items-start gap-2 px-3 py-0.5 font-mono ${bgClass} transition-colors`}
                   >
                     <span
                       className="flex-1 whitespace-pre"

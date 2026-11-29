@@ -267,12 +267,14 @@ export function extractVisualDiffPairs(
  * @param summary - ResultSummary object.
  * @param projectName - Optional project name for title line.
  * @param testRunName - Optional test run name for title line.
+ * @param executor - Optional executor name or email for title line.
  * @returns ASCII formatted table string for terminal display.
  */
 export function generateTerminalSummaryTable(
   summary: ResultSummary,
   projectName?: string,
-  testRunName?: string
+  testRunName?: string,
+  executor?: string
 ): string {
   const total = summary.total || 0;
   const passed = summary.passed || 0;
@@ -319,7 +321,8 @@ export function generateTerminalSummaryTable(
 
   const titleProject = projectName || 'Test Automation Project';
   const titleRun = testRunName || 'Test Run';
-  const titleLine = `Test Summary: ${titleProject} — ${titleRun}`;
+  const executorSuffix = executor ? ` (Executed by ${executor})` : '';
+  const titleLine = `Test Summary: ${titleProject} — ${titleRun}${executorSuffix}`;
 
   return `${titleLine}\n${border}\n${formatRow(headers)}\n${border}\n${formatRow(values)}\n${border}`;
 }

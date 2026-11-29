@@ -259,6 +259,16 @@ export class SqliteHistoryStore implements HistoryStore {
       /* column already exists */
     }
     try {
+      this.db.exec('ALTER TABLE history_runs ADD COLUMN executor_name TEXT;');
+    } catch {
+      /* column already exists */
+    }
+    try {
+      this.db.exec('ALTER TABLE history_runs ADD COLUMN executor_email TEXT;');
+    } catch {
+      /* column already exists */
+    }
+    try {
       this.db.exec('ALTER TABLE history_runs ADD COLUMN config_warnings TEXT;');
     } catch {
       /* column already exists */
@@ -334,7 +344,7 @@ export class SqliteHistoryStore implements HistoryStore {
 
     const insertRunStmt = this.db.prepare(`
       INSERT INTO history_runs (
-        run_id, run_name, raw_test_run_name, project_name, started_at, ended_at,
+        run_id, run_name, raw_test_run_name, executor_name, executor_email, project_name, started_at, ended_at,
         run_duration_ms, run_sequential_duration_ms, run_total,
         run_passed, run_flaky, run_failed, run_skipped, run_timed_out, run_interrupted,
         run_workers, run_projects, step_assertions, step_actions,
@@ -343,7 +353,7 @@ export class SqliteHistoryStore implements HistoryStore {
         playwright_version, os_name,
         config_warnings, system_notices
       ) VALUES (
-        ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?,
         ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?,
@@ -358,10 +368,12 @@ export class SqliteHistoryStore implements HistoryStore {
       finalRunId,
       options.testRunName,
       options.rawTestRunName ?? null,
+      options.executorName ?? null,
+      options.executorEmail ?? null,
       options.projectName,
       summary.startTime,
       options.endedAt,
-      summary.duration,
+      summary.duration ?? 0,
       summary.totalSequentialDuration ?? null,
       summary.total,
       summary.passed,
@@ -578,6 +590,8 @@ export class SqliteHistoryStore implements HistoryStore {
              r.run_name,
              r.started_at,
              r.git_branch,
+        r.executor_name,
+        r.executor_email,
              count(DISTINCT t.file) AS run_files,
              r.run_total,
              r.run_passed,
@@ -597,6 +611,8 @@ export class SqliteHistoryStore implements HistoryStore {
           run_name: string;
           started_at: string;
           git_branch: string | null;
+          executor_name: string | null;
+          executor_email: string | null;
           run_files: number;
           run_total: number;
           run_passed: number;
@@ -811,6 +827,8 @@ export class SqliteHistoryStore implements HistoryStore {
         r.run_name,
         r.started_at,
         r.git_branch,
+        r.executor_name,
+        r.executor_email,
         (SELECT count(DISTINCT file) FROM history_test_cases WHERE run_id = r.run_id) AS run_files,
         r.run_total,
         r.run_passed,
@@ -828,6 +846,8 @@ export class SqliteHistoryStore implements HistoryStore {
       run_name: string;
       started_at: string;
       git_branch: string | null;
+      executor_name: string | null;
+      executor_email: string | null;
       run_files: number;
       run_total: number;
       run_passed: number;
@@ -842,6 +862,8 @@ export class SqliteHistoryStore implements HistoryStore {
       run_name: r.run_name,
       started_at: r.started_at,
       git_branch: r.git_branch,
+      executor_name: r.executor_name,
+      executor_email: r.executor_email,
       run_files: r.run_files,
       run_total: r.run_total,
       pass_rate:
@@ -880,7 +902,10 @@ export class SqliteHistoryStore implements HistoryStore {
           r.run_total, r.run_passed, coalesce(r.run_flaky, 0) AS run_flaky, r.run_failed, r.run_skipped, r.run_timed_out, r.run_interrupted,
           round(100.0 * (r.run_passed + coalesce(r.run_flaky, 0)) / nullif(r.run_total, 0), 1) AS pass_rate,
           r.step_assertions, r.step_actions, r.step_network, r.step_hooks, r.step_waits, r.step_others,
-          r.git_branch, r.git_commit, r.git_commit_full,
+          r.git_branch,
+        r.executor_name,
+        r.executor_email, r.git_commit, r.git_commit_full,
+          r.executor_name, r.executor_email,
           r.playwright_version, r.os_name
         FROM history_runs r
         ORDER BY r.started_at DESC
@@ -927,6 +952,8 @@ export class SqliteHistoryStore implements HistoryStore {
         run_interrupted: Number(r.run_interrupted),
         pass_rate: r.pass_rate !== null ? Number(r.pass_rate) : null,
         git_branch: r.git_branch ? String(r.git_branch) : undefined,
+        executor_name: r.executor_name ? String(r.executor_name) : undefined,
+        executor_email: r.executor_email ? String(r.executor_email) : undefined,
         git_commit: r.git_commit ? String(r.git_commit) : undefined,
         git_commit_full: r.git_commit_full ? String(r.git_commit_full) : undefined,
         playwright_version: r.playwright_version ? String(r.playwright_version) : undefined,
@@ -1348,6 +1375,8 @@ export class SqliteHistoryStore implements HistoryStore {
       projectName: String(runRow.project_name || 'Zen Reporter'),
       testRunName: String(runRow.run_name || runId),
       rawTestRunName: runRow.raw_test_run_name ? String(runRow.raw_test_run_name) : undefined,
+      executorName: runRow.executor_name ? String(runRow.executor_name) : undefined,
+      executorEmail: runRow.executor_email ? String(runRow.executor_email) : undefined,
       enableHistory: 'auto',
       configWarnings,
       systemNotices,

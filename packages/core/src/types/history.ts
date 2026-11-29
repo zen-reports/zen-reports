@@ -20,6 +20,8 @@ export interface HistoryRun {
   project_durations?: Record<string, number>;
   step_categories?: Record<string, number>;
   git_branch?: string;
+  executor_name?: string;
+  executor_email?: string;
   git_commit?: string;
   git_commit_full?: string;
   playwright_version?: string;

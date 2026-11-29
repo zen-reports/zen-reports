@@ -6,12 +6,12 @@ export function printHelp() {
 Zen Reporter CLI
 
 Usage:
-  npx zr show                           Serve and view the HTML report
+  npx zr show [--remote]                Serve and view the HTML report (--remote uses remote server)
   npx zr summary                        Output Markdown summary snippet for current run results
   npx zr env                            Print environment details (versions, OS)
   npx zr version, -v, --version         Print CLI version
   npx zr help, -h, --help               Print this help message
-  npx zr history                        List historic runs (default 25; use --all or --limit <N>)
+  npx zr history [--remote]             List historic runs (default 25; use --all, --limit <N>, --remote)
   npx zr history runs                   Same as above
   npx zr history flaky                  Tests that failed in some runs and passed in others
   npx zr history regressions            Tests that passed in one run, failed in the next (latest regression per test)
@@ -31,6 +31,7 @@ Usage:
                                           -y, --yes             Skip confirmation prompt
   npx zr history vacuum                 Directly repack SQLite history.db with VACUUM to reclaim free space
   npx zr history migrate [--clean]      Migrate historical .jsonl runs into SQLite history.db
+  npx zr history upload                 Upload local fallback runs from SQLite to remote server
   npx zr history query "<SQL>"          Arbitrary SQL; table "runs" = read_json of runs/*.jsonl
 
 History Display Options:

@@ -7,7 +7,9 @@ import type {
   TestResult,
 } from '@playwright/test/reporter';
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
+import { execSync } from 'child_process';
 import { createRequire } from 'module';
 import {
   getGitBranch,
@@ -122,6 +124,8 @@ export interface ReporterConfig {
   projectName: string;
   testRunName: string;
   rawTestRunName?: string;
+  executorName?: string;
+  executorEmail?: string;
   singleSummaryFile?: boolean;
   theme?: string;
   isCustomTheme?: boolean;
@@ -517,6 +521,45 @@ export function resolveConfig(
     runNumber = 1;
   }
 
+  /**
+   * Resolves the name and email of the person or CI actor executing the test run.
+   * Checks explicit env vars, CI environment variables, git config, and OS user info.
+   *
+   * @param cwd - Working directory used when querying git config.
+   * @returns An object containing `executorName` and `executorEmail` if available.
+   */
+  function resolveExecutorInfo(cwd: string): { executorName?: string; executorEmail?: string } {
+    const runGitConfig = (key: string): string | undefined => {
+      try {
+        const value = execSync(`git config ${key}`, {
+          cwd,
+          encoding: 'utf-8',
+          stdio: ['ignore', 'pipe', 'ignore'],
+        }).trim();
+        return value || undefined;
+      } catch {
+        return undefined;
+      }
+    };
+
+    const envName =
+      process.env.ZEN_EXECUTOR_NAME?.trim() ||
+      process.env.GITLAB_USER_NAME?.trim() ||
+      process.env.GITHUB_ACTOR?.trim() ||
+      process.env.BUILD_REQUESTEDFOR?.trim();
+
+    const envEmail =
+      process.env.ZEN_EXECUTOR_EMAIL?.trim() ||
+      process.env.GITLAB_USER_EMAIL?.trim() ||
+      process.env.BUILD_REQUESTEDFOREMAIL?.trim();
+
+    const executorName =
+      envName || runGitConfig('user.name') || os.userInfo().username || undefined;
+    const executorEmail = envEmail || runGitConfig('user.email') || undefined;
+
+    return { executorName, executorEmail };
+  }
+
   const testRunName = testRunNamePattern.replaceAll('{N}', String(runNumber));
 
   let systemNotices: string[] | undefined = undefined;
@@ -526,6 +569,8 @@ export function resolveConfig(
     );
   }
 
+  const { executorName, executorEmail } = resolveExecutorInfo(cwd);
+
   return {
     outputDir,
     isCustomOutputDir,
@@ -533,6 +578,8 @@ export function resolveConfig(
     projectName,
     testRunName,
     rawTestRunName,
+    executorName,
+    executorEmail,
     singleSummaryFile,
     theme,
     isCustomTheme: rawConfig?.theme != null && theme !== 'Bamboo',
@@ -992,6 +1039,9 @@ class ZenReporter implements Reporter {
 
     this.testCases = Array.from(this.testCaseMap.values());
 
+    if (!this.startTime) {
+      this.startTime = new Date().toISOString();
+    }
     const endTime = new Date().toISOString();
     const startTimeMs = new Date(this.startTime).getTime();
     const endTimeMs = new Date(endTime).getTime();
@@ -1012,6 +1062,8 @@ class ZenReporter implements Reporter {
         startTime: this.startTime,
         testRunName: this.reportConfig.testRunName,
         rawTestRunName: this.reportConfig.rawTestRunName,
+        executorName: this.reportConfig.executorName,
+        executorEmail: this.reportConfig.executorEmail,
         projectName: this.reportConfig.projectName,
         shard: this.config?.shard,
         outputDir: this.reportConfig.outputDir,
@@ -1024,11 +1076,37 @@ class ZenReporter implements Reporter {
         windowSize: historyOptions?.windowSize,
         configWarnings: this.reportConfig.configWarnings,
         systemNotices: this.reportConfig.systemNotices,
+        onResolvedTestRunName: (resolvedName) => {
+          this.reportConfig.testRunName = resolvedName;
+        },
       });
 
       if (updatedSystemNotices) {
         this.reportConfig.systemNotices = updatedSystemNotices;
       }
+    }
+
+    try {
+      const resolvedOutDir = path.resolve(process.cwd(), this.reportConfig.outputDir);
+      fs.mkdirSync(resolvedOutDir, { recursive: true });
+      const historyMeta =
+        typeof this.reportConfig.history === 'object' && this.reportConfig.history !== null
+          ? {
+              mode: this.reportConfig.history.mode,
+              ...(this.reportConfig.history.mode === 'remote'
+                ? {
+                    serverUrl: this.reportConfig.history.serverUrl,
+                    projectId: this.reportConfig.history.projectId,
+                  }
+                : {}),
+            }
+          : { mode: this.reportConfig.history ?? 'local' };
+      fs.writeFileSync(
+        path.join(resolvedOutDir, '.zen-config.json'),
+        JSON.stringify({ outputDir: this.reportConfig.outputDir, history: historyMeta }, null, 2)
+      );
+    } catch {
+      /* ignore non-critical .zen-config.json write errors */
     }
 
     const testRun: TestRunModel = {
@@ -1037,6 +1115,8 @@ class ZenReporter implements Reporter {
       projectName: this.reportConfig.projectName,
       testRunName: this.reportConfig.testRunName,
       rawTestRunName: this.reportConfig.rawTestRunName,
+      executorName: this.reportConfig.executorName,
+      executorEmail: this.reportConfig.executorEmail,
       theme: this.reportConfig.theme,
       isCustomTheme: this.reportConfig.isCustomTheme,
       darkMode: this.reportConfig.darkMode,
@@ -1065,7 +1145,8 @@ class ZenReporter implements Reporter {
     const summaryTable = generateTerminalSummaryTable(
       summary,
       this.reportConfig.projectName,
-      this.reportConfig.testRunName
+      this.reportConfig.testRunName,
+      this.reportConfig.executorName || this.reportConfig.executorEmail
     );
     console.log('\n' + summaryTable);
 

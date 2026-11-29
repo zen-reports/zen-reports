@@ -55,12 +55,16 @@ export function HistoryRunsTableSection({
         const query = runSearchTerm.trim().toLowerCase();
         const nameMatch = Boolean(run.run_name && run.run_name.toLowerCase().includes(query));
         const branchMatch = Boolean(run.git_branch && run.git_branch.toLowerCase().includes(query));
+        const executorMatch = Boolean(
+          (run.executor_name && run.executor_name.toLowerCase().includes(query)) ||
+          (run.executor_email && run.executor_email.toLowerCase().includes(query))
+        );
         const commitMatch = Boolean(
           (run.git_commit && run.git_commit.toLowerCase().startsWith(query)) ||
           (run.git_commit_full && run.git_commit_full.toLowerCase().startsWith(query))
         );
 
-        if (!nameMatch && !branchMatch && !commitMatch) {
+        if (!nameMatch && !branchMatch && !commitMatch && !executorMatch) {
           return false;
         }
       }
@@ -93,6 +97,27 @@ export function HistoryRunsTableSection({
         csvValue: (run) => run.run_name,
       },
       {
+        key: 'executor',
+        header: 'Executed By',
+        className: 'font-medium text-text-body-mid dark:text-text-muted',
+        cell: (run) => {
+          const display = run.executor_name || run.executor_email;
+          if (!display) {
+            return <span className="text-text-muted/60">—</span>;
+          }
+          const tooltip =
+            run.executor_name && run.executor_email
+              ? `${run.executor_name} <${run.executor_email}>`
+              : display;
+          return (
+            <span className="inline-block max-w-36 truncate align-bottom" title={tooltip}>
+              {display}
+            </span>
+          );
+        },
+        csvValue: (run) => run.executor_name || run.executor_email || '',
+      },
+      {
         key: 'branch',
         header: 'Branch',
         className: 'text-text-body-mid dark:text-text-muted',
@@ -115,10 +140,12 @@ export function HistoryRunsTableSection({
         key: 'mode',
         header: 'Mode',
         className: 'font-medium text-text-body-mid dark:text-text-muted',
-        cell: (run) =>
-          !run.run_workers || run.run_workers <= 1
-            ? 'Serial'
-            : `Parallel, ${run.run_workers} workers`,
+        cell: (run) => {
+          const isSerial = !run.run_workers || run.run_workers <= 1;
+          const shortLabel = isSerial ? 'Serial (1w)' : `Parallel (${run.run_workers}w)`;
+          const fullLabel = isSerial ? 'Serial, 1 worker' : `Parallel, ${run.run_workers} workers`;
+          return <span title={fullLabel}>{shortLabel}</span>;
+        },
         csvValue: (run) =>
           !run.run_workers || run.run_workers <= 1
             ? 'Serial'
@@ -179,13 +206,13 @@ export function HistoryRunsTableSection({
             );
           if (hasSavings)
             return (
-              <span className="font-bold text-success-600 dark:text-success-500 whitespace-nowrap">
+              <span className="font-bold whitespace-nowrap text-success-600 dark:text-success-500">
                 ⚡ {formatDuration(savedMs)} ({speedup}x)
               </span>
             );
           if (isOverhead)
             return (
-              <span className="font-semibold text-amber-600 dark:text-amber-500 whitespace-nowrap">
+              <span className="font-semibold whitespace-nowrap text-amber-600 dark:text-amber-500">
                 ⚠️ +{formatDuration(overheadMs)} ({speedup}x)
               </span>
             );
@@ -314,10 +341,10 @@ export function HistoryRunsTableSection({
             return (
               <span
                 title="Currently viewing this run"
-                className="inline-flex h-6 w-6 items-center justify-center text-text-muted-soft dark:text-text-muted"
+                className="inline-flex size-6 items-center justify-center text-text-muted-soft dark:text-text-muted"
               >
                 <svg
-                  className="h-4 w-4"
+                  className="size-4"
                   fill="none"
                   viewBox="0 0 24 24"
                   strokeWidth="2"
@@ -335,10 +362,10 @@ export function HistoryRunsTableSection({
               onClick={() => onSelectRun?.(run.run_id)}
               title={`Switch to ${run.run_name}`}
               aria-label={`Switch to ${run.run_name}`}
-              className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-border-default bg-surface-100 text-accent-blue shadow-2xs transition-colors hover:bg-surface-200 dark:bg-surface-200 dark:hover:bg-surface-100 focus:outline-none focus:ring-2 focus:ring-success-500"
+              className="inline-flex size-6 items-center justify-center rounded-md border border-border-default bg-surface-100 text-accent-blue shadow-2xs transition-colors hover:bg-surface-200 focus:ring-2 focus:ring-success-500 focus:outline-none dark:bg-surface-200 dark:hover:bg-surface-100"
             >
               <svg
-                className="h-4 w-4"
+                className="size-4"
                 fill="none"
                 viewBox="0 0 24 24"
                 strokeWidth="2"
@@ -360,7 +387,7 @@ export function HistoryRunsTableSection({
 
   return (
     <section className={sectionClass}>
-      <div className="pb-3 border-b border-border-default">
+      <div className="border-b border-border-default pb-3">
         <div className="flex items-center gap-3">
           <h2 className={headingClass}>Execution Runs History</h2>
           <LearnMoreButton onClick={onOpenGuide} />
@@ -371,7 +398,7 @@ export function HistoryRunsTableSection({
       </div>
 
       {rawRuns.length > 0 && (
-        <div className="pt-3 pb-3 border-b border-border-default flex flex-col gap-3">
+        <div className="flex flex-col gap-3 border-b border-border-default py-3">
           <DateFilterControl
             onFilterChange={(range) => {
               setFilterRange(range);
@@ -379,7 +406,7 @@ export function HistoryRunsTableSection({
             }}
             availableTimestamps={availableTimestamps}
           />
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <SearchInput
               value={runSearchTerm}
               onChange={(val) => {

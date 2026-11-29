@@ -75,6 +75,8 @@ export interface TestRun {
   projectName?: string;
   testRunName?: string;
   rawTestRunName?: string;
+  executorName?: string;
+  executorEmail?: string;
   theme?: string;
   isCustomTheme?: boolean;
   darkMode?: 'system' | 'light' | 'dark';

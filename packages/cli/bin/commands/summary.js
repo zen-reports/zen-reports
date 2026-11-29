@@ -79,6 +79,10 @@ export function generateMarkdownSummaryFromReport(reportData) {
     }
   }
 
+  if (testRun.executorName || testRun.executorEmail) {
+    envParts.push(`**Executed by:** \`${testRun.executorName || testRun.executorEmail}\``);
+  }
+
   if (envParts.length > 0) {
     md += `> ${envParts.join(' | ')}\n\n`;
   }

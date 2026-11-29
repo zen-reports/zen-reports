@@ -1,4 +1,4 @@
-import { createInterface } from 'readline';
+import * as p from '@clack/prompts';
 import { existsSync, readFileSync, writeFileSync } from 'fs';
 import { resolve } from 'path';
 import {
@@ -12,6 +12,7 @@ import {
   printPaginatedTable,
   printTable,
   REGRESSIONS_SQL,
+  resolveRemoteHistoryConfig,
   runQuery,
   RUNS_SQL,
   setupHistorySource,
@@ -52,46 +53,6 @@ export function syncHistoryArtifacts(historyData, historyDir, cwd = process.cwd(
       /* ignore index.html update errors */
     }
   }
-
-  console.log(`✓ Execution history updated: ${historyPath}`);
-}
-
-/**
- * Prompts the user on the terminal for confirmation.
- *
- * @param {string} question - Question text to present to the user.
- * @returns {Promise<boolean>} True if user answers yes, false otherwise.
- */
-function confirmAction(question) {
-  return new Promise((res) => {
-    const rl = createInterface({
-      input: process.stdin,
-      output: process.stdout,
-    });
-    rl.question(question, (answer) => {
-      rl.close();
-      res(/^(y|yes)$/i.test(answer.trim()));
-    });
-  });
-}
-
-/**
- * Prompts the user on the terminal with arbitrary question text and returns the raw input string.
- *
- * @param {string} question - Question prompt text.
- * @returns {Promise<string>} Trimmed user response.
- */
-function promptInput(question) {
-  return new Promise((res) => {
-    const rl = createInterface({
-      input: process.stdin,
-      output: process.stdout,
-    });
-    rl.question(question, (answer) => {
-      rl.close();
-      res(answer.trim());
-    });
-  });
 }
 
 /**
@@ -176,6 +137,20 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
       );
     }
 
+    const useRemote = subArgs.includes('--remote');
+    const remoteConfig = useRemote ? resolveRemoteHistoryConfig(cwd, historyDir) : null;
+    if (remoteConfig) {
+      const { RemoteHistoryStore } = await import('../../dist/index.js');
+      const remoteStore = new RemoteHistoryStore({ ...remoteConfig, outputDir: historyDir });
+      try {
+        const historyData = await remoteStore.getHistoryData();
+        syncHistoryArtifacts(historyData, historyDir, cwd);
+        return;
+      } finally {
+        await remoteStore.close();
+      }
+    }
+
     const { SqliteHistoryStore } = await import('../../dist/index.js');
     const store = new SqliteHistoryStore({
       dbPath,
@@ -258,6 +233,7 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
         console.log('\nSelect runs to delete:\n');
         const columns = [
           'run_name',
+          'executor_name',
           'started_at',
           'git_branch',
           'run_files',
@@ -266,6 +242,7 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
         ];
         const rows = availableRuns.map((r) => ({
           run_name: r.run_name || r.run_id,
+          executor_name: r.executor_name || r.executor_email || '—',
           started_at: r.started_at,
           git_branch: r.git_branch || '—',
           run_files: r.run_files ?? 0,
@@ -281,16 +258,21 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
 
         if (availableRuns.length <= pageSize) {
           printTable({ columns, rows }, 'No runs found.', 'runs');
-          const selection = await promptInput(
-            `\nEnter Sr. No.(s) to delete (e.g. "1", "1-3", "2, 5-8, 12", "all") or 'q' to cancel: `
-          );
+          const selection = await p.text({
+            message: 'Enter Sr. No.(s) to delete (Esc to cancel):',
+            placeholder: 'e.g. 1, 1-3, 2, 5-8, 12, all',
+          });
 
-          if (!selection || selection.toLowerCase() === 'q') {
+          if (
+            p.isCancel(selection) ||
+            !selection.trim() ||
+            selection.trim().toLowerCase() === 'q'
+          ) {
             console.log('Action canceled.');
             return;
           }
 
-          selectedIndices = parseRangeSelection(selection, availableRuns.length);
+          selectedIndices = parseRangeSelection(selection.trim(), availableRuns.length);
           if (selectedIndices.length === 0) {
             console.error(
               `✗ Invalid selection: "${selection}". Expected comma-separated numbers or ranges between 1 and ${availableRuns.length}.`
@@ -314,49 +296,50 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
             const hasNext = remaining > 0;
             const hasPrev = currentOffset > 0;
 
-            const navHints = [];
-            if (hasNext) navHints.push("'n' (next page)");
-            if (hasPrev) navHints.push("'p' (previous page)");
-            navHints.push("'a' (show all)");
-            navHints.push("'q' (cancel)");
+            const menuOptions = [
+              {
+                value: 'enter',
+                label: 'Enter run numbers to delete',
+                hint: 'e.g. 1, 1-3, 2, 5-8, all',
+              },
+              ...(hasNext ? [{ value: 'next', label: 'Next page' }] : []),
+              ...(hasPrev ? [{ value: 'prev', label: 'Previous page' }] : []),
+              { value: 'all', label: 'Show all runs' },
+              { value: 'cancel', label: 'Cancel' },
+            ];
 
-            const promptMsg = `\nEnter Sr. No.(s) to delete (e.g. "1", "1-3", "2, 5-8", "all") or ${navHints.join(', ')}: `;
-            const input = await promptInput(promptMsg);
-            const trimmed = input.trim().toLowerCase();
+            console.log('');
+            const action = await p.select({
+              message: 'What would you like to do? (Esc to cancel)',
+              options: menuOptions,
+            });
 
-            if (!trimmed || trimmed === 'q') {
+            if (p.isCancel(action) || action === 'cancel') {
               console.log('Action canceled.');
               return;
             }
 
-            if (trimmed === 'n') {
-              if (hasNext) {
-                currentOffset += pageSize;
-              } else {
-                console.log('Already on the last page.');
-              }
+            if (action === 'next') {
+              currentOffset += pageSize;
               continue;
             }
 
-            if (trimmed === 'p') {
-              if (hasPrev) {
-                currentOffset = Math.max(0, currentOffset - pageSize);
-              } else {
-                console.log('Already on the first page.');
-              }
+            if (action === 'prev') {
+              currentOffset = Math.max(0, currentOffset - pageSize);
               continue;
             }
 
-            if (trimmed === 'a') {
+            if (action === 'all') {
               printTable({ columns, rows }, 'No runs found.', 'runs');
-              const sel = await promptInput(
-                `\nEnter Sr. No.(s) to delete (e.g. "1", "1-3", "2, 5-8", "all") or 'q' to cancel: `
-              );
-              if (!sel || sel.toLowerCase() === 'q') {
+              const sel = await p.text({
+                message: 'Enter Sr. No.(s) to delete (Esc to cancel):',
+                placeholder: 'e.g. 1, 1-3, 2, 5-8, all',
+              });
+              if (p.isCancel(sel) || !sel.trim() || sel.trim().toLowerCase() === 'q') {
                 console.log('Action canceled.');
                 return;
               }
-              selectedIndices = parseRangeSelection(sel, availableRuns.length);
+              selectedIndices = parseRangeSelection(sel.trim(), availableRuns.length);
               if (selectedIndices.length === 0) {
                 console.error(
                   `✗ Invalid selection: "${sel}". Expected numbers or ranges between 1 and ${availableRuns.length}.`
@@ -368,10 +351,18 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
               break;
             }
 
-            selectedIndices = parseRangeSelection(input, availableRuns.length);
+            const sel = await p.text({
+              message: 'Enter Sr. No.(s) to delete (Esc to cancel):',
+              placeholder: 'e.g. 1, 1-3, 2, 5-8, all',
+            });
+            if (p.isCancel(sel) || !sel.trim() || sel.trim().toLowerCase() === 'q') {
+              console.log('Action canceled.');
+              return;
+            }
+            selectedIndices = parseRangeSelection(sel.trim(), availableRuns.length);
             if (selectedIndices.length === 0) {
               console.error(
-                `✗ Invalid selection: "${input}". Expected comma-separated numbers, ranges between 1 and ${availableRuns.length}, or navigation keys (n/p/a/q).\n`
+                `✗ Invalid selection: "${sel}". Expected comma-separated numbers or ranges between 1 and ${availableRuns.length}.\n`
               );
               continue;
             }
@@ -407,6 +398,7 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
           );
           const columns = [
             'run_name',
+            'executor_name',
             'started_at',
             'git_branch',
             'run_files',
@@ -415,6 +407,7 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
           ];
           const rows = err.conflictingRuns.map((r) => ({
             run_name: r.run_name || r.run_id,
+            executor_name: r.executor_name || r.executor_email || '—',
             started_at: r.started_at,
             git_branch: r.git_branch || '—',
             run_files: r.run_files ?? 0,
@@ -432,18 +425,23 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
           }
 
           // Interactive number selection
-          const selection = await promptInput(
-            `\nEnter Sr. No.(s) to delete (e.g. "1", "1-3", "2, 4-6", "all") or 'q' to cancel: `
-          );
+          const selection = await p.text({
+            message: 'Enter Sr. No.(s) to delete (Esc to cancel):',
+            placeholder: 'e.g. 1, 1-3, 2, 4-6, all',
+          });
 
-          if (!selection || selection.toLowerCase() === 'q') {
+          if (
+            p.isCancel(selection) ||
+            !selection.trim() ||
+            selection.trim().toLowerCase() === 'q'
+          ) {
             console.log('Action canceled.');
             return;
           }
 
           err.conflictingRuns.forEach((r) => runDetailMap.set(r.run_id, r));
 
-          const selectedIndices = parseRangeSelection(selection, err.conflictingRuns.length);
+          const selectedIndices = parseRangeSelection(selection.trim(), err.conflictingRuns.length);
           if (selectedIndices.length === 0) {
             console.error(
               `✗ Invalid selection: "${selection}". Expected comma-separated numbers or ranges between 1 and ${err.conflictingRuns.length}.`
@@ -515,10 +513,11 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
           selectedSrNumbers && selectedSrNumbers.length > 0
             ? `Sr. No.(s) [${selectedSrNumbers.join(', ')}] (${preview.deletedRunIds.length} runs)`
             : `these ${preview.deletedRunIds.length} run(s)`;
-        const confirmed = await confirmAction(
-          `\nAre you sure you want to delete ${srDesc} and their attachments? [y/N]: `
-        );
-        if (!confirmed) {
+        const confirmed = await p.confirm({
+          message: `Are you sure you want to delete ${srDesc} and their attachments?`,
+          initialValue: false,
+        });
+        if (p.isCancel(confirmed) || !confirmed) {
           console.log('Action canceled.');
           return;
         }
@@ -678,7 +677,59 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
 
   try {
     switch (sub) {
-      case 'runs':
+      case 'runs': {
+        const useRemote = subArgs.includes('--remote');
+        const remoteConfig = useRemote ? resolveRemoteHistoryConfig(cwd, historyDir) : null;
+        if (remoteConfig) {
+          const { RemoteHistoryStore } = await import('../../dist/index.js');
+          const remoteStore = new RemoteHistoryStore({ ...remoteConfig, outputDir: historyDir });
+          try {
+            const history = await remoteStore.getHistoryData();
+            const columns = [
+              'run_name',
+              'executed_by',
+              'branch',
+              'mode',
+              'started_at',
+              'duration_ms',
+              'files',
+              'tests',
+              'passed',
+              'flaky',
+              'failed',
+              'skipped',
+              'timed_out',
+              'interrupted',
+              'pass_rate',
+            ];
+            const rows = (history.runs || []).map((r) => ({
+              run_name: r.run_name,
+              executed_by: r.executor_name || r.executor_email || '',
+              branch: r.git_branch || '',
+              mode: r.run_workers && r.run_workers > 1 ? `Parallel (${r.run_workers})` : 'Serial',
+              started_at: r.started_at,
+              duration_ms: r.run_duration_ms,
+              files: r.run_files ?? 0,
+              tests: r.run_total ?? 0,
+              passed: r.run_passed ?? 0,
+              flaky: r.run_flaky ?? 0,
+              failed: r.run_failed ?? 0,
+              skipped: r.run_skipped ?? 0,
+              timed_out: r.run_timed_out ?? 0,
+              interrupted: r.run_interrupted ?? 0,
+              pass_rate:
+                r.pass_rate !== null && r.pass_rate !== undefined ? `${r.pass_rate}%` : '0%',
+            }));
+            await handleDataset({ columns, rows }, 'No historic test runs found.', 'runs', {
+              all: isAllFlag,
+              limit: explicitLimit,
+              interactive: isInteractiveSession && !isExport,
+            });
+          } finally {
+            await remoteStore.close();
+          }
+          break;
+        }
         await handleDataset(
           await runQuery(conn, RUNS_SQL),
           'No historic test runs found.',
@@ -690,6 +741,7 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
           }
         );
         break;
+      }
 
       case 'flaky':
         await handleDataset(
@@ -878,6 +930,158 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
           } else {
             console.log(`ℹ No legacy JSONL files found to clean up.`);
           }
+        }
+        break;
+      }
+
+      case 'upload': {
+        const dbPath = resolve(cwd, historyDir, 'history.db');
+        if (!existsSync(dbPath)) {
+          console.log(`No local SQLite history database found at "${historyDir}/history.db".`);
+          return;
+        }
+
+        const getArgValue = (flag) => {
+          const idx = subArgs.indexOf(flag);
+          return idx !== -1 && idx + 1 < subArgs.length ? subArgs[idx + 1] : undefined;
+        };
+
+        let configRemote = {};
+        try {
+          const configPath = resolve(cwd, 'zen.config.json');
+          const cachedConfigPath = resolve(cwd, historyDir, '.zen-config.json');
+          const zenConfig = existsSync(configPath)
+            ? JSON.parse(readFileSync(configPath, 'utf-8'))
+            : existsSync(cachedConfigPath)
+              ? JSON.parse(readFileSync(cachedConfigPath, 'utf-8'))
+              : null;
+          if (zenConfig?.history?.mode === 'remote') {
+            configRemote = zenConfig.history;
+          }
+        } catch {
+          /* ignore config read errors */
+        }
+
+        let serverUrl =
+          getArgValue('--server-url') ||
+          process.env.ZEN_REMOTE_SERVER_URL ||
+          configRemote.serverUrl;
+        let apiKey =
+          getArgValue('--api-key') || process.env.ZEN_REMOTE_API_KEY || configRemote.apiKey;
+        const projectId =
+          getArgValue('--project-id') ||
+          process.env.ZEN_REMOTE_PROJECT_ID ||
+          configRemote.projectId;
+
+        if (!serverUrl) {
+          const inputUrl = await p.text({
+            message: 'Remote server URL (Esc to cancel):',
+            placeholder: 'https://zen.example.com',
+          });
+          if (p.isCancel(inputUrl) || !inputUrl.trim()) {
+            console.log('Action canceled.');
+            return;
+          }
+          serverUrl = inputUrl.trim();
+        }
+
+        if (!apiKey) {
+          const inputKey = await p.password({
+            message: 'Remote API key (Esc to cancel):',
+          });
+          if (p.isCancel(inputKey) || !inputKey.trim()) {
+            console.log('Action canceled.');
+            return;
+          }
+          apiKey = inputKey.trim();
+        }
+
+        const { SqliteHistoryStore, uploadLocalRunsToRemote } = await import('../../dist/index.js');
+        const store = new SqliteHistoryStore({ dbPath, autoMigrate: false });
+        let availableRuns = [];
+        try {
+          await store.init();
+          availableRuns = await store.listRuns();
+        } finally {
+          await store.close();
+        }
+
+        if (availableRuns.length === 0) {
+          console.log('No local runs found to upload.');
+          return;
+        }
+
+        const columns = [
+          'run_name',
+          'executor_name',
+          'started_at',
+          'git_branch',
+          'run_files',
+          'run_total',
+          'pass_rate',
+        ];
+        const rows = availableRuns.map((r) => ({
+          run_name: r.run_name || r.run_id,
+          executor_name: r.executor_name || r.executor_email || '—',
+          started_at: r.started_at,
+          git_branch: r.git_branch || '—',
+          run_files: r.run_files ?? 0,
+          run_total: r.run_total ?? 0,
+          pass_rate: r.pass_rate !== null && r.pass_rate !== undefined ? `${r.pass_rate}%` : '—',
+        }));
+
+        printTable({ columns, rows }, 'No runs found.', 'local runs');
+
+        const sel = await p.text({
+          message: 'Enter Sr. No.(s) to upload (Esc to cancel):',
+          placeholder: 'e.g. 1, 1-3, 2, 5-8, all',
+        });
+        if (p.isCancel(sel) || !sel.trim() || sel.trim().toLowerCase() === 'q') {
+          console.log('Action canceled.');
+          return;
+        }
+
+        const selectedIndices = parseRangeSelection(sel.trim(), availableRuns.length);
+        if (selectedIndices.length === 0) {
+          console.error(
+            `✗ Invalid selection: "${sel}". Expected numbers or ranges between 1 and ${availableRuns.length}.`
+          );
+          process.exitCode = 1;
+          return;
+        }
+
+        const selectedRunIds = selectedIndices.map((idx) => availableRuns[idx - 1].run_id);
+
+        const deleteAfterUpload = await p.confirm({
+          message: `Delete ${selectedRunIds.length} run(s) from local SQLite after successful upload?`,
+          initialValue: false,
+        });
+        if (p.isCancel(deleteAfterUpload)) {
+          console.log('Action canceled.');
+          return;
+        }
+
+        console.log(`\nUploading ${selectedRunIds.length} run(s) to ${serverUrl}...`);
+        const uploadResult = await uploadLocalRunsToRemote({
+          dbPath,
+          outputDir: historyDir,
+          remoteConfig: {
+            mode: 'remote',
+            serverUrl,
+            apiKey,
+            projectId,
+          },
+          runIds: selectedRunIds,
+          deleteAfterUpload,
+        });
+
+        console.log(`✓ Uploaded ${uploadResult.uploadedRunIds.length} run(s) successfully.`);
+        if (uploadResult.failedRuns.length > 0) {
+          console.error(`✗ Failed to upload ${uploadResult.failedRuns.length} run(s):`);
+          for (const fail of uploadResult.failedRuns) {
+            console.error(`  - ${fail.runId}: ${fail.error}`);
+          }
+          process.exitCode = 1;
         }
         break;
       }

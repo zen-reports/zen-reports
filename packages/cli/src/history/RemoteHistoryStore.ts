@@ -33,6 +33,8 @@ interface RemoteRunDto {
   runWorkers: number | null;
   runProjects: number | null;
   gitBranch: string | null;
+  executorName?: string | null;
+  executorEmail?: string | null;
   gitCommit: string | null;
   gitCommitFull: string | null;
   playwrightVersion?: string | null;
@@ -112,6 +114,16 @@ export class RemoteHistoryStore implements HistoryStore {
   readonly runId?: string;
   readonly timeoutMs: number;
   readonly outputDir: string;
+  private lastSavedRunName?: string;
+
+  /**
+   * Returns the server-assigned run name from the most recent `saveRun` call, if available.
+   *
+   * @returns The resolved run name, or undefined if not yet saved.
+   */
+  getLastSavedRunName(): string | undefined {
+    return this.lastSavedRunName;
+  }
 
   constructor(options: RemoteHistoryStoreOptions) {
     this.serverUrl = options.serverUrl.replace(/\/+$/, '');
@@ -371,6 +383,9 @@ export class RemoteHistoryStore implements HistoryStore {
     const payload = {
       runId,
       runName: options.testRunName,
+      rawTestRunName: options.rawTestRunName ?? null,
+      executorName: options.executorName ?? null,
+      executorEmail: options.executorEmail ?? null,
       projectName: this.projectId || options.projectName || 'Default',
       startedAt: options.startTime,
       endedAt: options.endedAt,
@@ -443,6 +458,11 @@ export class RemoteHistoryStore implements HistoryStore {
       throw new Error(`Remote ingestion failed with status ${res.status}: ${errText}`);
     }
 
+    const resData = (await res.json().catch(() => null)) as { runName?: string } | null;
+    if (resData?.runName) {
+      this.lastSavedRunName = resData.runName;
+    }
+
     return runId;
   }
 
@@ -453,19 +473,32 @@ export class RemoteHistoryStore implements HistoryStore {
    * @returns Historical run dataset.
    */
   async getHistoryData(windowSize = 50): Promise<HistoryData> {
-    const res = await fetch(`${this.serverUrl}/api/v1/runs?limit=${windowSize}`, {
+    const res = await fetch(`${this.serverUrl}/api/v1/history?windowSize=${windowSize}`, {
       headers: this.getHeaders(),
     });
 
-    if (!res.ok) {
-      throw new Error(`Failed to query history from remote server: ${res.status}`);
+    if (res.ok) {
+      return (await res.json()) as HistoryData;
     }
 
-    const { data: runsData = [] } = (await res.json()) as { data: RemoteRunDto[] };
+    // Fallback for older servers without /api/v1/history
+    const runsRes = await fetch(`${this.serverUrl}/api/v1/runs?limit=${windowSize}`, {
+      headers: this.getHeaders(),
+    });
+
+    if (!runsRes.ok) {
+      throw new Error(`Failed to query history from remote server: ${runsRes.status}`);
+    }
+
+    const { data: runsData = [] } = (await runsRes.json()) as { data: RemoteRunDto[] };
+
+    const sortedRunsData = [...runsData].sort(
+      (a, b) => new Date(a.startedAt).getTime() - new Date(b.startedAt).getTime()
+    );
 
     return {
       generated_at: new Date().toISOString(),
-      runs: runsData.map((r: RemoteRunDto) => ({
+      runs: sortedRunsData.map((r: RemoteRunDto) => ({
         run_id: r.id,
         run_name: r.runName,
         started_at: r.startedAt,
@@ -481,9 +514,11 @@ export class RemoteHistoryStore implements HistoryStore {
         run_interrupted: r.runInterrupted,
         pass_rate:
           r.runTotal > 0
-            ? Math.round(((r.runPassed + (r.runFlaky ?? 0)) / r.runTotal) * 100)
+            ? Math.min(100, Math.round(((r.runPassed + (r.runFlaky ?? 0)) / r.runTotal) * 100))
             : null,
         git_branch: r.gitBranch ?? undefined,
+        executor_name: r.executorName ?? undefined,
+        executor_email: r.executorEmail ?? undefined,
         git_commit: r.gitCommit ?? undefined,
         git_commit_full: r.gitCommitFull ?? undefined,
         playwright_version: r.playwrightVersion ?? undefined,

@@ -182,11 +182,14 @@ Run specific subcommands directly in scripts or CI/CD pipelines:
 ```bash
 # Report & Environment
 npx zr show                          # Launch local report server
+npx zr show --remote                 # Launch report server backed by remote history
 npx zr summary                       # Output Markdown summary for PR comments
 npx zr env                           # Diagnostic environment details
 
 # History Intelligence & Analytics
-npx zr history                       # List historical runs
+npx zr history                       # List historical runs (local)
+npx zr history --remote              # List historical runs from remote server
+npx zr history upload                # Upload local fallback runs to remote server
 npx zr history flaky                 # List flaky tests
 npx zr history slow --limit 10       # Top 10 slowest tests across runs
 npx zr history trend                 # Historical pass rate trends over time

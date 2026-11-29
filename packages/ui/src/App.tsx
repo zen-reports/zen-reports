@@ -483,13 +483,15 @@ export default function App() {
     })();
   }, []);
 
-  const { summary, suites, projectName, testRunName } = useMemo(() => {
+  const { summary, suites, projectName, testRunName, executorName, executorEmail } = useMemo(() => {
     if (!reportData?.testRun)
       return {
         summary: null,
         suites: [] as TestSuite[],
         projectName: undefined,
         testRunName: undefined,
+        executorName: undefined,
+        executorEmail: undefined,
       };
 
     return {
@@ -497,6 +499,8 @@ export default function App() {
       suites: reportData.testRun.suites,
       projectName: reportData.testRun.projectName,
       testRunName: reportData.testRun.testRunName,
+      executorName: reportData.testRun.executorName,
+      executorEmail: reportData.testRun.executorEmail,
     };
   }, [reportData]);
 
@@ -927,11 +931,13 @@ export default function App() {
       )}
 
       {/* Main Content */}
-      <main className="flex-1 flex flex-col min-w-0 overflow-hidden bg-canvas">
+      <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-canvas">
         {/* Top Bar with Project/Run Name & Theme Switch */}
         <Header
           projectName={projectName}
           testRunName={testRunName}
+          executorName={executorName}
+          executorEmail={executorEmail}
           summary={summary}
           historyData={historyData}
           currentRunId={effectiveRunId}
@@ -961,11 +967,11 @@ export default function App() {
         />
 
         <div ref={contentContainerRef} className="flex-1 overflow-auto">
-          <div className="mx-auto max-w-full px-6 sm:px-8 pt-6 sm:pt-8 pb-8">
+          <div className="mx-auto max-w-full px-6 pt-6 pb-8 sm:px-8 sm:pt-8">
             {isLoading && (
               <div className="flex items-center justify-center py-24">
                 <div className="text-center">
-                  <div className="mx-auto mb-4 h-8 w-8 animate-spin rounded-full border-4 border-surface-200 border-t-accent-blue"></div>
+                  <div className="mx-auto mb-4 size-8 animate-spin rounded-full border-4 border-surface-200 border-t-accent-blue"></div>
                   <p className="text-sm text-text-body-mid">Loading report…</p>
                 </div>
               </div>
@@ -973,10 +979,10 @@ export default function App() {
 
             {!isLoading && loadError && (
               <div className="flex items-center justify-center py-16 text-center">
-                <div className="max-w-md w-full rounded-xl border border-danger-500/30 bg-surface-50 dark:bg-surface-100/40 p-8 shadow-sm">
-                  <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-danger-500/10 text-danger-500 ring-1 ring-danger-500/20">
+                <div className="w-full max-w-md rounded-xl border border-danger-500/30 bg-surface-50 p-8 shadow-sm dark:bg-surface-100/40">
+                  <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-full bg-danger-500/10 text-danger-500 ring-1 ring-danger-500/20">
                     <svg
-                      className="h-7 w-7"
+                      className="size-7"
                       fill="none"
                       viewBox="0 0 24 24"
                       stroke="currentColor"
@@ -992,9 +998,9 @@ export default function App() {
                   <h3 className="text-lg font-bold text-text-ink dark:text-text-on-primary">
                     Test Run Not Found
                   </h3>
-                  <p className="mt-2 text-sm text-text-body-mid leading-relaxed">
+                  <p className="mt-2 text-sm leading-relaxed text-text-body-mid">
                     Could not load execution run{' '}
-                    <code className="rounded bg-surface-200/60 dark:bg-surface-200 px-1.5 py-0.5 font-mono text-xs text-text-ink dark:text-text-on-primary">
+                    <code className="rounded bg-surface-200/60 px-1.5 py-0.5 font-mono text-xs text-text-ink dark:bg-surface-200 dark:text-text-on-primary">
                       {loadError.runId}
                     </code>
                     . {loadError.message}
@@ -1003,10 +1009,10 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => void loadLatestRun(true)}
-                      className="inline-flex items-center gap-2 rounded-md bg-accent-blue px-4 py-2 text-xs font-bold text-text-on-primary dark:text-surface-950 hover:bg-accent-blue/90 shadow-xs transition-colors cursor-pointer"
+                      className="inline-flex cursor-pointer items-center gap-2 rounded-md bg-accent-blue px-4 py-2 text-xs font-bold text-text-on-primary shadow-xs transition-colors hover:bg-accent-blue/90 dark:text-surface-950"
                     >
                       <svg
-                        className="h-3.5 w-3.5"
+                        className="size-3.5"
                         fill="none"
                         viewBox="0 0 24 24"
                         stroke="currentColor"
@@ -1024,7 +1030,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setIsRunSwitcherOpen(true)}
-                        className="inline-flex items-center gap-1.5 rounded-md border border-border-default bg-surface-100 dark:bg-surface-200 px-3.5 py-2 text-xs font-semibold text-text-ink dark:text-text-on-primary hover:bg-surface-200 dark:hover:bg-surface-100 transition-colors cursor-pointer"
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border-default bg-surface-100 px-3.5 py-2 text-xs font-semibold text-text-ink transition-colors hover:bg-surface-200 dark:bg-surface-200 dark:text-text-on-primary dark:hover:bg-surface-100"
                       >
                         <span>Choose From History</span>
                       </button>
@@ -1037,9 +1043,9 @@ export default function App() {
             {!isLoading && !loadError && !reportData && (
               <div className="flex items-center justify-center py-24 text-center">
                 <div>
-                  <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-md bg-surface-100">
+                  <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-md bg-surface-100">
                     <svg
-                      className="h-8 w-8 text-text-body-mid"
+                      className="size-8 text-text-body-mid"
                       fill="none"
                       viewBox="0 0 24 24"
                       stroke="currentColor"
@@ -1055,7 +1061,7 @@ export default function App() {
                   <h3 className="text-base font-semibold text-text-ink">No report data</h3>
                   <p className="mt-1 text-sm text-text-body-mid">
                     Run your tests with the Zen Reporter to generate a report, or place a{' '}
-                    <code className="rounded bg-surface-100 px-1 py-0.5 text-xs font-mono">
+                    <code className="rounded bg-surface-100 px-1 py-0.5 font-mono text-xs">
                       report/report.json
                     </code>{' '}
                     in the project.

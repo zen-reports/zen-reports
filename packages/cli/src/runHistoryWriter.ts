@@ -21,6 +21,8 @@ export interface WriteRunHistoryOptions {
    * historical run reconstruction can restore the configured template.
    */
   rawTestRunName?: string;
+  executorName?: string;
+  executorEmail?: string;
   projectName: string;
   shard?: ShardConfig | null;
   outputDir: string;
@@ -33,6 +35,8 @@ export interface WriteRunHistoryOptions {
   windowSize?: number;
   configWarnings?: string[];
   systemNotices?: string[];
+  /** Optional callback invoked with the server-assigned run name in remote mode. */
+  onResolvedTestRunName?: (name: string) => void;
 }
 
 /**
@@ -90,6 +94,10 @@ export async function writeRunHistory(
           outputDir: options.outputDir,
         });
         await remoteStore.saveRun(options);
+        const resolvedName = remoteStore.getLastSavedRunName();
+        if (resolvedName && options.onResolvedTestRunName) {
+          options.onResolvedTestRunName(resolvedName);
+        }
         return;
       } catch (remoteError) {
         if (!fallbackToLocal) {

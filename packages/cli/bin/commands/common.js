@@ -1,10 +1,42 @@
-import { existsSync, readdirSync, statSync, writeFileSync, mkdirSync } from 'fs';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync, mkdirSync } from 'fs';
 import { dirname, relative, resolve } from 'path';
 import * as clack from '@clack/prompts';
 import pc from 'picocolors';
 import { exportToCsvString, formatDuration, generateExportFilename } from '@zen-reports/zen-core';
 
 export { getOsName, getPlaywrightVersion, getZenReporterVersion } from '../../dist/index.js';
+
+/**
+ * Resolves remote history configuration from `zen.config.json` or `<historyDir>/.zen-config.json`.
+ *
+ * @param {string} cwd - Current working directory.
+ * @param {string} [historyDir='zen-report'] - Output directory name.
+ * @returns {object | null} Remote history config if remote mode is configured with serverUrl and apiKey, else null.
+ */
+export function resolveRemoteHistoryConfig(cwd, historyDir = 'zen-report') {
+  try {
+    const configPath = resolve(cwd, 'zen.config.json');
+    const cachedConfigPath = resolve(cwd, historyDir, '.zen-config.json');
+    const zenConfig = existsSync(configPath)
+      ? JSON.parse(readFileSync(configPath, 'utf-8'))
+      : existsSync(cachedConfigPath)
+        ? JSON.parse(readFileSync(cachedConfigPath, 'utf-8'))
+        : null;
+
+    if (zenConfig?.history?.mode === 'remote' && zenConfig.history.serverUrl) {
+      const apiKey = zenConfig.history.apiKey || process.env.ZEN_REMOTE_API_KEY;
+      if (apiKey) {
+        return {
+          ...zenConfig.history,
+          apiKey,
+        };
+      }
+    }
+  } catch {
+    /* ignore config parse errors */
+  }
+  return null;
+}
 
 /**
  * Checks SQLite history database file size and outputs proactive maintenance tips if size exceeds thresholds.
@@ -736,6 +768,8 @@ export async function setupHistorySource(conn, historyDir, cwd = process.cwd()) 
       SELECT
         r.run_id,
         r.run_name,
+        r.executor_name,
+        r.executor_email,
         r.project_name,
         r.started_at,
         r.ended_at,
@@ -838,6 +872,7 @@ export async function runQuery(conn, sql, params) {
 export const SRC = 'history_src';
 export const RUNS_SQL = `SELECT DISTINCT
   run_name,
+  coalesce(executor_name, executor_email, '') AS executed_by,
   coalesce(git_branch, '') AS branch,
   CASE
     WHEN run_workers IS NOT NULL AND run_workers > 1 THEN 'Parallel (' || run_workers || ')'
@@ -862,6 +897,8 @@ export const RUNS_SQL = `SELECT DISTINCT
 FROM ${SRC}
 GROUP BY
   run_name,
+  executor_name,
+  executor_email,
   git_branch,
   run_workers,
   started_at,

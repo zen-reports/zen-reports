@@ -1,0 +1,100 @@
+import type { RemoteHistoryConfig, TestCase } from '@zen-reports/zen-core';
+import { RemoteHistoryStore } from './RemoteHistoryStore.js';
+import { SqliteHistoryStore } from './SqliteHistoryStore.js';
+
+export interface UploadLocalRunsOptions {
+  dbPath: string;
+  outputDir: string;
+  remoteConfig: RemoteHistoryConfig;
+  runIds: string[];
+  deleteAfterUpload?: boolean;
+}
+
+export interface UploadLocalRunsResult {
+  uploadedRunIds: string[];
+  failedRuns: Array<{ runId: string; error: string }>;
+}
+
+/**
+ * Uploads selected local SQLite runs to a configured remote history server.
+ * Processes runs in chronological order so server-side `{N}` numbering
+ * increments naturally.
+ *
+ * @param options - Upload configuration including database path, remote config, and run IDs.
+ * @returns Summary of uploaded and failed run IDs.
+ */
+export async function uploadLocalRunsToRemote(
+  options: UploadLocalRunsOptions
+): Promise<UploadLocalRunsResult> {
+  const sqliteStore = new SqliteHistoryStore({ dbPath: options.dbPath });
+  const remoteStore = new RemoteHistoryStore({
+    ...options.remoteConfig,
+    outputDir: options.outputDir,
+  });
+
+  const uploadedRunIds: string[] = [];
+  const failedRuns: Array<{ runId: string; error: string }> = [];
+
+  try {
+    await sqliteStore.init();
+    await remoteStore.init();
+
+    // Sort selected runs chronologically so {N} increments in order
+    const allRuns = await sqliteStore.listRuns();
+    const runOrderMap = new Map(allRuns.map((r) => [r.run_id, r.started_at]));
+    const sortedRunIds = [...options.runIds].sort((a, b) => {
+      const timeA = runOrderMap.get(a) ?? '';
+      const timeB = runOrderMap.get(b) ?? '';
+      return timeA.localeCompare(timeB);
+    });
+
+    for (const runId of sortedRunIds) {
+      try {
+        const report = await sqliteStore.getRunReport(runId);
+        if (!report) {
+          failedRuns.push({ runId, error: 'Run not found in local SQLite database.' });
+          continue;
+        }
+
+        const { testRun } = report;
+        const testCases: TestCase[] = [];
+        for (const suite of testRun.suites) {
+          if (Array.isArray(suite.cases)) {
+            testCases.push(...suite.cases);
+          }
+        }
+
+        await remoteStore.saveRun({
+          startTime: testRun.summary.startTime,
+          testRunName: testRun.testRunName || runId,
+          rawTestRunName: testRun.rawTestRunName,
+          executorName: testRun.executorName,
+          executorEmail: testRun.executorEmail,
+          projectName: testRun.projectName || 'Zen Reporter',
+          outputDir: options.outputDir,
+          summary: testRun.summary,
+          endedAt: testRun.summary.endTime,
+          testCases,
+          configWarnings: testRun.configWarnings,
+          systemNotices: testRun.systemNotices,
+        });
+
+        uploadedRunIds.push(runId);
+
+        if (options.deleteAfterUpload) {
+          await sqliteStore.cleanHistory({ runId });
+        }
+      } catch (err) {
+        failedRuns.push({
+          runId,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+  } finally {
+    await remoteStore.close();
+    await sqliteStore.close();
+  }
+
+  return { uploadedRunIds, failedRuns };
+}

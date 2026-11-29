@@ -1,9 +1,9 @@
 import { spawn } from 'child_process';
-import { createReadStream, existsSync, statSync } from 'fs';
+import { createReadStream, existsSync, statSync, writeFileSync } from 'fs';
 import { createServer } from 'http';
 import { extname, join, normalize, relative, resolve } from 'path';
-import { SqliteHistoryStore } from '../../dist/index.js';
-import { checkDatabaseSizeWarning } from './common.js';
+import { RemoteHistoryStore, SqliteHistoryStore } from '../../dist/index.js';
+import { checkDatabaseSizeWarning, resolveRemoteHistoryConfig } from './common.js';
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -66,7 +66,26 @@ export function handleShow(cwd = process.cwd()) {
 
   const dbPath = join(reportDir, 'history.db');
   let historyStore = null;
-  if (existsSync(dbPath)) {
+
+  if (process.argv.includes('--remote')) {
+    const remoteConfig = resolveRemoteHistoryConfig(cwd, outputDir);
+    if (remoteConfig) {
+      historyStore = new RemoteHistoryStore({
+        ...remoteConfig,
+        outputDir,
+      });
+      historyStore
+        .getHistoryData()
+        .then((remoteHistory) => {
+          writeFileSync(join(reportDir, 'history.json'), JSON.stringify(remoteHistory, null, 2));
+        })
+        .catch(() => {
+          /* ignore remote history.json refresh errors */
+        });
+    }
+  }
+
+  if (!historyStore && existsSync(dbPath)) {
     checkDatabaseSizeWarning(outputDir, cwd);
     try {
       historyStore = new SqliteHistoryStore({ dbPath, autoMigrate: false });

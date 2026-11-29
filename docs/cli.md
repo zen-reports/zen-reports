@@ -15,6 +15,7 @@ npx zr
 ```
 
 - **Interactive Selection**: Navigate commands, subcommands, and options using your arrow keys and press `Enter` to select.
+- **Source Switching (History Menu)**: When both remote history configuration and a local `history.db` exist, a **Switch Source** option appears in the History menu to toggle between Local (default) and Remote.
 - **Escape Key Handling**: Press `Esc` at any sub-prompt or confirmation dialog to step back to the previous menu level or safely cancel the operation.
 - **Integrated Pagination**: Commands producing tabular output support interactive paging (`Next 25`, `Show All Remaining`, `Export All to CSV`, `Finish & Back`).
 
@@ -84,6 +85,8 @@ When tests are executed with Zen Reporter configured in Playwright (`npx playwri
 | `npx zr history trends [passrate]` | Display historical pass rate percentages per run over time with delta changes.            |
 | `npx zr history trends duration`   | Display execution duration progression per run over time with delta changes.              |
 | `npx zr history report`            | Build or update `history.json` for report dashboard inspection without running tests.     |
+| `npx zr history upload`            | Interactively select and upload local SQLite fallback runs to the remote server.          |
+| `npx zr history --remote`          | Query historical runs from the configured remote server instead of local `history.db`.    |
 | `npx zr history query "<SQL>"`     | Execute arbitrary SQL queries over recorded test runs.                                    |
 
 ### Global Table & Display Options

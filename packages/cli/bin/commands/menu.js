@@ -1,5 +1,8 @@
+import { existsSync } from 'fs';
+import { resolve } from 'path';
 import * as clack from '@clack/prompts';
 import pc from 'picocolors';
+import { resolveRemoteHistoryConfig } from './common.js';
 import { handleEnv } from './env.js';
 import { printHelp } from './help.js';
 import { handleHistory } from './history.js';
@@ -84,10 +87,26 @@ async function interactiveCleanMenu(cwd) {
  * @returns {Promise<void>}
  */
 async function interactiveHistoryMenu(cwd) {
+  const hasRemote = Boolean(resolveRemoteHistoryConfig(cwd, 'zen-report'));
+  const hasLocal = existsSync(resolve(cwd, 'zen-report', 'history.db'));
+  let useLocal = true;
+
   while (true) {
+    const sourceLabel = useLocal ? 'Local' : 'Remote';
     const action = await clack.select({
-      message: `History Options: ${pc.dim('(Esc to go back)')}`,
+      message: `History Options (${pc.cyan(`Source: ${sourceLabel}`)}): ${pc.dim('(Esc to go back)')}`,
       options: [
+        ...(hasRemote && hasLocal
+          ? [
+              {
+                value: 'toggle-source',
+                label: 'Switch Source',
+                hint: useLocal
+                  ? 'Currently Local — switch to Remote'
+                  : 'Currently Remote — switch to Local',
+              },
+            ]
+          : []),
         { value: 'runs', label: 'Runs', hint: 'Show historic test runs' },
         {
           value: 'flaky',
@@ -105,6 +124,11 @@ async function interactiveHistoryMenu(cwd) {
           value: 'report',
           label: 'Generate Report',
           hint: 'Build aggregate history.json for report viewer',
+        },
+        {
+          value: 'upload',
+          label: 'Upload',
+          hint: 'Upload local fallback runs to remote server',
         },
         {
           value: 'clean',
@@ -132,8 +156,13 @@ async function interactiveHistoryMenu(cwd) {
     console.log();
 
     try {
-      if (action === 'runs') {
-        await handleHistory(['runs', '--interactive'], cwd);
+      if (action === 'toggle-source') {
+        useLocal = !useLocal;
+        continue;
+      } else if (action === 'runs') {
+        await handleHistory(['runs', '--interactive', ...(useLocal ? [] : ['--remote'])], cwd);
+      } else if (action === 'upload') {
+        await handleHistory(['upload'], cwd);
       } else if (action === 'flaky') {
         await handleHistory(['flaky', '--interactive'], cwd);
       } else if (action === 'regressions') {

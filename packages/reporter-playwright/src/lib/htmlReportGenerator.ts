@@ -325,13 +325,6 @@ export function generateHtmlReport(
 
     console.log(`\n✓ Report generated: ${destHtml}`);
 
-    const openedAutomatically = maybeOpenReport(options, summary);
-    if (openedAutomatically) {
-      console.log('\n✓ Report opened automatically in your web browser as per configuration.\n');
-    } else {
-      console.log(`\n💡 Run "${getShowReportCommand(pm)}" to view the report in web browser.\n`);
-    }
-
     if (options.enableHistory !== false) {
       refreshHistory(options.outputDir);
 
@@ -367,6 +360,13 @@ export function generateHtmlReport(
 
       fs.writeFileSync(summaryHtmlPath, summaryHtml, 'utf8');
       console.log(`✓ Standalone Summary generated: ${summaryHtmlPath}`);
+    }
+
+    const openedAutomatically = maybeOpenReport(options, summary);
+    if (openedAutomatically) {
+      console.log('\n✓ Report opened automatically in your web browser as per configuration.\n');
+    } else {
+      console.log(`\n💡 Run "${getShowReportCommand(pm)}" to view the report in web browser.\n`);
     }
   } catch (err) {
     console.error('Report generation failed, keeping report.json:', err);

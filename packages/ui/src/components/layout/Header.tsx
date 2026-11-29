@@ -6,6 +6,8 @@ import type { HistoryData, HistoryRun, ResultSummary, ThemeMode } from '@zen-rep
 export interface HeaderProps {
   projectName: string | undefined;
   testRunName: string | undefined;
+  executorName?: string;
+  executorEmail?: string;
   summary: ResultSummary | null;
   historyData: HistoryData | null;
   currentRunId: string | null;
@@ -45,13 +47,13 @@ function CopyButton({ onClick, copied, title, ariaLabel }: CopyButtonProps) {
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex items-center justify-center p-1 rounded-md text-text-muted hover:text-accent-blue hover:bg-surface-200/60 transition-colors cursor-pointer"
+      className="inline-flex cursor-pointer items-center justify-center rounded-md p-1 text-text-muted transition-colors hover:bg-surface-200/60 hover:text-accent-blue"
       title={title}
       aria-label={ariaLabel}
     >
       {copied ? (
         <svg
-          className="h-3.5 w-3.5 text-success-600 dark:text-success-400"
+          className="size-3.5 text-success-600 dark:text-success-400"
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -63,7 +65,7 @@ function CopyButton({ onClick, copied, title, ariaLabel }: CopyButtonProps) {
         </svg>
       ) : (
         <svg
-          className="h-3.5 w-3.5"
+          className="size-3.5"
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -100,11 +102,15 @@ function CopyButton({ onClick, copied, title, ariaLabel }: CopyButtonProps) {
  * @param onThemeChange - Callback that applies the theme picked by the theme controls.
  * @param darkMode - Active dark-mode preference.
  * @param onDarkModeChange - Callback that applies and persists the dark-mode preference.
+ * @param executorName - Name of the person or CI actor who executed the run.
+ * @param executorEmail - Email of the person who executed the run.
  * @returns The rendered header element.
  */
 export default function Header({
   projectName,
   testRunName,
+  executorName,
+  executorEmail,
   summary,
   historyData,
   currentRunId,
@@ -122,15 +128,15 @@ export default function Header({
   onDarkModeChange,
 }: HeaderProps) {
   return (
-    <header className="h-24 border-b border-border-default bg-surface-50/50 px-6 sm:px-8 shrink-0 flex items-center justify-between gap-6 py-3">
-      <div className="flex flex-col justify-between h-full min-w-0">
+    <header className="flex h-24 shrink-0 items-center justify-between gap-6 border-b border-border-default bg-surface-50/50 px-6 py-3 sm:px-8">
+      <div className="flex h-full min-w-0 flex-col justify-between">
         {/* Row 1: Breadcrumb */}
-        <div className="flex items-center gap-2 text-base sm:text-lg font-bold tracking-tight text-text-ink dark:text-text-on-primary leading-tight min-w-0">
-          <span className="font-extrabold text-text-ink dark:text-text-on-primary truncate">
+        <div className="flex min-w-0 items-center gap-2 text-base leading-tight font-bold tracking-tight text-text-ink sm:text-lg dark:text-text-on-primary">
+          <span className="truncate font-extrabold text-text-ink dark:text-text-on-primary">
             {projectName || 'Test Execution Report'}
           </span>
           <svg
-            className="h-4 w-4 text-text-muted shrink-0"
+            className="size-4 shrink-0 text-text-muted"
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -139,15 +145,43 @@ export default function Header({
             <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
           </svg>
           <span
-            className="font-medium text-text-body-mid dark:text-text-muted truncate max-w-md"
+            className="max-w-md truncate font-medium text-text-body-mid dark:text-text-muted"
             title={testRunName || 'Playwright Test Reporter'}
           >
             {testRunName || 'Playwright Test Reporter'}
           </span>
+          {(executorName || executorEmail) && (
+            <span
+              className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border-default bg-surface-100/80 px-2 py-0.5 text-xs font-medium text-text-ink dark:bg-white/10 dark:text-text-on-primary"
+              title={
+                executorName && executorEmail
+                  ? `Executed by ${executorName} <${executorEmail}>`
+                  : `Executed by ${executorName || executorEmail}`
+              }
+            >
+              <svg
+                className="size-3 shrink-0 text-text-muted"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"
+                />
+              </svg>
+              <span className="max-w-60 truncate">
+                <span className="font-normal text-text-muted">Executed by </span>
+                {executorName || executorEmail}
+              </span>
+            </span>
+          )}
         </div>
 
         {/* Row 2: Controls & Metadata */}
-        <div className="flex items-center gap-2.5 flex-wrap text-xs text-text-body-mid dark:text-text-muted min-w-0">
+        <div className="flex min-w-0 flex-wrap items-center gap-2.5 text-xs text-text-body-mid dark:text-text-muted">
           {!isSummaryView && historyData && historyData.runs && historyData.runs.length > 1 && (
             <>
               <HeaderRunSwitcher
@@ -157,14 +191,14 @@ export default function Header({
                 onOpenFullModal={onOpenFullRunSwitcher}
                 onActiveRunSelected={onActiveRunSelected}
               />
-              <span className="text-text-muted/60 font-medium select-none">|</span>
+              <span className="font-medium text-text-muted/60 select-none">|</span>
             </>
           )}
           {summary && (
             <>
-              <div className="inline-flex items-center gap-1.5 h-7.5 text-xs font-medium text-text-body-mid dark:text-text-muted leading-none shrink-0 select-none">
+              <div className="inline-flex h-7.5 shrink-0 items-center gap-1.5 text-xs leading-none font-medium text-text-body-mid select-none dark:text-text-muted">
                 <svg
-                  className="h-3.5 w-3.5 text-text-muted shrink-0"
+                  className="size-3.5 shrink-0 text-text-muted"
                   fill="none"
                   viewBox="0 0 24 24"
                   stroke="currentColor"
@@ -179,10 +213,10 @@ export default function Header({
                 </svg>
                 <span>{formatDateRange(summary.startTime, summary.endTime)}</span>
               </div>
-              <span className="text-text-muted/60 font-medium select-none">|</span>
-              <div className="inline-flex items-center gap-1.5 h-7.5 text-xs font-semibold text-success-700 dark:text-success-400 leading-none shrink-0 select-none">
+              <span className="font-medium text-text-muted/60 select-none">|</span>
+              <div className="inline-flex h-7.5 shrink-0 items-center gap-1.5 text-xs leading-none font-semibold text-success-700 select-none dark:text-success-400">
                 <svg
-                  className="h-3.5 w-3.5 text-success-600 dark:text-success-400 shrink-0"
+                  className="size-3.5 shrink-0 text-success-600 dark:text-success-400"
                   fill="none"
                   viewBox="0 0 24 24"
                   stroke="currentColor"
@@ -200,16 +234,16 @@ export default function Header({
                 <>
                   {summary.gitBranch && (
                     <>
-                      <span className="text-text-muted/60 font-medium select-none">|</span>
-                      <div className="inline-flex items-center gap-1.5 h-7.5 text-xs font-semibold leading-none text-text-ink dark:text-text-on-primary shrink-0 select-none">
+                      <span className="font-medium text-text-muted/60 select-none">|</span>
+                      <div className="inline-flex h-7.5 shrink-0 items-center gap-1.5 text-xs leading-none font-semibold text-text-ink select-none dark:text-text-on-primary">
                         <svg
-                          className="h-3.5 w-3.5 text-accent-blue shrink-0"
+                          className="size-3.5 shrink-0 text-accent-blue"
                           viewBox="0 0 16 16"
                           fill="currentColor"
                         >
                           <path d="M9.5 3.25a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.493 2.493 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25Zm-6 0a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Zm8.25-.75a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z" />
                         </svg>
-                        <span className="truncate max-w-56">{summary.gitBranch}</span>
+                        <span className="max-w-56 truncate">{summary.gitBranch}</span>
                         <CopyButton
                           onClick={onCopyBranch}
                           copied={branchCopied}
@@ -221,10 +255,10 @@ export default function Header({
                   )}
                   {summary.gitCommit && (
                     <>
-                      <span className="text-text-muted/60 font-medium select-none">|</span>
-                      <div className="inline-flex items-center gap-1.5 h-7.5 text-xs font-mono font-semibold leading-none text-text-ink dark:text-text-on-primary shrink-0 select-none">
+                      <span className="font-medium text-text-muted/60 select-none">|</span>
+                      <div className="inline-flex h-7.5 shrink-0 items-center gap-1.5 font-mono text-xs leading-none font-semibold text-text-ink select-none dark:text-text-on-primary">
                         <svg
-                          className="h-3.5 w-3.5 text-accent-blue shrink-0"
+                          className="size-3.5 shrink-0 text-accent-blue"
                           viewBox="0 0 16 16"
                           fill="none"
                           stroke="currentColor"
@@ -253,7 +287,7 @@ export default function Header({
         </div>
       </div>
 
-      <div className="flex flex-col justify-between h-full shrink-0">
+      <div className="flex h-full shrink-0 flex-col justify-between">
         <ThemeControls
           layout="stack"
           theme={theme}
