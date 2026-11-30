@@ -13,18 +13,8 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "jsx": "react-jsx",
-    "types": ["node", "vite/client"],
-    "paths": {
-      "@zen-reports/zen-core": ["./packages/core/src/index.ts"]
-    }
+    "types": ["node", "vite/client"]
   },
-  "include": [
-    "packages/reporter-playwright/tests/**/*.ts",
-    "packages/core/tests/**/*.ts",
-    "packages/cli/tests/**/*.ts",
-    "packages/reporter-playwright/*.config.ts",
-    "*.config.ts",
-    "*.config.mjs"
-  ],
+  "include": ["*.config.ts", "*.config.mjs"],
   "exclude": ["node_modules"]
 }

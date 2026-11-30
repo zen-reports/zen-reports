@@ -3,14 +3,15 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "declaration": true,
-    "emitDeclarationOnly": true,
-    "outDir": "./dist",
-    "rootDir": "./src",
     "strict": true,
     "esModuleInterop": true,
+    "types": ["node"],
     "skipLibCheck": true,
-    "types": ["node"]
+    "allowJs": true,
+    "noEmit": true,
+    "paths": {
+      "@zen-reports/zen-core": ["../core/src/index.ts"]
+    }
   },
-  "include": ["src/**/*.ts"]
+  "include": ["src/**/*.ts", "tests/**/*", "bin/**/*.js", "vitest.config.ts"]
 }

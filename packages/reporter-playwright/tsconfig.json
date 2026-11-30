@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "esModuleInterop": true,
+    "types": ["node"],
+    "skipLibCheck": true,
+    "noEmit": true,
+    "paths": {
+      "@zen-reports/zen-core": ["../core/src/index.ts"]
+    }
+  },
+  "include": ["src/lib/**/*.ts", "tests/**/*.ts", "playwright.config.ts"]
+}
