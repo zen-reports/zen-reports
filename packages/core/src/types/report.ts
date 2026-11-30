@@ -81,6 +81,8 @@ export interface TestRun {
   isCustomTheme?: boolean;
   darkMode?: 'system' | 'light' | 'dark';
   isCustomDarkMode?: boolean;
+  /** The test runner that generated this report. */
+  runner?: 'playwright' | 'vitest';
   enableHistory?: 'auto' | boolean;
   history?: HistoryConfig;
   minimalReport?: boolean;

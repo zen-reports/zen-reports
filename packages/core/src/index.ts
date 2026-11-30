@@ -10,3 +10,4 @@ export * from './exportFilename.js';
 export * from './exportToCsv.js';
 export * from './codeHighlighting.js';
 export * from './cryptoUtils.js';
+export * from './progressPrinter.js';

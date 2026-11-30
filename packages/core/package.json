@@ -2,7 +2,7 @@
   "name": "@zen-reports/zen-core",
   "version": "1.0.0-dev",
   "type": "module",
-  "description": "Shared types, schemas, and utilities for Zen Reporter",
+  "description": "Shared types, schemas, and utilities for Zen Reports",
   "main": "dist/index.cjs",
   "module": "dist/index.js",
   "types": "dist/index.d.ts",

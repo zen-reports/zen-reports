@@ -125,7 +125,7 @@ export function buildProjectColorMap(projects: string[]): Record<string, string>
 }
 
 /**
- * Canonical theme modes supported by Zen Reporter.
+ * Canonical theme modes supported by Zen Reports.
  */
 export type ThemeMode = 'bamboo' | 'lotus' | 'oasis';
 
