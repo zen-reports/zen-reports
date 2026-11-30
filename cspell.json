@@ -43,6 +43,7 @@
     "Linecap",
     "Linejoin",
     "lockfiles",
+    "mktemp",
     "mousedown",
     "networkidle",
     "noopener",

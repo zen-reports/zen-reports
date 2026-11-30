@@ -1,0 +1,340 @@
+import { expect, test } from '@playwright/test';
+import * as fs from 'fs';
+import * as path from 'path';
+import type { FullResult, TestStep } from '@playwright/test/reporter';
+import {
+  driveReporter,
+  findCase,
+  makeResult,
+  makeSuite,
+  makeTestCase,
+  mktemp,
+  rm,
+} from './harness';
+
+test.describe('Playwright ZenReporter (direct lifecycle)', () => {
+  test('computes summary counts including flaky, workers and git metadata', async () => {
+    const dir = mktemp();
+    try {
+      const fileSuite = makeSuite('file', 'tests/summary.spec.ts', undefined, 'chromium');
+      const rootDesc = makeSuite('describe', 'Root Suite', fileSuite, 'chromium');
+
+      const absFile = path.join(process.cwd(), 'tests/summary.spec.ts');
+      const pass = makeTestCase({ id: 't-pass', title: 'pass', parent: rootDesc, file: absFile });
+      const fail = makeTestCase({ id: 't-fail', title: 'fail', parent: rootDesc, file: absFile });
+      const skip = makeTestCase({ id: 't-skip', title: 'skip', parent: rootDesc, file: absFile });
+      const timeout = makeTestCase({
+        id: 't-timeout',
+        title: 'timeout',
+        parent: rootDesc,
+        file: absFile,
+      });
+      const interrupted = makeTestCase({
+        id: 't-int',
+        title: 'int',
+        parent: rootDesc,
+        file: absFile,
+      });
+      const flaky = makeTestCase({
+        id: 't-flaky',
+        title: 'flaky',
+        parent: rootDesc,
+        file: absFile,
+        retries: 1,
+      });
+
+      const data = await driveReporter({
+        outputDir: dir,
+        cases: [pass, fail, skip, timeout, interrupted, flaky],
+        events: [
+          { test: pass, result: makeResult({ status: 'passed', duration: 50 }) },
+          {
+            test: fail,
+            result: makeResult({
+              status: 'failed',
+              duration: 100,
+              error: { message: 'boom', stack: 'boom' },
+            }),
+          },
+          { test: skip, result: makeResult({ status: 'skipped' }) },
+          { test: timeout, result: makeResult({ status: 'timedOut', duration: 3000 }) },
+          { test: interrupted, result: makeResult({ status: 'interrupted' }) },
+          {
+            test: flaky,
+            result: makeResult({
+              status: 'failed',
+              duration: 100,
+              retry: 0,
+              error: { message: 'first', stack: 'x' },
+            }),
+          },
+          { test: flaky, result: makeResult({ status: 'passed', duration: 120, retry: 1 }) },
+        ],
+      });
+
+      const s = data.testRun.summary;
+      expect(s.total).toBe(6);
+      expect(s.passed).toBe(1);
+      expect(s.flaky).toBe(1);
+      expect(s.failed).toBe(1);
+      expect(s.skipped).toBe(1);
+      expect(s.timedOut).toBe(1);
+      expect(s.interrupted).toBe(1);
+      expect(s.numberOfProjects).toBe(1);
+      expect(s.workers).toBe(2);
+      // 50 (pass) + 100 (fail) + 0 (skip) + 3000 (timeout) + 0 (interrupted) + 120 (flaky last attempt)
+      expect(s.totalSequentialDuration).toBe(3270);
+      expect(s.gitBranch).toBeTruthy();
+      expect(s.gitCommit).toBeTruthy();
+      expect(data.testRun.runner).toBe('playwright');
+      expect(data.testRun.testRunName).toBe('Test Run #1');
+
+      const flakyCase = findCase(data, 'flaky');
+      expect(flakyCase?.attempts).toBe(2);
+      expect(flakyCase?.failedAttempts?.[0]?.error?.message).toBe('first');
+    } finally {
+      rm(dir);
+    }
+  });
+
+  test('records describePath and merges tags with the project name', async () => {
+    const dir = mktemp();
+    try {
+      const fileSuite = makeSuite('file', 'tests/nested.spec.ts', undefined, 'chromium');
+      const rootDesc = makeSuite('describe', 'Root Suite', fileSuite, 'chromium');
+      const suiteA = makeSuite('describe', 'Suite A', rootDesc, 'chromium');
+
+      const absFile = path.join(process.cwd(), 'tests/nested.spec.ts');
+      const c = makeTestCase({
+        id: 't1',
+        title: 'nested',
+        parent: suiteA,
+        file: absFile,
+        tags: ['@alpha', '@beta'],
+      });
+
+      const data = await driveReporter({
+        outputDir: dir,
+        cases: [c],
+        events: [{ test: c, result: makeResult({ status: 'passed', duration: 5 }) }],
+      });
+
+      const caseModel = findCase(data, 'nested');
+      expect(caseModel?.describePath).toEqual(['Root Suite', 'Suite A']);
+      expect(caseModel?.tags).toEqual(['alpha', 'beta', 'chromium']);
+      expect(caseModel?.parent).toBe('Suite A');
+      expect(caseModel?.project).toBe('chromium');
+    } finally {
+      rm(dir);
+    }
+  });
+
+  test('derives fileName from absolute location and falls back to unknown file', async () => {
+    const dir = mktemp();
+    try {
+      const fileSuite = makeSuite('file', 'tests/abs.spec.ts', undefined, 'chromium');
+      const absCase = makeTestCase({
+        id: 't-abs',
+        title: 'abs',
+        parent: fileSuite,
+        file: path.join(process.cwd(), 'tests/abs.spec.ts'),
+      });
+
+      const bareParent = makeSuite('file', 'unknown', undefined, 'chromium', undefined);
+      const unknownCase = makeTestCase({
+        id: 't-unk',
+        title: 'unknown',
+        parent: bareParent,
+        location: undefined,
+      });
+
+      const data = await driveReporter({
+        outputDir: dir,
+        cases: [absCase, unknownCase],
+        events: [
+          { test: absCase, result: makeResult({ status: 'passed', duration: 5 }) },
+          { test: unknownCase, result: makeResult({ status: 'passed', duration: 5 }) },
+        ],
+      });
+
+      expect(findCase(data, 'abs')?.fileName).toBe('/tests/abs.spec.ts');
+      expect(findCase(data, 'unknown')?.fileName).toBe('unknown file');
+    } finally {
+      rm(dir);
+    }
+  });
+
+  test('falls back to step duration sum when result duration is zero', async () => {
+    const dir = mktemp();
+    try {
+      const fileSuite = makeSuite('file', 'tests/dur.spec.ts', undefined, 'chromium');
+      const c = makeTestCase({ id: 't1', title: 'dur', parent: fileSuite });
+      const steps = [
+        { title: 'step1', duration: 40 },
+        { title: 'step2', duration: 15 },
+      ] as unknown as TestStep[];
+
+      const data = await driveReporter({
+        outputDir: dir,
+        cases: [c],
+        events: [{ test: c, result: makeResult({ status: 'passed', duration: 0, steps }) }],
+      });
+
+      expect(findCase(data, 'dur')?.duration).toBe(55);
+    } finally {
+      rm(dir);
+    }
+  });
+
+  test('normalizes stdout/stderr and strips trailing newlines', async () => {
+    const dir = mktemp();
+    try {
+      const fileSuite = makeSuite('file', 'tests/streams.spec.ts', undefined, 'chromium');
+      const c = makeTestCase({ id: 't1', title: 'streams', parent: fileSuite });
+
+      const data = await driveReporter({
+        outputDir: dir,
+        cases: [c],
+        events: [
+          {
+            test: c,
+            result: makeResult({
+              status: 'passed',
+              duration: 5,
+              stdout: ['line1\n', 'line2\n'],
+              stderr: [Buffer.from('a\nb\n')],
+            }),
+          },
+        ],
+      });
+
+      const caseModel = findCase(data, 'streams');
+      expect(caseModel?.stdout).toEqual(['line1', 'line2']);
+      expect(caseModel?.stderr).toEqual(['a', 'b']);
+    } finally {
+      rm(dir);
+    }
+  });
+
+  test('maps failed-case errors and omits them for passing cases', async () => {
+    const dir = mktemp();
+    try {
+      const fileSuite = makeSuite('file', 'tests/errors.spec.ts', undefined, 'chromium');
+      const fail = makeTestCase({ id: 't-fail', title: 'fail', parent: fileSuite });
+      const pass = makeTestCase({ id: 't-pass', title: 'pass', parent: fileSuite });
+
+      const data = await driveReporter({
+        outputDir: dir,
+        cases: [fail, pass],
+        events: [
+          {
+            test: fail,
+            result: makeResult({
+              status: 'failed',
+              duration: 10,
+              error: { message: 'boom', stack: 'stacktrace-here' },
+            }),
+          },
+          { test: pass, result: makeResult({ status: 'passed', duration: 10 }) },
+        ],
+      });
+
+      const failModel = findCase(data, 'fail');
+      expect(failModel?.errors).toHaveLength(1);
+      expect(failModel?.errors?.[0]).toMatchObject({
+        name: 'Error',
+        message: 'boom',
+        stack: 'stacktrace-here',
+      });
+      expect(failModel?.status).toBe('failed');
+
+      expect(findCase(data, 'pass')?.errors).toBeUndefined();
+    } finally {
+      rm(dir);
+    }
+  });
+
+  test('marks never-run tests as interrupted when the full result is interrupted', async () => {
+    const dir = mktemp();
+    try {
+      const fileSuite = makeSuite('file', 'tests/int.spec.ts', undefined, 'chromium');
+      const ran = makeTestCase({ id: 't-ran', title: 'ran', parent: fileSuite });
+      const never = makeTestCase({ id: 't-never', title: 'never', parent: fileSuite });
+
+      const data = await driveReporter({
+        outputDir: dir,
+        cases: [ran, never],
+        events: [{ test: ran, result: makeResult({ status: 'passed', duration: 5 }) }],
+        fullResult: { status: 'interrupted' } as FullResult,
+      });
+
+      expect(findCase(data, 'ran')?.status).toBe('passed');
+      expect(findCase(data, 'never')?.status).toBe('interrupted');
+      expect(data.testRun.summary.interrupted).toBe(1);
+    } finally {
+      rm(dir);
+    }
+  });
+
+  test('persists a body attachment under ./attachments and records its path', async () => {
+    const dir = mktemp();
+    try {
+      const fileSuite = makeSuite('file', 'tests/att.spec.ts', undefined, 'chromium');
+      const c = makeTestCase({ id: 'att-case-1', title: 'att', parent: fileSuite });
+
+      const data = await driveReporter({
+        outputDir: dir,
+        cases: [c],
+        events: [
+          {
+            test: c,
+            result: makeResult({
+              status: 'passed',
+              duration: 5,
+              attachments: [
+                {
+                  name: 'payload',
+                  contentType: 'application/json',
+                  body: Buffer.from('{"k":"v"}'),
+                },
+              ],
+            }),
+          },
+        ],
+      });
+
+      const caseModel = findCase(data, 'att');
+      const att = caseModel?.attachments?.[0];
+      expect(att).toBeDefined();
+      expect(att?.name).toBe('payload');
+      expect(att?.contentType).toBe('application/json');
+      // extension resolved from content type (no extension in the original name)
+      expect(att?.path).toBe('./attachments/att-case-1_att0.json');
+      const written = path.join(dir, 'attachments', 'att-case-1_att0.json');
+      expect(fs.existsSync(written)).toBe(true);
+      expect(fs.readFileSync(written, 'utf8')).toBe('{"k":"v"}');
+    } finally {
+      rm(dir);
+    }
+  });
+
+  test('writes .zen-config.json with the resolved output directory and history mode', async () => {
+    const dir = mktemp();
+    try {
+      const fileSuite = makeSuite('file', 'tests/meta.spec.ts', undefined, 'chromium');
+      const c = makeTestCase({ id: 't1', title: 'meta', parent: fileSuite });
+
+      await driveReporter({
+        outputDir: dir,
+        cases: [c],
+        events: [{ test: c, result: makeResult({ status: 'passed', duration: 5 }) }],
+      });
+
+      const meta = JSON.parse(fs.readFileSync(path.join(dir, '.zen-config.json'), 'utf8'));
+      expect(meta.outputDir).toBe(dir);
+      expect(meta.history.mode).toBe('local');
+    } finally {
+      rm(dir);
+    }
+  });
+});
