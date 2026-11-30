@@ -3,6 +3,7 @@ import { resolve } from 'path';
 
 export default defineConfig({
   build: {
+    ssr: true,
     lib: {
       entry: resolve(import.meta.dirname, 'src/lib/reporter.ts'),
       name: 'ZenReporterVitest',
@@ -24,6 +25,9 @@ export default defineConfig({
         '@zen-reports/zen-cli',
         'picocolors',
       ],
+      output: {
+        exports: 'named',
+      },
     },
   },
 });
