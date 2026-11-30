@@ -9,6 +9,7 @@ import {
   FLAKY_SQL,
   formatDate,
   openDuckDb,
+  getReportOutputDir,
   printPaginatedTable,
   printTable,
   REGRESSIONS_SQL,
@@ -125,7 +126,7 @@ export function extractPositionalArgs(args) {
  * @returns {Promise<void>}
  */
 export async function handleHistory(subArgs, cwd = process.cwd()) {
-  const historyDir = process.env.PW_REPORTER_OUTPUT || 'zen-report';
+  const historyDir = getReportOutputDir();
   const runsDirPath = resolve(cwd, historyDir, 'runs');
   const sub = subArgs[0] || 'runs';
 

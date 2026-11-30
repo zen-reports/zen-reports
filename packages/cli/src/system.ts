@@ -49,6 +49,34 @@ export function getPlaywrightVersion(cwd: string = process.cwd()): string | unde
 }
 
 /**
+ * Detects installed vitest package version in the project.
+ *
+ * @param cwd - Project directory path.
+ * @returns Installed vitest version string or undefined if not installed.
+ */
+export function getVitestVersion(cwd: string = process.cwd()): string | undefined {
+  try {
+    const req = createRequire(resolve(cwd, 'package.json'));
+    const vitestPkg = req('vitest/package.json');
+
+    return vitestPkg.version || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Resolves the report output directory name from the environment.
+ * Prefers `ZEN_REPORT_OUTPUT`; falls back to the legacy `PW_REPORTER_OUTPUT` alias,
+ * then to the default `zen-report`.
+ *
+ * @returns Directory name (relative or absolute) used to locate the report output.
+ */
+export function getReportOutputDir(): string {
+  return process.env.ZEN_REPORT_OUTPUT || process.env.PW_REPORTER_OUTPUT || 'zen-report';
+}
+
+/**
  * Detects installed package version of the CLI or reporter.
  *
  * @returns Package version string or 'unknown'.

@@ -104,7 +104,7 @@ export interface RemoteHistoryStoreOptions extends RemoteHistoryConfig {
 
 /**
  * Remote HTTP implementation of `HistoryStore`.
- * Targets a centralized Zen Reporter ingestion service (`@zen-reports/zen-server` or SaaS endpoint).
+ * Targets a centralized Zen Reports ingestion service (`@zen-reports/zen-server` or SaaS endpoint).
  * Streams test run metadata, lightweight test cases, and uploads binary attachments via presigned S3 URLs.
  */
 export class RemoteHistoryStore implements HistoryStore {

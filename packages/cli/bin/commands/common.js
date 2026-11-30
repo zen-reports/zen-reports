@@ -3,8 +3,15 @@ import { dirname, relative, resolve } from 'path';
 import * as clack from '@clack/prompts';
 import pc from 'picocolors';
 import { exportToCsvString, formatDuration, generateExportFilename } from '@zen-reports/zen-core';
+import { getReportOutputDir } from '../../dist/index.js';
 
-export { getOsName, getPlaywrightVersion, getZenReporterVersion } from '../../dist/index.js';
+export {
+  getOsName,
+  getPlaywrightVersion,
+  getReportOutputDir,
+  getVitestVersion,
+  getZenReporterVersion,
+} from '../../dist/index.js';
 
 /**
  * Resolves remote history configuration from `zen.config.json` or `<historyDir>/.zen-config.json`.
@@ -664,7 +671,7 @@ export function exportTableToCsv(
   { columns, rows },
   defaultFilename = 'export.csv',
   targetPath = undefined,
-  historyDir = process.env.PW_REPORTER_OUTPUT || 'zen-report',
+  historyDir = getReportOutputDir(),
   cwd = process.cwd()
 ) {
   if (!columns || columns.length === 0) {
@@ -737,7 +744,7 @@ export function findRunFiles(runsDirPath, historyDir) {
 
   const dbPath = resolve(runsDirPath, '..', 'history.db');
   if (files.length === 0 && !existsSync(dbPath)) {
-    throw new Error(`No historic runs found in "${historyDir}". Run your Playwright tests first.`);
+    throw new Error(`No historic runs found in "${historyDir}". Run your tests first.`);
   }
 
   return files;

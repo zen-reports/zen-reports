@@ -241,7 +241,7 @@ async function interactiveHistoryMenu(cwd) {
  * @returns {Promise<void>}
  */
 export async function runInteractiveMenu(cwd) {
-  clack.intro(pc.cyan(pc.bold('Zen Reporter CLI')));
+  clack.intro(pc.cyan(pc.bold('Zen Reports CLI')));
 
   let running = true;
 
@@ -260,9 +260,9 @@ export async function runInteractiveMenu(cwd) {
           label: 'Summary',
           hint: 'Output markdown summary snippet for latest run',
         },
-        { value: 'env', label: 'Environment', hint: 'Print OS, Node.js and Playwright versions' },
+        { value: 'env', label: 'Environment', hint: 'Print OS, Node.js and test runner versions' },
         { value: 'help', label: 'Help', hint: 'Show CLI command usage and options' },
-        { value: 'exit', label: 'Exit', hint: 'Quit Zen Reporter CLI' },
+        { value: 'exit', label: 'Exit', hint: 'Quit Zen Reports CLI' },
       ],
     });
 

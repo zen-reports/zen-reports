@@ -305,7 +305,7 @@ export class SqliteHistoryStore implements HistoryStore {
         const result = this.migrateFromRunsDir(adjacentRunsDir);
         if (result.migratedRuns > 0) {
           console.log(
-            `\n\x1b[36mℹ\x1b[0m Zen Reporter: Successfully migrated ${result.migratedRuns} historical run(s) (${result.migratedTestCases} test executions) to SQLite (${path.relative(process.cwd(), this.dbPath) || this.dbPath}).`
+            `\n\x1b[36mℹ\x1b[0m Zen Reports: Successfully migrated ${result.migratedRuns} historical run(s) (${result.migratedTestCases} test executions) to SQLite (${path.relative(process.cwd(), this.dbPath) || this.dbPath}).`
           );
           console.log(
             `\x1b[33m💡\x1b[0m You may safely remove the legacy "${path.relative(process.cwd(), adjacentRunsDir) || adjacentRunsDir}" directory or run "npx zr history migrate --clean".\n`
@@ -1372,7 +1372,7 @@ export class SqliteHistoryStore implements HistoryStore {
     const testRun: TestRun = {
       summary,
       suites,
-      projectName: String(runRow.project_name || 'Zen Reporter'),
+      projectName: String(runRow.project_name || 'Zen Reports'),
       testRunName: String(runRow.run_name || runId),
       rawTestRunName: runRow.raw_test_run_name ? String(runRow.raw_test_run_name) : undefined,
       executorName: runRow.executor_name ? String(runRow.executor_name) : undefined,

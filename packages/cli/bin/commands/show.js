@@ -3,7 +3,11 @@ import { createReadStream, existsSync, statSync, writeFileSync } from 'fs';
 import { createServer } from 'http';
 import { extname, join, normalize, relative, resolve } from 'path';
 import { RemoteHistoryStore, SqliteHistoryStore } from '../../dist/index.js';
-import { checkDatabaseSizeWarning, resolveRemoteHistoryConfig } from './common.js';
+import {
+  checkDatabaseSizeWarning,
+  getReportOutputDir,
+  resolveRemoteHistoryConfig,
+} from './common.js';
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -54,13 +58,13 @@ function openBrowser(url) {
  * @param {string} [cwd=process.cwd()] - Current working directory.
  */
 export function handleShow(cwd = process.cwd()) {
-  const outputDir = process.env.PW_REPORTER_OUTPUT || 'zen-report';
+  const outputDir = getReportOutputDir();
   const reportDir = resolve(cwd, outputDir);
   const indexPath = join(reportDir, 'index.html');
 
   if (!existsSync(indexPath)) {
     throw new Error(
-      `Report file not found at "${outputDir}/index.html".\n  Make sure you have run your Playwright tests first.`
+      `Report file not found at "${outputDir}/index.html".\n  Make sure you have run your tests first.`
     );
   }
 

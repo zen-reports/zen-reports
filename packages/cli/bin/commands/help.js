@@ -3,7 +3,7 @@
  */
 export function printHelp() {
   console.log(`
-Zen Reporter CLI
+Zen Reports CLI
 
 Usage:
   npx zr show [--remote]                Serve and view the HTML report (--remote uses remote server)

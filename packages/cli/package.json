@@ -2,7 +2,7 @@
   "name": "@zen-reports/zen-cli",
   "version": "1.0.0-dev",
   "type": "module",
-  "description": "Interactive terminal dashboard, CLI utilities, and history engine for Zen Reporter",
+  "description": "Interactive terminal dashboard, CLI utilities, and history engine for Zen Reports",
   "bin": {
     "zen-reporter": "bin/zen-reporter.js",
     "zr": "bin/zen-reporter.js"

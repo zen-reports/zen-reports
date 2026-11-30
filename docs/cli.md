@@ -1,6 +1,6 @@
-# Zen Reporter CLI Reference (`zr`)
+# Zen Reports CLI Reference (`zr`)
 
-Zen Reporter provides a built-in command-line interface executable (`npx zr` or `npx zen-reporter`) for previewing test reports, diagnosing runtime environments, performing cross-run test intelligence analytics, and managing the local SQLite historical database.
+Zen Reports provides a built-in command-line interface executable (`npx zr` or `npx zen-reporter`) for previewing test reports, diagnosing runtime environments, performing cross-run test intelligence analytics, and managing the local SQLite historical database.
 
 ---
 
@@ -31,7 +31,7 @@ When run with specific command-line arguments or in non-TTY environments (such a
 
 ## Test Execution Terminal Summary
 
-When tests are executed with Zen Reporter configured in Playwright (`npx playwright test`), Zen Reporter streams test status in real-time and prints an ASCII summary table on completion:
+When tests are executed with Zen Reports configured in Playwright (`npx playwright test`), Zen Reports streams test status in real-time and prints an ASCII summary table on completion:
 
 - **Live TTY Stream**: Differentiates between initial failure retry attempts (`🔁 [RETRYING] ... (attempt 1/2)`), tests recovered on retry (`🔄 [FLAKY] ... (passed on attempt 2/2)`), and fatal failures (`❌ [FAILED] ...`).
 - **Terminal Summary Table**: Provides complete visibility into all outcomes, ensuring column counts sum to the total:
@@ -53,13 +53,13 @@ When tests are executed with Zen Reporter configured in Playwright (`npx playwri
 
 ### Report & Environment
 
-| Command                             | Description                                                                                                                       |
-| :---------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------- |
-| `npx zr show`                       | Launch the local HTTP report server (127.0.0.1) and open `index.html` in your default browser.                                    |
-| `npx zr summary`                    | Generate a concise Markdown summary snippet of the latest test run with environment info (ideal for CI PR comments or job steps). |
-| `npx zr env`                        | Print diagnostic system information (Node.js, OS, `@playwright/test`, and `@zen-reports/zen-reporter-playwright` versions).       |
-| `npx zr version`, `-v`, `--version` | Print the `@zen-reports/zen-cli` package version.                                                                                 |
-| `npx zr help`, `-h`, `--help`       | Print standard CLI help and subcommand descriptions.                                                                              |
+| Command                             | Description                                                                                                                                           |
+| :---------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npx zr show`                       | Launch the local HTTP report server (127.0.0.1) and open `index.html` in your default browser.                                                        |
+| `npx zr summary`                    | Generate a concise Markdown summary snippet of the latest test run with environment info (ideal for CI PR comments or job steps).                     |
+| `npx zr env`                        | Print diagnostic system information (Node.js, OS, the detected test runner version (`@playwright/test` or `vitest`), and the `zen-reporter` version). |
+| `npx zr version`, `-v`, `--version` | Print the `@zen-reports/zen-cli` package version.                                                                                                     |
+| `npx zr help`, `-h`, `--help`       | Print standard CLI help and subcommand descriptions.                                                                                                  |
 
 ---
 
@@ -207,7 +207,8 @@ npx zr history query "WHERE status = 'failed' ORDER BY started_at DESC LIMIT 5"
 
 ## Environment Variables
 
-| Variable             | Description                                                     |
-| :------------------- | :-------------------------------------------------------------- |
-| `PW_REPORTER_OUTPUT` | Override default output folder path (defaults to `zen-report`). |
-| `DEBUG_PLAYWRIGHT`   | Enable verbose diagnostic logging for reporter debugging.       |
+| Variable             | Description                                                                     |
+| :------------------- | :------------------------------------------------------------------------------ |
+| `ZEN_REPORT_OUTPUT`  | Override default output folder path (defaults to `zen-report`).                 |
+| `PW_REPORTER_OUTPUT` | Legacy alias of `ZEN_REPORT_OUTPUT`; still honored for backwards compatibility. |
+| `DEBUG_PLAYWRIGHT`   | Enable verbose diagnostic logging for reporter debugging.                       |

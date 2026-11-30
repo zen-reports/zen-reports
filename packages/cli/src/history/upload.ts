@@ -70,7 +70,7 @@ export async function uploadLocalRunsToRemote(
           rawTestRunName: testRun.rawTestRunName,
           executorName: testRun.executorName,
           executorEmail: testRun.executorEmail,
-          projectName: testRun.projectName || 'Zen Reporter',
+          projectName: testRun.projectName || 'Zen Reports',
           outputDir: options.outputDir,
           summary: testRun.summary,
           endedAt: testRun.summary.endTime,

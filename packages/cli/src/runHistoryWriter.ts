@@ -106,7 +106,7 @@ export async function writeRunHistory(
 
         const isTTY =
           typeof process !== 'undefined' && process.stderr && Boolean(process.stderr.isTTY);
-        const prefix = isTTY ? '\x1b[33m[Zen Reporter Warning]\x1b[0m' : '[Zen Reporter Warning]';
+        const prefix = isTTY ? '\x1b[33m[Zen Reports Warning]\x1b[0m' : '[Zen Reports Warning]';
 
         console.warn(
           `${prefix} Remote history ingestion failed; falling back to local SQLite store.`,

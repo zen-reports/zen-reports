@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'fs';
 import { resolve } from 'path';
 import { computePassRate, formatDuration } from '@zen-reports/zen-core';
-import { padCenter } from './common.js';
+import { getReportOutputDir, getVitestVersion, padCenter } from './common.js';
 
 /**
  * Recursively collects failed test cases from a suite hierarchy array into an output array.
@@ -31,9 +31,10 @@ function collectFailedCases(suites, failedCases = []) {
  * Generates a GitHub-flavored Markdown summary string from processed report data, including run environment metadata and failed tests.
  *
  * @param {object} reportData - The JSON report data object.
+ * @param {string} [cwd=process.cwd()] - Current working directory, used to detect the installed test runner version when the report carries none.
  * @returns {string} Formatted Markdown summary text.
  */
-export function generateMarkdownSummaryFromReport(reportData) {
+export function generateMarkdownSummaryFromReport(reportData, cwd = process.cwd()) {
   const testRun = reportData.testRun || {};
   const summary = testRun.summary || {};
   const total = summary.total || 0;
@@ -59,6 +60,11 @@ export function generateMarkdownSummaryFromReport(reportData) {
   }
   if (summary.playwrightVersion) {
     envParts.push(`**Playwright:** \`v${summary.playwrightVersion}\``);
+  } else {
+    const vitestVersion = getVitestVersion(cwd);
+    if (vitestVersion) {
+      envParts.push(`**Vitest:** \`v${vitestVersion}\``);
+    }
   }
   if (typeof summary.workers === 'number' && summary.workers > 0) {
     envParts.push(`**Workers:** \`${summary.workers}\``);
@@ -149,12 +155,12 @@ export function generateMarkdownSummaryFromReport(reportData) {
  * @returns {void}
  */
 export function handleSummary(cwd = process.cwd()) {
-  const outputDir = process.env.PW_REPORTER_OUTPUT || 'zen-report';
+  const outputDir = getReportOutputDir();
   const reportJsonPath = resolve(cwd, outputDir, 'report.json');
 
   if (!existsSync(reportJsonPath)) {
     throw new Error(
-      `Report file not found at "${outputDir}/report.json".\n  Make sure you have run your Playwright tests first.`
+      `Report file not found at "${outputDir}/report.json".\n  Make sure you have run your tests first.`
     );
   }
 

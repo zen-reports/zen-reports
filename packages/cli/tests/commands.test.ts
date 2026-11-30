@@ -72,10 +72,29 @@ test.describe('Markdown Summary Generator Tests', () => {
       },
     };
 
-    const md = generateMarkdownSummaryFromReport(reportData);
+    const md = generateMarkdownSummaryFromReport(reportData, '/non/existent/path');
     expect(md).toContain('### 📊 Test Run Summary: Test Automation Project — Test Run');
     expect(md).not.toContain('> **OS:**');
     expect(md).not.toContain('> **Playwright:**');
+    expect(md).not.toContain('> **Vitest:**');
     expect(md).not.toContain('>');
+  });
+
+  test('falls back to detected vitest version when report has no playwrightVersion', async () => {
+    const { generateMarkdownSummaryFromReport } = await import('../bin/commands/summary.js');
+
+    const reportData = {
+      testRun: {
+        summary: {
+          total: 5,
+          passed: 5,
+          failed: 0,
+          duration: 1200,
+        },
+      },
+    };
+
+    const md = generateMarkdownSummaryFromReport(reportData);
+    expect(md).toContain('> **Vitest:** `v');
   });
 });
