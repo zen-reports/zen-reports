@@ -30,13 +30,13 @@ export default function HistoryGuides({
           The{' '}
           <strong className="text-text-ink dark:text-text-on-primary">Test Runs Audit Log</strong>{' '}
           provides a complete historical record of every test suite execution processed and saved in
-          Zen Reporter&apos;s run store.
+          Zen Reports&apos; run store.
         </p>
-        <div className="rounded-md border border-border-default bg-surface-50 p-4 space-y-2">
-          <div className="font-bold text-text-ink dark:text-text-on-primary text-xs tracking-wider">
+        <div className="space-y-2 rounded-md border border-border-default bg-surface-50 p-4">
+          <div className="text-xs font-bold tracking-wider text-text-ink dark:text-text-on-primary">
             Table Column Definitions:
           </div>
-          <ul className="list-disc list-inside space-y-1">
+          <ul className="list-inside list-disc space-y-1">
             <li>
               <strong>Run Name:</strong> Name or dynamic run label assigned to the test execution.
             </li>
@@ -83,15 +83,15 @@ export default function HistoryGuides({
           </ul>
         </div>
 
-        <div className="rounded-md border border-border-default bg-surface-50 p-4 space-y-2">
-          <div className="font-bold text-text-ink dark:text-text-on-primary text-xs tracking-wider">
+        <div className="space-y-2 rounded-md border border-border-default bg-surface-50 p-4">
+          <div className="text-xs font-bold tracking-wider text-text-ink dark:text-text-on-primary">
             Interpretation of Speedup Ratio:
           </div>
           <p className="text-xs text-text-body-mid dark:text-text-muted">
             Speedup ratio (S = Sequential Effort / Wall-Clock Duration) is a positive ratio
             comparing total test work against wall-clock duration:
           </p>
-          <ul className="list-disc list-inside space-y-1 text-xs">
+          <ul className="list-inside list-disc space-y-1 text-xs">
             <li>
               <strong>S &gt; 1.0 (Parallel Speedup):</strong> Parallel execution saved time (e.g. ⚡
               2.5x speedup).
@@ -106,31 +106,31 @@ export default function HistoryGuides({
           </ul>
         </div>
 
-        <div className="rounded-md border border-border-default bg-surface-50 p-4 space-y-2">
-          <div className="font-bold text-text-ink dark:text-text-on-primary text-xs tracking-wider">
+        <div className="space-y-2 rounded-md border border-border-default bg-surface-50 p-4">
+          <div className="text-xs font-bold tracking-wider text-text-ink dark:text-text-on-primary">
             Pass Rate Health Categories & Status Badges:
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
-            <div className="rounded bg-success-50 p-2.5 text-success-700 dark:bg-success-500/20 dark:text-success-400 font-medium">
-              <div className="font-bold text-xs mb-1">🟢 ≥90% (Excellent)</div>
+          <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-3">
+            <div className="rounded bg-success-50 p-2.5 font-medium text-success-700 dark:bg-success-500/20 dark:text-success-400">
+              <div className="mb-1 text-xs font-bold">🟢 ≥90% (Excellent)</div>
               Suite is healthy and meets quality target for automated CI/CD deployment gates.
             </div>
-            <div className="rounded bg-warning-50 p-2.5 text-warning-700 dark:bg-warning-500/20 dark:text-warning-400 font-medium">
-              <div className="font-bold text-xs mb-1">🟡 60–89% (Needs Improvement)</div>
+            <div className="rounded bg-warning-50 p-2.5 font-medium text-warning-700 dark:bg-warning-500/20 dark:text-warning-500">
+              <div className="mb-1 text-xs font-bold">🟡 60–89% (Needs Improvement)</div>
               Elevated failure volume or flakiness present. Developer triage recommended.
             </div>
-            <div className="rounded bg-danger-50 p-2.5 text-danger-700 dark:bg-danger-500/20 dark:text-danger-400 font-medium">
-              <div className="font-bold text-xs mb-1">🔴 &lt;60% (Critical)</div>
+            <div className="rounded bg-danger-50 p-2.5 font-medium text-danger-700 dark:bg-danger-500/20 dark:text-danger-400">
+              <div className="mb-1 text-xs font-bold">🔴 &lt;60% (Critical)</div>
               Severe test suite breakage or infrastructure outage requiring immediate fix.
             </div>
           </div>
         </div>
 
-        <div className="rounded-md border border-border-default bg-surface-50 p-4 space-y-2">
-          <div className="font-bold text-text-ink dark:text-text-on-primary text-xs tracking-wider">
+        <div className="space-y-2 rounded-md border border-border-default bg-surface-50 p-4">
+          <div className="text-xs font-bold tracking-wider text-text-ink dark:text-text-on-primary">
             Filtering & Export Capabilities:
           </div>
-          <ul className="list-disc list-inside space-y-1">
+          <ul className="list-inside list-disc space-y-1">
             <li>
               <strong>Date Range Filter:</strong> Filter test runs for All Time, specific calendar
               months, or custom date ranges.
@@ -158,13 +158,13 @@ export default function HistoryGuides({
         <p>
           The <strong className="text-text-ink dark:text-text-on-primary">File History</strong>{' '}
           table provides an aggregated breakdown of test execution stats across all test runs stored
-          in Zen Reporter, grouped by spec file.
+          in Zen Reports, grouped by spec file.
         </p>
-        <div className="rounded-md border border-border-default bg-surface-50 p-4 space-y-2">
-          <div className="font-bold text-text-ink dark:text-text-on-primary text-xs tracking-wider">
+        <div className="space-y-2 rounded-md border border-border-default bg-surface-50 p-4">
+          <div className="text-xs font-bold tracking-wider text-text-ink dark:text-text-on-primary">
             Table Column Definitions:
           </div>
-          <ul className="list-disc list-inside space-y-1">
+          <ul className="list-inside list-disc space-y-1">
             <li>
               <strong>Spec File:</strong> Relative path of the Playwright test specification file.
             </li>
@@ -187,11 +187,11 @@ export default function HistoryGuides({
           </ul>
         </div>
 
-        <div className="rounded-md border border-border-default bg-surface-50 p-4 space-y-2">
-          <div className="font-bold text-text-ink dark:text-text-on-primary text-xs tracking-wider">
+        <div className="space-y-2 rounded-md border border-border-default bg-surface-50 p-4">
+          <div className="text-xs font-bold tracking-wider text-text-ink dark:text-text-on-primary">
             Filtering & Export Capabilities:
           </div>
-          <ul className="list-disc list-inside space-y-1">
+          <ul className="list-inside list-disc space-y-1">
             <li>
               <strong>Date Range Filter:</strong> Filter spec file execution metrics for All Time,
               specific calendar months, or custom date ranges.
@@ -218,13 +218,13 @@ export default function HistoryGuides({
         <p>
           The <strong className="text-text-ink dark:text-text-on-primary">Test History</strong>{' '}
           table provides a granular breakdown of stats for individual tests over executed test runs
-          in Zen Reporter.
+          in Zen Reports.
         </p>
-        <div className="rounded-md border border-border-default bg-surface-50 p-4 space-y-2">
-          <div className="font-bold text-text-ink dark:text-text-on-primary text-xs tracking-wider">
+        <div className="space-y-2 rounded-md border border-border-default bg-surface-50 p-4">
+          <div className="text-xs font-bold tracking-wider text-text-ink dark:text-text-on-primary">
             Table Column Definitions:
           </div>
-          <ul className="list-disc list-inside space-y-1">
+          <ul className="list-inside list-disc space-y-1">
             <li>
               <strong>Test:</strong> Name / title of the individual test case.
             </li>
@@ -253,11 +253,11 @@ export default function HistoryGuides({
           </ul>
         </div>
 
-        <div className="rounded-md border border-border-default bg-surface-50 p-4 space-y-2">
-          <div className="font-bold text-text-ink dark:text-text-on-primary text-xs tracking-wider">
+        <div className="space-y-2 rounded-md border border-border-default bg-surface-50 p-4">
+          <div className="text-xs font-bold tracking-wider text-text-ink dark:text-text-on-primary">
             Filtering & Export Capabilities:
           </div>
-          <ul className="list-disc list-inside space-y-1">
+          <ul className="list-inside list-disc space-y-1">
             <li>
               <strong>Date Range Filter:</strong> Filter test execution metrics for All Time,
               specific calendar months, or custom date ranges.

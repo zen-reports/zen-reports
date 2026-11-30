@@ -21,7 +21,7 @@ export default function InsightsGuides({ activeModal, onClose }: InsightsGuidesP
         isOpen={activeModal === 'flaky-tests'}
         onClose={onClose}
         title="Flaky Test Analytics Guide"
-        subtitle="Metric definitions, targets, and diagnostic guidelines for Zen Reporter"
+        subtitle="Metric definitions, targets, and diagnostic guidelines for Zen Reports"
       >
         <p>
           The{' '}
@@ -32,13 +32,13 @@ export default function InsightsGuides({ activeModal, onClose }: InsightsGuidesP
           so the most unstable tests come first.
         </p>
 
-        <div className="rounded-md border border-success-500/20 bg-success-500/5 p-3.5 space-y-1.5">
-          <div className="font-bold text-text-ink dark:text-text-on-primary text-xs flex items-center gap-1.5">
-            <span className="text-success-600 dark:text-success-400 font-bold">
+        <div className="space-y-1.5 rounded-md border border-success-500/20 bg-success-500/5 p-3.5">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-text-ink dark:text-text-on-primary">
+            <span className="font-bold text-success-600 dark:text-success-400">
               ⚠️ Note on Flakiness & Retry Definitions:
             </span>
           </div>
-          <ul className="list-disc list-inside space-y-1">
+          <ul className="list-inside list-disc space-y-1">
             <li>
               <strong>Insights Tab (Historical Instability):</strong> Evaluates non-deterministic
               test behavior aggregated across multiple historical runs over time.
@@ -51,11 +51,11 @@ export default function InsightsGuides({ activeModal, onClose }: InsightsGuidesP
           </ul>
         </div>
 
-        <div className="rounded-md border border-border-default bg-surface-50 p-4 space-y-2">
-          <div className="font-bold text-text-ink dark:text-text-on-primary text-xs tracking-wider">
+        <div className="space-y-2 rounded-md border border-border-default bg-surface-50 p-4">
+          <div className="text-xs font-bold tracking-wider text-text-ink dark:text-text-on-primary">
             Table Columns:
           </div>
-          <ul className="list-disc list-inside space-y-1">
+          <ul className="list-inside list-disc space-y-1">
             <li>
               <strong>Suite:</strong> The suite (folder path) that contains the test.
             </li>
@@ -88,11 +88,11 @@ export default function InsightsGuides({ activeModal, onClose }: InsightsGuidesP
           </ul>
         </div>
 
-        <div className="rounded-md border border-border-default bg-surface-50 p-4 space-y-2">
-          <div className="font-bold text-text-ink dark:text-text-on-primary text-xs tracking-wider">
+        <div className="space-y-2 rounded-md border border-border-default bg-surface-50 p-4">
+          <div className="text-xs font-bold tracking-wider text-text-ink dark:text-text-on-primary">
             Remediation Guidelines:
           </div>
-          <ul className="list-disc list-inside space-y-1">
+          <ul className="list-inside list-disc space-y-1">
             <li>
               <strong>Recovered by Retry:</strong> Tracks tests that failed on attempt #1 but passed
               on automatic retry.
@@ -108,11 +108,11 @@ export default function InsightsGuides({ activeModal, onClose }: InsightsGuidesP
           </ul>
         </div>
 
-        <div className="rounded-md border border-border-default bg-surface-50 p-4 space-y-2">
-          <div className="font-bold text-text-ink dark:text-text-on-primary text-xs tracking-wider">
+        <div className="space-y-2 rounded-md border border-border-default bg-surface-50 p-4">
+          <div className="text-xs font-bold tracking-wider text-text-ink dark:text-text-on-primary">
             Filtering & Export Capabilities:
           </div>
-          <ul className="list-disc list-inside space-y-1">
+          <ul className="list-inside list-disc space-y-1">
             <li>
               <strong>Date Range Filter:</strong> Filter flaky test analytics for All Time, specific
               calendar months, or custom date ranges.
@@ -133,31 +133,31 @@ export default function InsightsGuides({ activeModal, onClose }: InsightsGuidesP
         isOpen={activeModal === 'regressions'}
         onClose={onClose}
         title="Test Regressions Guide"
-        subtitle="Metric definitions, targets, and diagnostic guidelines for Zen Reporter"
+        subtitle="Metric definitions, targets, and diagnostic guidelines for Zen Reports"
       >
         <p>
           The <strong className="text-text-ink dark:text-text-on-primary">Test Regressions</strong>{' '}
           table tracks test cases that previously succeeded in an earlier run but broke and failed
           in a subsequent execution.
         </p>
-        <div className="rounded-md border border-border-default bg-surface-50 p-4 space-y-2.5">
-          <div className="font-bold text-text-ink dark:text-text-on-primary text-xs tracking-wider">
+        <div className="space-y-2.5 rounded-md border border-border-default bg-surface-50 p-4">
+          <div className="text-xs font-bold tracking-wider text-text-ink dark:text-text-on-primary">
             Last Run Status Meanings & Next Actions Required:
           </div>
           <div className="space-y-2">
-            <div className="grid grid-cols-[100px_1fr] items-start gap-3 rounded bg-surface-100 p-2.5 border border-border-default">
+            <div className="grid grid-cols-[100px_1fr] items-start gap-3 rounded border border-border-default bg-surface-100 p-2.5">
               <div className="shrink-0 pt-0.5">
-                <span className="inline-flex w-full items-center justify-center rounded-full px-2.5 py-0.5 text-xs font-semibold bg-success-50 text-success-600 dark:bg-success-500/10 dark:text-success-500 text-center">
+                <span className="inline-flex w-full items-center justify-center rounded-full bg-success-50 px-2.5 py-0.5 text-center text-xs font-semibold text-success-600 dark:bg-success-500/10 dark:text-success-500">
                   Passed
                 </span>
               </div>
               <div>
-                <div className="font-bold text-text-ink dark:text-text-on-primary text-xs">
+                <div className="text-xs font-bold text-text-ink dark:text-text-on-primary">
                   Regression Possibly Resolved
                 </div>
-                <p className="text-xs text-text-body-mid dark:text-text-muted mt-0.5">
+                <p className="mt-0.5 text-xs text-text-body-mid dark:text-text-muted">
                   The test regressed in a prior run, but passed cleanly in the most recent run.
-                  <span className="block font-semibold text-success-600 dark:text-success-400 mt-1">
+                  <span className="mt-1 block font-semibold text-success-600 dark:text-success-400">
                     🔍 Next Action: Perform iterative testing to ensure the regression is fully
                     resolved.
                   </span>
@@ -165,40 +165,40 @@ export default function InsightsGuides({ activeModal, onClose }: InsightsGuidesP
               </div>
             </div>
 
-            <div className="grid grid-cols-[100px_1fr] items-start gap-3 rounded bg-surface-100 p-2.5 border border-border-default">
+            <div className="grid grid-cols-[100px_1fr] items-start gap-3 rounded border border-border-default bg-surface-100 p-2.5">
               <div className="shrink-0 pt-0.5">
-                <span className="inline-flex w-full items-center justify-center rounded-full px-2.5 py-0.5 text-xs font-semibold bg-danger-50 text-danger-600 dark:bg-danger-500/10 dark:text-danger-500 text-center">
+                <span className="inline-flex w-full items-center justify-center rounded-full bg-danger-50 px-2.5 py-0.5 text-center text-xs font-semibold text-danger-600 dark:bg-danger-500/10 dark:text-danger-500">
                   Failed
                 </span>
               </div>
               <div>
-                <div className="font-bold text-text-ink dark:text-text-on-primary text-xs">
+                <div className="text-xs font-bold text-text-ink dark:text-text-on-primary">
                   Active Test Failure
                 </div>
-                <p className="text-xs text-text-body-mid dark:text-text-muted mt-0.5">
+                <p className="mt-0.5 text-xs text-text-body-mid dark:text-text-muted">
                   The test failed during the most recent run due to an assertion failure or uncaught
                   exception.
-                  <span className="block font-semibold text-danger-600 dark:text-danger-400 mt-1">
+                  <span className="mt-1 block font-semibold text-danger-600 dark:text-danger-400">
                     ⚠️ Next Action: Priority fix required. Inspect stack trace in Failures tab.
                   </span>
                 </p>
               </div>
             </div>
 
-            <div className="grid grid-cols-[100px_1fr] items-start gap-3 rounded bg-surface-100 p-2.5 border border-border-default">
+            <div className="grid grid-cols-[100px_1fr] items-start gap-3 rounded border border-border-default bg-surface-100 p-2.5">
               <div className="shrink-0 pt-0.5">
-                <span className="inline-flex w-full items-center justify-center rounded-full px-2.5 py-0.5 text-xs font-semibold bg-warning-50 text-warning-600 dark:bg-warning-500/10 dark:text-warning-500 text-center">
+                <span className="inline-flex w-full items-center justify-center rounded-full bg-warning-50 px-2.5 py-0.5 text-center text-xs font-semibold text-warning-600 dark:bg-warning-500/10 dark:text-warning-500">
                   Timed Out
                 </span>
               </div>
               <div>
-                <div className="font-bold text-text-ink dark:text-text-on-primary text-xs">
+                <div className="text-xs font-bold text-text-ink dark:text-text-on-primary">
                   Execution Timeout
                 </div>
-                <p className="text-xs text-text-body-mid dark:text-text-muted mt-0.5">
+                <p className="mt-0.5 text-xs text-text-body-mid dark:text-text-muted">
                   The test exceeded its maximum allocated runtime (e.g. 30,000ms) without
                   completing.
-                  <span className="block font-semibold text-warning-600 dark:text-warning-400 mt-1">
+                  <span className="mt-1 block font-semibold text-warning-600 dark:text-warning-500">
                     ⏱️ Next Action: Check for hanging promises, unhandled dynamic waits, or backend
                     latency.
                   </span>
@@ -206,40 +206,40 @@ export default function InsightsGuides({ activeModal, onClose }: InsightsGuidesP
               </div>
             </div>
 
-            <div className="grid grid-cols-[100px_1fr] items-start gap-3 rounded bg-surface-100 p-2.5 border border-border-default">
+            <div className="grid grid-cols-[100px_1fr] items-start gap-3 rounded border border-border-default bg-surface-100 p-2.5">
               <div className="shrink-0 pt-0.5">
-                <span className="inline-flex w-full items-center justify-center rounded-full px-2.5 py-0.5 text-xs font-semibold bg-danger-50 text-danger-600 dark:bg-danger-500/10 dark:text-danger-500 text-center">
+                <span className="inline-flex w-full items-center justify-center rounded-full bg-danger-50 px-2.5 py-0.5 text-center text-xs font-semibold text-danger-600 dark:bg-danger-500/10 dark:text-danger-500">
                   Interrupted
                 </span>
               </div>
               <div>
-                <div className="font-bold text-text-ink dark:text-text-on-primary text-xs">
+                <div className="text-xs font-bold text-text-ink dark:text-text-on-primary">
                   Run Cancelled / Interrupted
                 </div>
-                <p className="text-xs text-text-body-mid dark:text-text-muted mt-0.5">
+                <p className="mt-0.5 text-xs text-text-body-mid dark:text-text-muted">
                   The test run was terminated early (e.g. SIGINT or CI worker cancellation) before
                   completion.
-                  <span className="block font-semibold text-text-body-mid dark:text-text-muted mt-1">
+                  <span className="mt-1 block font-semibold text-text-body-mid dark:text-text-muted">
                     🔄 Next Action: Re-run the test suite to establish current status.
                   </span>
                 </p>
               </div>
             </div>
 
-            <div className="grid grid-cols-[100px_1fr] items-start gap-3 rounded bg-surface-100 p-2.5 border border-border-default">
+            <div className="grid grid-cols-[100px_1fr] items-start gap-3 rounded border border-border-default bg-surface-100 p-2.5">
               <div className="shrink-0 pt-0.5">
-                <span className="inline-flex w-full items-center justify-center rounded-full px-2.5 py-0.5 text-xs font-semibold bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-200 text-center">
+                <span className="inline-flex w-full items-center justify-center rounded-full bg-slate-200 px-2.5 py-0.5 text-center text-xs font-semibold text-slate-800 dark:bg-slate-700 dark:text-slate-200">
                   Skipped
                 </span>
               </div>
               <div>
-                <div className="font-bold text-text-ink dark:text-text-on-primary text-xs">
+                <div className="text-xs font-bold text-text-ink dark:text-text-on-primary">
                   Test Skipped
                 </div>
-                <p className="text-xs text-text-body-mid dark:text-text-muted mt-0.5">
+                <p className="mt-0.5 text-xs text-text-body-mid dark:text-text-muted">
                   The test was explicitly skipped via `test.skip()` or conditional tags in the last
                   run.
-                  <span className="block font-semibold text-text-body-mid dark:text-text-muted mt-1">
+                  <span className="mt-1 block font-semibold text-text-body-mid dark:text-text-muted">
                     🔍 Next Action: Verify if test skip condition is still required or ready to
                     re-enable.
                   </span>
@@ -249,11 +249,11 @@ export default function InsightsGuides({ activeModal, onClose }: InsightsGuidesP
           </div>
         </div>
 
-        <div className="rounded-md border border-border-default bg-surface-50 p-4 space-y-2">
-          <div className="font-bold text-text-ink dark:text-text-on-primary text-xs tracking-wider">
+        <div className="space-y-2 rounded-md border border-border-default bg-surface-50 p-4">
+          <div className="text-xs font-bold tracking-wider text-text-ink dark:text-text-on-primary">
             Filtering & Export Capabilities:
           </div>
-          <ul className="list-disc list-inside space-y-1">
+          <ul className="list-inside list-disc space-y-1">
             <li>
               <strong>Date Range Filter:</strong> Filter test regressions for All Time, specific
               calendar months, or custom date ranges.
@@ -274,7 +274,7 @@ export default function InsightsGuides({ activeModal, onClose }: InsightsGuidesP
         isOpen={activeModal === 'slowest-tests'}
         onClose={onClose}
         title="Slowest Tests Guide"
-        subtitle="Metric definitions, targets, and diagnostic guidelines for Zen Reporter"
+        subtitle="Metric definitions, targets, and diagnostic guidelines for Zen Reports"
       >
         <p>
           The <strong className="text-text-ink dark:text-text-on-primary">Slowest Tests</strong>{' '}
@@ -282,11 +282,11 @@ export default function InsightsGuides({ activeModal, onClose }: InsightsGuidesP
           history.
         </p>
 
-        <div className="rounded-md border border-border-default bg-surface-50 p-4 space-y-2.5">
-          <div className="font-bold text-text-ink dark:text-text-on-primary text-xs tracking-wider">
+        <div className="space-y-2.5 rounded-md border border-border-default bg-surface-50 p-4">
+          <div className="text-xs font-bold tracking-wider text-text-ink dark:text-text-on-primary">
             Key Metrics Explained:
           </div>
-          <ul className="list-disc list-inside space-y-1.5 text-xs text-text-body-mid dark:text-text-muted">
+          <ul className="list-inside list-disc space-y-1.5 text-xs text-text-body-mid dark:text-text-muted">
             <li>
               <strong className="text-text-ink dark:text-text-on-primary">Average Duration:</strong>{' '}
               The cumulative baseline execution duration across recorded historical runs.
@@ -313,11 +313,11 @@ export default function InsightsGuides({ activeModal, onClose }: InsightsGuidesP
           </ul>
         </div>
 
-        <div className="rounded-md border border-border-default bg-surface-50 p-4 space-y-2">
-          <div className="font-bold text-text-ink dark:text-text-on-primary text-xs tracking-wider">
+        <div className="space-y-2 rounded-md border border-border-default bg-surface-50 p-4">
+          <div className="text-xs font-bold tracking-wider text-text-ink dark:text-text-on-primary">
             Export Capabilities:
           </div>
-          <ul className="list-disc list-inside space-y-1">
+          <ul className="list-inside list-disc space-y-1">
             <li>
               <strong>Export CSV:</strong> Download the slowest tests list to an RFC 4180-compliant
               CSV file.
@@ -325,11 +325,11 @@ export default function InsightsGuides({ activeModal, onClose }: InsightsGuidesP
           </ul>
         </div>
 
-        <div className="rounded-md border border-border-default bg-surface-50 p-4 space-y-2">
-          <div className="font-bold text-text-ink dark:text-text-on-primary text-xs tracking-wider">
+        <div className="space-y-2 rounded-md border border-border-default bg-surface-50 p-4">
+          <div className="text-xs font-bold tracking-wider text-text-ink dark:text-text-on-primary">
             Diagnostic & Optimization Strategy:
           </div>
-          <ul className="list-disc list-inside space-y-1.5 text-xs text-text-body-mid dark:text-text-muted">
+          <ul className="list-inside list-disc space-y-1.5 text-xs text-text-body-mid dark:text-text-muted">
             <li>
               <strong>Active Regression Detection:</strong> If <em>Last Run Duration</em> is
               significantly higher than <em>Average Duration</em>, recent code or test script

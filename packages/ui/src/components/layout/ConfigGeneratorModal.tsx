@@ -142,7 +142,7 @@ function pushJsonEntry(
 }
 
 /**
- * Interactive modal that allows users to configure Zen Reporter options and copy ready-to-use Playwright configuration code.
+ * Interactive modal that allows users to configure Zen Reports options and copy ready-to-use Playwright configuration code.
  *
  * @param props - Modal properties including open status, close handler, and active reporter configuration.
  * @returns Config generator modal dialog component.
@@ -613,7 +613,7 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
       lines.push({ text: `          mode: 'remote',`, isChanged: isHistoryModeChanged });
       lines.push({
         text: isMissingServerUrl
-          ? `          serverUrl: '<ENTER_SERVER_URL>', // TODO: Replace with your Zen Reporter server URL`
+          ? `          serverUrl: '<ENTER_SERVER_URL>', // TODO: Replace with your Zen Reports server URL`
           : `          serverUrl: '${serverUrl.trim()}',`,
         isChanged: isHistoryModeChanged,
       });
@@ -781,7 +781,7 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
             configuration (highlighted in preview)
           </span>
         ) : (
-          `Customize Zen Reporter options and copy the configuration directly into your ${targetFileName}`
+          `Customize Zen Reports options and copy the configuration directly into your ${targetFileName}`
         )
       }
       headerActions={
@@ -1130,7 +1130,7 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
                   <div className="flex shrink-0 items-center gap-1">
                     <span>Server storage & DB info</span>
                     <InfoTooltip
-                      text="Zen Reporter connects via HTTP and uploads artifacts via presigned URLs. Database (DATABASE_URL) and object storage (S3/GCS/Azure) are configured on your backend server container, not in Zen Reporter."
+                      text="Zen Reports connects via HTTP and uploads artifacts via presigned URLs. Database (DATABASE_URL) and object storage (S3/GCS/Azure) are configured on your backend server container, not in Zen Reports."
                       position="top"
                       isFirst
                     />
@@ -1179,7 +1179,7 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
                             <label className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-text-ink dark:text-text-on-primary">
                               <span>Run ID (Optional)</span>
                               <InfoTooltip
-                                text="Unique identifier for deduplication across sharded CI runs. When omitted, Zen Reporter falls back to CI environment variables (ZEN_REPORTER_RUN_ID or GITHUB_RUN_ID), then a deterministic ID derived from the run's start time, name, and shard."
+                                text="Unique identifier for deduplication across sharded CI runs. When omitted, Zen Reports falls back to CI environment variables (ZEN_REPORTER_RUN_ID or GITHUB_RUN_ID), then a deterministic ID derived from the run's start time, name, and shard."
                                 position="top"
                                 isFirst
                               />

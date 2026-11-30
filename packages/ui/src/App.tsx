@@ -42,7 +42,7 @@ declare global {
 }
 
 /**
- * Zen Reporter root application component. Loads run history, manages tab state, theming,
+ * Zen Reports root application component. Loads run history, manages tab state, theming,
  * keyboard shortcuts, and renders the dashboard layout.
  *
  * @returns The rendered root application component.
@@ -159,6 +159,11 @@ export default function App() {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
+
+  useEffect(() => {
+    const runner = reportData?.testRun?.runner;
+    document.title = `Zen Reports — ${runner === 'vitest' ? 'Vitest' : 'Playwright'} Test Results`;
+  }, [reportData?.testRun?.runner]);
 
   useEffect(() => {
     const applyMode = (isDark: boolean) => {
@@ -922,6 +927,7 @@ export default function App() {
           interruptedCount={interruptedCount}
           isHistoryDisabled={isHistoryDisabled}
           isMinimalReport={isMinimalReport}
+          runner={reportData?.testRun?.runner}
           notificationCount={unreadCount}
           totalNotificationCount={totalCount}
           onOpenNotifications={() => setIsNotificationCenterOpen(true)}
@@ -1060,7 +1066,7 @@ export default function App() {
                   </div>
                   <h3 className="text-base font-semibold text-text-ink">No report data</h3>
                   <p className="mt-1 text-sm text-text-body-mid">
-                    Run your tests with the Zen Reporter to generate a report, or place a{' '}
+                    Run your tests with the Zen Reports to generate a report, or place a{' '}
                     <code className="rounded bg-surface-100 px-1 py-0.5 font-mono text-xs">
                       report/report.json
                     </code>{' '}

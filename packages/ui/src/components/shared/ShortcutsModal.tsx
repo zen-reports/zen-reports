@@ -41,7 +41,7 @@ const SHORTCUT_SECTIONS: ShortcutSection[] = [
       { keyDesc: ['P', '←'], description: 'Go to previous page in table / modal' },
       { keyDesc: ['N', '→'], description: 'Go to next page in table / modal' },
       { keyDesc: ['R'], description: 'Return to top of page' },
-      { keyDesc: ['Z'], description: 'Open Zen Reporter documentation website' },
+      { keyDesc: ['Z'], description: 'Open Zen Reports documentation website' },
     ],
   },
   {
@@ -86,7 +86,7 @@ export function ShortcutsModal({ isOpen, onClose }: ShortcutsModalProps) {
       title={
         <div className="flex items-center gap-2">
           <svg
-            className="h-5 w-5 text-accent-blue"
+            className="size-5 text-accent-blue"
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -104,10 +104,10 @@ export function ShortcutsModal({ isOpen, onClose }: ShortcutsModalProps) {
       subtitle="Press any of the single-key, case-insensitive shortcuts from anywhere outside text inputs"
       maxWidthClass="max-w-3xl"
     >
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-1">
+      <div className="grid grid-cols-1 gap-4 py-1 md:grid-cols-2">
         {SHORTCUT_SECTIONS.map((section) => (
           <div key={section.title} className="space-y-1.5">
-            <h4 className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
+            <h4 className="text-[11px] font-bold tracking-wider text-text-muted uppercase">
               {section.title}
             </h4>
             <div className="divide-y divide-border-default/60 rounded-lg border border-border-default bg-surface-100/50 dark:bg-surface-100/30">
@@ -116,10 +116,10 @@ export function ShortcutsModal({ isOpen, onClose }: ShortcutsModalProps) {
                   key={item.description}
                   className="flex items-center justify-between px-3 py-2 text-xs text-text-ink dark:text-text-on-primary"
                 >
-                  <span className="font-medium text-text-body-mid dark:text-text-on-primary text-[11.5px] leading-snug">
+                  <span className="text-[11.5px] leading-snug font-medium text-text-body-mid dark:text-text-on-primary">
                     {item.description}
                   </span>
-                  <div className="flex items-center gap-1 shrink-0 ml-3">
+                  <div className="ml-3 flex shrink-0 items-center gap-1">
                     {item.keyDesc.map((k) => (
                       <Kbd key={k} size="md">
                         {k}

@@ -2,7 +2,7 @@
   "name": "@zen-reports/zen-ui",
   "version": "1.0.0-dev",
   "type": "module",
-  "description": "Interactive HTML report viewer and React dashboard components for Zen Reporter",
+  "description": "Interactive HTML report viewer and React dashboard components for Zen Reports",
   "main": "dist/index.html",
   "files": [
     "dist"

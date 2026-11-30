@@ -31,17 +31,17 @@ export default function TrendsGuides({
         isOpen={passRateModalOpen}
         onClose={onClosePassRateModal}
         title="Pass Rate Trend Guide"
-        subtitle="Metric definitions, targets, and diagnostic guidelines for Zen Reporter"
+        subtitle="Metric definitions, targets, and diagnostic guidelines for Zen Reports"
       >
-        <div className="space-y-4 text-xs text-text-body-mid dark:text-text-muted leading-relaxed">
+        <div className="space-y-4 text-xs leading-relaxed text-text-body-mid dark:text-text-muted">
           {/* Overview */}
           <div>
-            <h4 className="font-bold text-sm text-text-ink dark:text-text-on-primary mb-1">
+            <h4 className="mb-1 text-sm font-bold text-text-ink dark:text-text-on-primary">
               Overview
             </h4>
             <p>
               The <strong>Pass Rate Trend</strong> chart tracks overall test pass percentage across
-              the 15 most recent historical execution runs stored in Zen Reporter (a "Showing the 15
+              the 15 most recent historical execution runs stored in Zen Reports (a "Showing the 15
               most recent runs" note appears when more exist), providing a pulse on test suite
               stability and build quality.
             </p>
@@ -53,7 +53,7 @@ export default function TrendsGuides({
 
           {/* Interactive Chart Features & Data Table */}
           <div className="space-y-2 border-t border-border-default pt-4">
-            <h4 className="font-bold text-sm text-text-ink dark:text-text-on-primary mb-1">
+            <h4 className="mb-1 text-sm font-bold text-text-ink dark:text-text-on-primary">
               Interactive Features & Historical Data Table
             </h4>
             <div className="space-y-2 text-xs text-text-body-mid dark:text-text-muted">
@@ -67,7 +67,7 @@ export default function TrendsGuides({
                 <strong>Expandable Data Table:</strong> An expandable <em>View Trend Data</em> table
                 provides a comprehensive breakdown for every run:
               </p>
-              <ul className="list-disc pl-5 space-y-1">
+              <ul className="list-disc space-y-1 pl-5">
                 <li>
                   <strong>Run Name:</strong> Custom or generated run identifier.
                 </li>
@@ -93,33 +93,33 @@ export default function TrendsGuides({
 
           {/* Target Thresholds */}
           <div className="space-y-2 border-t border-border-default pt-4">
-            <h4 className="font-bold text-sm text-text-ink dark:text-text-on-primary mb-1">
+            <h4 className="mb-1 text-sm font-bold text-text-ink dark:text-text-on-primary">
               Quality Target Thresholds
             </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="rounded-md border border-border-default bg-surface-100/50 p-3 space-y-1 dark:bg-surface-200/20">
-                <span className="font-bold text-xs text-success-600 dark:text-success-500">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="space-y-1 rounded-md border border-border-default bg-surface-100/50 p-3 dark:bg-surface-200/20">
+                <span className="text-xs font-bold text-success-600 dark:text-success-500">
                   ≥ 95% Pass Rate
                 </span>
-                <p className="text-xs text-text-body-mid dark:text-text-muted leading-relaxed">
+                <p className="text-xs leading-relaxed text-text-body-mid dark:text-text-muted">
                   Target operational health for CI/CD production deployment pipelines.
                 </p>
               </div>
 
-              <div className="rounded-md border border-border-default bg-surface-100/50 p-3 space-y-1 dark:bg-surface-200/20">
-                <span className="font-bold text-xs text-warning-600 dark:text-warning-500">
+              <div className="space-y-1 rounded-md border border-border-default bg-surface-100/50 p-3 dark:bg-surface-200/20">
+                <span className="text-xs font-bold text-warning-600 dark:text-warning-500">
                   85% – 94% Pass Rate
                 </span>
-                <p className="text-xs text-text-body-mid dark:text-text-muted leading-relaxed">
+                <p className="text-xs leading-relaxed text-text-body-mid dark:text-text-muted">
                   Elevated flakiness or minor regressions requiring suite maintenance.
                 </p>
               </div>
 
-              <div className="rounded-md border border-border-default bg-surface-100/50 p-3 space-y-1 dark:bg-surface-200/20">
-                <span className="font-bold text-xs text-danger-600 dark:text-danger-500">
+              <div className="space-y-1 rounded-md border border-border-default bg-surface-100/50 p-3 dark:bg-surface-200/20">
+                <span className="text-xs font-bold text-danger-600 dark:text-danger-500">
                   &lt; 85% Pass Rate
                 </span>
-                <p className="text-xs text-text-body-mid dark:text-text-muted leading-relaxed">
+                <p className="text-xs leading-relaxed text-text-body-mid dark:text-text-muted">
                   Severe pipeline instability requiring immediate developer triage.
                 </p>
               </div>
@@ -128,35 +128,35 @@ export default function TrendsGuides({
 
           {/* Why & How This Trend Chart Is Useful */}
           <div className="space-y-2 border-t border-border-default pt-4">
-            <h4 className="font-bold text-sm text-text-ink dark:text-text-on-primary mb-1">
+            <h4 className="mb-1 text-sm font-bold text-text-ink dark:text-text-on-primary">
               Why & How This Trend Is Useful
             </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="rounded-md border border-border-default bg-surface-100/50 p-3 space-y-1 dark:bg-surface-200/20">
-                <span className="font-bold text-xs text-danger-600 dark:text-danger-400">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="space-y-1 rounded-md border border-border-default bg-surface-100/50 p-3 dark:bg-surface-200/20">
+                <span className="text-xs font-bold text-danger-600 dark:text-danger-400">
                   🚨 Triage & Regression Signal
                 </span>
-                <p className="text-xs text-text-body-mid dark:text-text-muted leading-relaxed">
+                <p className="text-xs leading-relaxed text-text-body-mid dark:text-text-muted">
                   Sharp downward drops in pass rate pinpoint widespread software regressions, broken
                   API dependencies, or CI environment infrastructure outages.
                 </p>
               </div>
 
-              <div className="rounded-md border border-border-default bg-surface-100/50 p-3 space-y-1 dark:bg-surface-200/20">
-                <span className="font-bold text-xs text-success-600 dark:text-success-500">
+              <div className="space-y-1 rounded-md border border-border-default bg-surface-100/50 p-3 dark:bg-surface-200/20">
+                <span className="text-xs font-bold text-success-600 dark:text-success-500">
                   📈 Stability Slope Tracking
                 </span>
-                <p className="text-xs text-text-body-mid dark:text-text-muted leading-relaxed">
+                <p className="text-xs leading-relaxed text-text-body-mid dark:text-text-muted">
                   Upward trend slopes demonstrate successful flaky test remediation, stabilized test
                   fixtures, and improved overall test harness reliability.
                 </p>
               </div>
 
-              <div className="rounded-md border border-border-default bg-surface-100/50 p-3 space-y-1 dark:bg-surface-200/20">
-                <span className="font-bold text-xs text-accent-blue dark:text-accent-blue">
+              <div className="space-y-1 rounded-md border border-border-default bg-surface-100/50 p-3 dark:bg-surface-200/20">
+                <span className="text-xs font-bold text-accent-blue dark:text-accent-blue">
                   🛡️ Release Gatekeeper
                 </span>
-                <p className="text-xs text-text-body-mid dark:text-text-muted leading-relaxed">
+                <p className="text-xs leading-relaxed text-text-body-mid dark:text-text-muted">
                   Provides engineering leads and QA managers with clear historical confidence
                   metrics before authorizing production release candidate deployments.
                 </p>
@@ -173,10 +173,10 @@ export default function TrendsGuides({
         title="Project Duration Trend Guide"
         subtitle="Historical sequential effort duration trends and diagnostics across projects"
       >
-        <div className="space-y-4 text-xs text-text-body-mid dark:text-text-muted leading-relaxed">
+        <div className="space-y-4 text-xs leading-relaxed text-text-body-mid dark:text-text-muted">
           {/* Overview */}
           <div>
-            <h4 className="font-bold text-sm text-text-ink dark:text-text-on-primary mb-1">
+            <h4 className="mb-1 text-sm font-bold text-text-ink dark:text-text-on-primary">
               Overview & Diagnostic Utility
             </h4>
             <p>
@@ -187,16 +187,16 @@ export default function TrendsGuides({
           </div>
 
           {/* Sequential Effort Explanation Note */}
-          <div className="rounded-md border border-border-default bg-surface-100/50 p-3.5 space-y-1.5 dark:bg-surface-200/20">
-            <h5 className="font-bold text-xs text-text-ink dark:text-text-on-primary flex items-center gap-1.5">
+          <div className="space-y-1.5 rounded-md border border-border-default bg-surface-100/50 p-3.5 dark:bg-surface-200/20">
+            <h5 className="flex items-center gap-1.5 text-xs font-bold text-text-ink dark:text-text-on-primary">
               <span>💡</span> Sequential Effort vs. Wall-Clock Duration
             </h5>
-            <p className="text-xs text-text-body-mid dark:text-text-muted leading-relaxed">
+            <p className="text-xs leading-relaxed text-text-body-mid dark:text-text-muted">
               Each trend line tracks total <strong>sequential effort</strong> — calculated as the
               sum of all individual test durations within that project — rather than total
               wall-clock elapsed time.
             </p>
-            <p className="text-[11px] text-text-body-mid/90 dark:text-text-muted/90 leading-relaxed">
+            <p className="text-[11px] leading-relaxed text-text-body-mid/90 dark:text-text-muted/90">
               <strong>Why this matters:</strong> In parallelized test runs, the cumulative
               sequential effort of a project is typically higher than the actual wall-clock
               execution time. To analyze concurrency gains and worker efficiency, check the{' '}
@@ -206,7 +206,7 @@ export default function TrendsGuides({
 
           {/* Interactive Chart Features & Data Table */}
           <div className="space-y-2 border-t border-border-default pt-4">
-            <h4 className="font-bold text-sm text-text-ink dark:text-text-on-primary mb-1">
+            <h4 className="mb-1 text-sm font-bold text-text-ink dark:text-text-on-primary">
               Interactive Features & Historical Data Table
             </h4>
             <div className="space-y-2 text-xs text-text-body-mid dark:text-text-muted">
@@ -220,7 +220,7 @@ export default function TrendsGuides({
                 <strong>Expandable Data Table:</strong> Expand <em>View Trend Data</em> to inspect
                 exact duration values across projects:
               </p>
-              <ul className="list-disc pl-5 space-y-1">
+              <ul className="list-disc space-y-1 pl-5">
                 <li>
                   <strong>Run Context:</strong> Displays Run Name, Git Branch (with full branch
                   tooltip if truncated), and 7-character Git Commit hash.
@@ -239,25 +239,25 @@ export default function TrendsGuides({
 
           {/* Diagnostic Action Items */}
           <div className="space-y-2 border-t border-border-default pt-4">
-            <h4 className="font-bold text-sm text-text-ink dark:text-text-on-primary mb-1">
+            <h4 className="mb-1 text-sm font-bold text-text-ink dark:text-text-on-primary">
               How to Use This Diagnostic Trend
             </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="rounded-md border border-border-default bg-surface-100/50 p-3 space-y-1 dark:bg-surface-200/20">
-                <span className="font-bold text-xs text-warning-600 dark:text-warning-500">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1 rounded-md border border-border-default bg-surface-100/50 p-3 dark:bg-surface-200/20">
+                <span className="text-xs font-bold text-warning-600 dark:text-warning-500">
                   📈 Upward Duration Spikes
                 </span>
-                <p className="text-xs text-text-body-mid dark:text-text-muted leading-relaxed">
+                <p className="text-xs leading-relaxed text-text-body-mid dark:text-text-muted">
                   Indicates newly added heavy setup hooks, lengthy tests, unoptimized API calls, or
                   slow database migrations added in recent commits.
                 </p>
               </div>
 
-              <div className="rounded-md border border-border-default bg-surface-100/50 p-3 space-y-1 dark:bg-surface-200/20">
-                <span className="font-bold text-xs text-accent-blue dark:text-accent-blue">
+              <div className="space-y-1 rounded-md border border-border-default bg-surface-100/50 p-3 dark:bg-surface-200/20">
+                <span className="text-xs font-bold text-accent-blue dark:text-accent-blue">
                   ⚖️ Suite Workload Balancing
                 </span>
-                <p className="text-xs text-text-body-mid dark:text-text-muted leading-relaxed">
+                <p className="text-xs leading-relaxed text-text-body-mid dark:text-text-muted">
                   Spots slow projects holding back the entire test run, showing you where to split
                   tests or move workers to get faster feedback.
                 </p>
@@ -275,7 +275,7 @@ export default function TrendsGuides({
       >
         <div className="space-y-4 text-xs text-text-body-mid dark:text-text-muted">
           <div>
-            <h4 className="font-bold text-sm text-text-ink dark:text-text-on-primary mb-1">
+            <h4 className="mb-1 text-sm font-bold text-text-ink dark:text-text-on-primary">
               Overview
             </h4>
             <p>
@@ -284,7 +284,7 @@ export default function TrendsGuides({
               steps that began running are counted, and each test is counted once, from its final
               attempt.
             </p>
-            <ul className="mt-1.5 space-y-1 pl-4 list-disc">
+            <ul className="mt-1.5 list-disc space-y-1 pl-4">
               <li>
                 Steps a test never reaches are not counted: a test with 10 steps that always fails
                 at step 5 contributes only 5.
@@ -301,21 +301,21 @@ export default function TrendsGuides({
             </ul>
           </div>
           <div>
-            <h4 className="font-bold text-sm text-text-ink dark:text-text-on-primary mb-2">
+            <h4 className="mb-2 text-sm font-bold text-text-ink dark:text-text-on-primary">
               Step Categories
             </h4>
             <div className="space-y-3">
               {STEP_CATEGORIES.map((cat) => (
                 <div
                   key={cat.key}
-                  className="p-2.5 rounded-md border border-border-default bg-surface-100/50 dark:bg-surface-200/20"
+                  className="rounded-md border border-border-default bg-surface-100/50 p-2.5 dark:bg-surface-200/20"
                 >
-                  <div className="flex items-center gap-2 mb-1">
+                  <div className="mb-1 flex items-center gap-2">
                     <span
-                      className="h-2.5 w-2.5 rounded-full"
+                      className="size-2.5 rounded-full"
                       style={{ backgroundColor: cat.color }}
                     />
-                    <span className="font-bold text-xs text-text-ink dark:text-text-on-primary">
+                    <span className="text-xs font-bold text-text-ink dark:text-text-on-primary">
                       {cat.label}
                     </span>
                   </div>
@@ -329,25 +329,25 @@ export default function TrendsGuides({
 
           {/* View Modes Explanation */}
           <div className="space-y-2 border-t border-border-default pt-4">
-            <h4 className="font-bold text-sm text-text-ink dark:text-text-on-primary mb-1">
+            <h4 className="mb-1 text-sm font-bold text-text-ink dark:text-text-on-primary">
               View Modes (% Normalized vs. Step Count)
             </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="rounded-md border border-border-default bg-surface-100/50 p-3 space-y-1 dark:bg-surface-200/20">
-                <span className="font-bold text-xs text-text-ink dark:text-text-on-primary">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1 rounded-md border border-border-default bg-surface-100/50 p-3 dark:bg-surface-200/20">
+                <span className="text-xs font-bold text-text-ink dark:text-text-on-primary">
                   % Normalized View
                 </span>
-                <p className="text-xs text-text-body-mid dark:text-text-muted leading-relaxed">
+                <p className="text-xs leading-relaxed text-text-body-mid dark:text-text-muted">
                   Displays the relative percentage (0%–100%) contribution of each step category for
                   every run. This normalizes for changes in test suite size so you can compare
                   relative test composition over time.
                 </p>
               </div>
-              <div className="rounded-md border border-border-default bg-surface-100/50 p-3 space-y-1 dark:bg-surface-200/20">
-                <span className="font-bold text-xs text-text-ink dark:text-text-on-primary">
+              <div className="space-y-1 rounded-md border border-border-default bg-surface-100/50 p-3 dark:bg-surface-200/20">
+                <span className="text-xs font-bold text-text-ink dark:text-text-on-primary">
                   Step Count View
                 </span>
-                <p className="text-xs text-text-body-mid dark:text-text-muted leading-relaxed">
+                <p className="text-xs leading-relaxed text-text-body-mid dark:text-text-muted">
                   Displays the absolute number of steps executed per category in each run. This
                   helps track total step volume expansion and absolute execution scale across test
                   runs.
@@ -358,7 +358,7 @@ export default function TrendsGuides({
 
           {/* Interactive Chart Features & Data Table */}
           <div className="space-y-2 border-t border-border-default pt-4">
-            <h4 className="font-bold text-sm text-text-ink dark:text-text-on-primary mb-1">
+            <h4 className="mb-1 text-sm font-bold text-text-ink dark:text-text-on-primary">
               Interactive Features & Historical Data Table
             </h4>
             <div className="space-y-2 text-xs text-text-body-mid dark:text-text-muted">
@@ -376,7 +376,7 @@ export default function TrendsGuides({
                 <strong>Expandable Data Table:</strong> Expand <em>View Trend Data</em> to view full
                 per-run details:
               </p>
-              <ul className="list-disc pl-5 space-y-1">
+              <ul className="list-disc space-y-1 pl-5">
                 <li>
                   <strong>Run Context:</strong> Displays Run Name, Git Branch (with truncation
                   tooltip), and 7-character Git Commit hash.
@@ -397,33 +397,33 @@ export default function TrendsGuides({
 
           {/* Why & How This Trend Chart Is Useful */}
           <div className="space-y-2 border-t border-border-default pt-4">
-            <h4 className="font-bold text-sm text-text-ink dark:text-text-on-primary mb-1">
+            <h4 className="mb-1 text-sm font-bold text-text-ink dark:text-text-on-primary">
               Why & How This Trend Chart Is Useful
             </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="rounded-md border border-border-default bg-surface-100/50 p-3 space-y-1 dark:bg-surface-200/20">
-                <span className="font-bold text-xs text-warning-600 dark:text-warning-500">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="space-y-1 rounded-md border border-border-default bg-surface-100/50 p-3 dark:bg-surface-200/20">
+                <span className="text-xs font-bold text-warning-600 dark:text-warning-500">
                   ⚡ Flakiness & Overhead
                 </span>
-                <p className="text-xs text-text-body-mid dark:text-text-muted leading-relaxed">
+                <p className="text-xs leading-relaxed text-text-body-mid dark:text-text-muted">
                   Spikes in <strong>Waits &amp; Sync</strong> steps highlight dynamic wait patching
                   or flaky test practices.
                 </p>
               </div>
-              <div className="rounded-md border border-border-default bg-surface-100/50 p-3 space-y-1 dark:bg-surface-200/20">
-                <span className="font-bold text-xs text-success-600 dark:text-success-500">
+              <div className="space-y-1 rounded-md border border-border-default bg-surface-100/50 p-3 dark:bg-surface-200/20">
+                <span className="text-xs font-bold text-success-600 dark:text-success-500">
                   🎯 Assertion Rigor
                 </span>
-                <p className="text-xs text-text-body-mid dark:text-text-muted leading-relaxed">
+                <p className="text-xs leading-relaxed text-text-body-mid dark:text-text-muted">
                   Tracks whether new tests validate application state or spend excessive time
                   navigating without assertion density.
                 </p>
               </div>
-              <div className="rounded-md border border-border-default bg-surface-100/50 p-3 space-y-1 dark:bg-surface-200/20">
-                <span className="font-bold text-xs text-text-ink dark:text-text-on-primary">
+              <div className="space-y-1 rounded-md border border-border-default bg-surface-100/50 p-3 dark:bg-surface-200/20">
+                <span className="text-xs font-bold text-text-ink dark:text-text-on-primary">
                   🛠️ Fixture Maintenance
                 </span>
-                <p className="text-xs text-text-body-mid dark:text-text-muted leading-relaxed">
+                <p className="text-xs leading-relaxed text-text-body-mid dark:text-text-muted">
                   Ensures setup hooks (`beforeEach`, auth setup) remain lightweight over time
                   without consuming runtime.
                 </p>

@@ -185,7 +185,7 @@ export function useKeyboardShortcuts(handlers: ShortcutHandlers) {
           break;
         }
 
-        // Open Zen Reporter website
+        // Open Zen Reports website
         case 'z':
         case 'Z': {
           event.preventDefault();

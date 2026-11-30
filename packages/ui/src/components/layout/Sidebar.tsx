@@ -15,7 +15,7 @@ const TABS: { key: TabKey; label: string; icon: React.ReactNode }[] = [
     label: 'Overview',
     icon: (
       <svg
-        className="h-5 w-5"
+        className="size-5"
         fill="none"
         viewBox="0 0 24 24"
         stroke="currentColor"
@@ -34,7 +34,7 @@ const TABS: { key: TabKey; label: string; icon: React.ReactNode }[] = [
     label: 'Projects',
     icon: (
       <svg
-        className="h-5 w-5"
+        className="size-5"
         fill="none"
         viewBox="0 0 24 24"
         stroke="currentColor"
@@ -53,7 +53,7 @@ const TABS: { key: TabKey; label: string; icon: React.ReactNode }[] = [
     label: 'Suites',
     icon: (
       <svg
-        className="h-5 w-5"
+        className="size-5"
         fill="none"
         viewBox="0 0 24 24"
         stroke="currentColor"
@@ -72,7 +72,7 @@ const TABS: { key: TabKey; label: string; icon: React.ReactNode }[] = [
     label: 'Files',
     icon: (
       <svg
-        className="h-5 w-5"
+        className="size-5"
         fill="none"
         viewBox="0 0 24 24"
         stroke="currentColor"
@@ -91,7 +91,7 @@ const TABS: { key: TabKey; label: string; icon: React.ReactNode }[] = [
     label: 'Failures',
     icon: (
       <svg
-        className="h-5 w-5"
+        className="size-5"
         fill="none"
         viewBox="0 0 24 24"
         stroke="currentColor"
@@ -110,7 +110,7 @@ const TABS: { key: TabKey; label: string; icon: React.ReactNode }[] = [
     label: 'History',
     icon: (
       <svg
-        className="h-5 w-5"
+        className="size-5"
         fill="none"
         viewBox="0 0 24 24"
         stroke="currentColor"
@@ -129,7 +129,7 @@ const TABS: { key: TabKey; label: string; icon: React.ReactNode }[] = [
     label: 'Insights',
     icon: (
       <svg
-        className="h-5 w-5"
+        className="size-5"
         fill="none"
         viewBox="0 0 24 24"
         stroke="currentColor"
@@ -148,7 +148,7 @@ const TABS: { key: TabKey; label: string; icon: React.ReactNode }[] = [
     label: 'Trends',
     icon: (
       <svg
-        className="h-5 w-5"
+        className="size-5"
         fill="none"
         viewBox="0 0 24 24"
         stroke="currentColor"
@@ -198,10 +198,10 @@ function SidebarItem({
       }
       className={`group relative z-10 flex w-full items-center ${
         isCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'
-      } rounded-md text-sm font-semibold transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue/50 ${
+      } cursor-pointer rounded-md text-sm font-semibold transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue/50 ${
         isActive
-          ? 'text-accent-blue dark:text-accent-blue font-bold'
-          : 'text-text-body-mid hover:bg-surface-100 hover:text-text-ink dark:text-text-body-mid dark:hover:bg-surface-100 dark:hover:text-text-on-primary font-medium'
+          ? 'font-bold text-accent-blue dark:text-accent-blue'
+          : 'font-medium text-text-body-mid hover:bg-surface-100 hover:text-text-ink dark:text-text-body-mid dark:hover:bg-surface-100 dark:hover:text-text-on-primary'
       }`}
     >
       <span
@@ -215,24 +215,24 @@ function SidebarItem({
       </span>
       {!isCollapsed && <span className="truncate">{label}</span>}
       {!isCollapsed && (
-        <div className="ml-auto flex items-center gap-1.5 shrink-0">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
           {shortcutKey && (
-            <kbd className="opacity-0 group-hover:opacity-100 transition-opacity hidden sm:inline-flex h-4.5 min-w-4.5 items-center justify-center rounded px-1 text-[11px] font-medium leading-none text-text-muted border border-border-default/60 bg-surface-100/60 dark:bg-surface-200/50">
+            <kbd className="hidden h-4.5 min-w-4.5 items-center justify-center rounded border border-border-default/60 bg-surface-100/60 px-1 text-[11px] leading-none font-medium text-text-muted opacity-0 transition-opacity group-hover:opacity-100 sm:inline-flex dark:bg-surface-200/50">
               {shortcutKey}
             </kbd>
           )}
           {badge !== undefined && badge > 0 && (
-            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-danger-500 px-1.5 text-[11px] font-bold text-white dark:text-surface-950 shadow-xs">
+            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-danger-500 px-1.5 text-[11px] font-bold text-white shadow-xs dark:text-surface-950">
               {badge}
             </span>
           )}
           {disabledBadge && (
             <span
               title="History recording disabled"
-              className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 shrink-0"
+              className="flex size-5 shrink-0 items-center justify-center rounded-full border border-amber-500/30 bg-amber-500/15 text-amber-700 dark:text-amber-300"
             >
               <svg
-                className="h-3 w-3 shrink-0"
+                className="size-3 shrink-0"
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
@@ -249,14 +249,14 @@ function SidebarItem({
         </div>
       )}
       {isCollapsed && badge !== undefined && badge > 0 && (
-        <span className="absolute top-1.5 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger-500 px-1 text-[10px] font-bold text-white dark:text-surface-950 shadow-xs">
+        <span className="absolute top-1.5 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger-500 px-1 text-[10px] font-bold text-white shadow-xs dark:text-surface-950">
           {badge}
         </span>
       )}
       {isCollapsed && disabledBadge && (
         <span
           title="History recording disabled"
-          className="absolute top-1.5 right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-amber-500 text-white dark:text-surface-950 shadow-xs"
+          className="absolute top-1.5 right-1.5 flex size-4 items-center justify-center rounded-full bg-amber-500 text-white shadow-xs dark:text-surface-950"
         >
           !
         </span>
@@ -275,6 +275,8 @@ interface SidebarProps {
   interruptedCount: number;
   isHistoryDisabled: boolean;
   isMinimalReport?: boolean;
+  /** Test runner that generated the displayed report (drives the brand subtitle). */
+  runner?: 'playwright' | 'vitest';
   notificationCount?: number;
   totalNotificationCount?: number;
   onOpenNotifications?: () => void;
@@ -283,7 +285,7 @@ interface SidebarProps {
 }
 
 /**
- * Sidebar navigation component for Zen Reporter, including page tabs, brand logo,
+ * Sidebar navigation component for Zen Reports, including page tabs, brand logo,
  * collapse toggle, notification center, and utility modals.
  *
  * @param props - Sidebar properties.
@@ -296,6 +298,7 @@ interface SidebarProps {
  * @param props.interruptedCount - Total number of interrupted test cases.
  * @param props.isHistoryDisabled - Whether historical features are disabled.
  * @param props.isMinimalReport - Whether report is running in minimal mode.
+ * @param props.runner - Test runner that generated the report; selects the subtitle wording.
  * @param props.notificationCount - Number of unread notifications to display on badge.
  * @param props.totalNotificationCount - Total number of notifications across read and unread states.
  * @param props.onOpenNotifications - Callback to open the Notification Center modal.
@@ -313,6 +316,7 @@ export default function Sidebar({
   interruptedCount,
   isHistoryDisabled,
   isMinimalReport,
+  runner,
   notificationCount = 0,
   totalNotificationCount = 0,
   onOpenNotifications,
@@ -366,7 +370,7 @@ export default function Sidebar({
         className={`flex h-24 border-b border-border-default ${
           isCollapsed
             ? 'items-center justify-center px-2'
-            : 'flex-col justify-between px-4 py-3 min-w-0'
+            : 'min-w-0 flex-col justify-between px-4 py-3'
         }`}
       >
         {isCollapsed ? (
@@ -375,52 +379,52 @@ export default function Sidebar({
             target="_blank"
             rel="noopener noreferrer"
             className="group cursor-pointer p-1"
-            title={`Zen Reporter v${pkg.version}`}
+            title={`Zen Reports v${pkg.version}`}
           >
             <img
               src={logo}
-              alt="Zen Reporter"
-              className="h-9 w-9 shrink-0 object-contain drop-shadow-xs transition-transform group-hover:scale-105 dark:hidden"
+              alt="Zen Reports"
+              className="size-9 shrink-0 object-contain drop-shadow-xs transition-transform group-hover:scale-105 dark:hidden"
             />
             <img
               src={logoDark}
-              alt="Zen Reporter"
-              className="h-9 w-9 shrink-0 object-contain drop-shadow-xs transition-transform group-hover:scale-105 hidden dark:block"
+              alt="Zen Reports"
+              className="hidden size-9 shrink-0 object-contain drop-shadow-xs transition-transform group-hover:scale-105 dark:block"
             />
           </a>
         ) : (
           <>
             {/* Top Row: Logo, Brand Link & Version */}
-            <div className="flex items-center gap-3 min-w-0">
+            <div className="flex min-w-0 items-center gap-3">
               <a
                 href="https://zenreports.dev"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="shrink-0 group cursor-pointer"
-                title={`Zen Reporter v${pkg.version}`}
+                className="group shrink-0 cursor-pointer"
+                title={`Zen Reports v${pkg.version}`}
               >
                 <img
                   src={logo}
-                  alt="Zen Reporter"
-                  className="h-9 w-9 shrink-0 object-contain drop-shadow-xs transition-transform group-hover:scale-105 dark:hidden"
+                  alt="Zen Reports"
+                  className="size-9 shrink-0 object-contain drop-shadow-xs transition-transform group-hover:scale-105 dark:hidden"
                 />
                 <img
                   src={logoDark}
-                  alt="Zen Reporter"
-                  className="h-9 w-9 shrink-0 object-contain drop-shadow-xs transition-transform group-hover:scale-105 hidden dark:block"
+                  alt="Zen Reports"
+                  className="hidden size-9 shrink-0 object-contain drop-shadow-xs transition-transform group-hover:scale-105 dark:block"
                 />
               </a>
-              <div className="flex flex-col min-w-0 justify-center">
+              <div className="flex min-w-0 flex-col justify-center">
                 <a
                   href="https://zenreports.dev"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-base font-bold tracking-tight text-accent-blue dark:text-accent-blue group hover:underline truncate leading-tight transition-colors cursor-pointer"
-                  title={`Zen Reporter (opens in new tab)`}
+                  className="group inline-flex cursor-pointer items-center gap-1.5 truncate text-base leading-tight font-bold tracking-tight text-accent-blue transition-colors hover:underline dark:text-accent-blue"
+                  title={`Zen Reports (opens in new tab)`}
                 >
-                  <span className="truncate">Zen Reporter</span>
+                  <span className="truncate">Zen Reports</span>
                   <svg
-                    className="h-3.5 w-3.5 shrink-0 text-text-muted group-hover:text-accent-blue transition-colors"
+                    className="size-3.5 shrink-0 text-text-muted transition-colors group-hover:text-accent-blue"
                     fill="none"
                     viewBox="0 0 24 24"
                     stroke="currentColor"
@@ -433,15 +437,15 @@ export default function Sidebar({
                     <line x1="10" y1="14" x2="21" y2="3" />
                   </svg>
                 </a>
-                <span className="text-[11px] font-normal text-text-muted dark:text-surface-400 select-none leading-tight mt-0.5">
+                <span className="mt-0.5 text-[11px] leading-tight font-normal text-text-muted select-none dark:text-surface-700">
                   v{pkg.version}
                 </span>
               </div>
             </div>
 
             {/* Bottom Row: Subtitle covering optimal width */}
-            <div className="text-xs font-semibold text-text-body-mid dark:text-text-muted truncate select-none tracking-tight">
-              Beautiful Playwright Reports
+            <div className="truncate text-xs font-semibold tracking-tight text-text-body-mid select-none dark:text-text-muted">
+              Beautiful {runner === 'vitest' ? 'Vitest' : 'Playwright'} Reports
             </div>
           </>
         )}
@@ -450,7 +454,7 @@ export default function Sidebar({
       {/* Nav */}
       <nav
         ref={navContainerRef}
-        className={`relative flex-1 space-y-1 ${isCollapsed ? 'px-2' : 'px-3'} py-2 overflow-hidden`}
+        className={`relative flex-1 space-y-1 ${isCollapsed ? 'px-2' : 'px-3'} overflow-hidden py-2`}
       >
         {/* Sliding Active Pill Indicator */}
         <div
@@ -463,9 +467,9 @@ export default function Sidebar({
             height: `${indicatorStyle.height}px`,
             opacity: indicatorStyle.opacity,
           }}
-          className="pointer-events-none absolute rounded-md bg-canvas shadow-sm shadow-black/8 ring-1 ring-border-default/80 dark:bg-accent-blue/25 dark:ring-accent-blue/40 transition-transform duration-250 ease-[cubic-bezier(0.2,0,0,1)]"
+          className="pointer-events-none absolute rounded-md bg-canvas shadow-sm ring-1 shadow-black/8 ring-border-default/80 transition-transform duration-250 ease-[cubic-bezier(0.2,0,0,1)] dark:bg-accent-blue/25 dark:ring-accent-blue/40"
         >
-          <span className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r-full bg-accent-blue dark:bg-accent-blue" />
+          <span className="absolute inset-y-1.5 left-0 w-1 rounded-r-full bg-accent-blue dark:bg-accent-blue" />
         </div>
 
         {visibleTabs.map((tab, idx) => (
@@ -492,14 +496,14 @@ export default function Sidebar({
       </nav>
 
       {/* Sidebar Footer with Notifications, Config Generator, Shortcuts Help & Collapse/Expand Toggle */}
-      <div className="border-t border-border-default p-2 space-y-1">
+      <div className="space-y-1 border-t border-border-default p-2">
         {onOpenNotifications && (
           <button
             type="button"
             onClick={onOpenNotifications}
             className={`flex w-full items-center ${
-              isCollapsed ? 'justify-center p-2 relative' : 'justify-between px-3 py-2'
-            } rounded-md text-xs font-semibold text-text-body-mid hover:bg-surface-100 hover:text-text-ink dark:text-text-muted dark:hover:bg-surface-100 dark:hover:text-text-on-primary transition-colors cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue/50`}
+              isCollapsed ? 'relative justify-center p-2' : 'justify-between px-3 py-2'
+            } group cursor-pointer rounded-md text-xs font-semibold text-text-body-mid transition-colors hover:bg-surface-100 hover:text-text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue/50 dark:text-text-muted dark:hover:bg-surface-100 dark:hover:text-text-on-primary`}
             title={
               isCollapsed
                 ? notificationCount > 0
@@ -508,9 +512,9 @@ export default function Sidebar({
                 : undefined
             }
           >
-            <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex min-w-0 items-center gap-2.5">
               <svg
-                className="h-4 w-4 shrink-0 text-text-body-mid group-hover:text-accent-blue dark:text-text-muted dark:group-hover:text-accent-blue transition-colors"
+                className="size-4 shrink-0 text-text-body-mid transition-colors group-hover:text-accent-blue dark:text-text-muted dark:group-hover:text-accent-blue"
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
@@ -524,35 +528,35 @@ export default function Sidebar({
               {!isCollapsed && <span className="truncate">Notifications</span>}
             </div>
             {!isCollapsed ? (
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex shrink-0 items-center gap-1.5">
                 {notificationCount > 0 ? (
                   <span
                     aria-label={`${notificationCount} unread notification${notificationCount > 1 ? 's' : ''}`}
-                    className="flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-white dark:text-surface-950 shadow-xs"
+                    className="flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-white shadow-xs dark:text-surface-950"
                   >
                     {notificationCount}
                   </span>
                 ) : totalNotificationCount > 0 ? (
                   <span
                     aria-label={`${totalNotificationCount} read notification${totalNotificationCount > 1 ? 's' : ''}`}
-                    className="flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-surface-200 dark:bg-surface-100 border border-border-default px-1 text-[10px] font-semibold text-text-muted shadow-2xs"
+                    className="flex h-4.5 min-w-4.5 items-center justify-center rounded-full border border-border-default bg-surface-200 px-1 text-[10px] font-semibold text-text-muted shadow-2xs dark:bg-surface-100"
                   >
                     {totalNotificationCount}
                   </span>
                 ) : null}
-                <kbd className="opacity-0 group-hover:opacity-100 transition-opacity hidden sm:inline-flex h-4.5 min-w-4.5 items-center justify-center rounded px-1 text-[11px] font-medium leading-none text-text-muted border border-border-default/60 bg-surface-100/60 dark:bg-surface-200/50">
+                <kbd className="hidden h-4.5 min-w-4.5 items-center justify-center rounded border border-border-default/60 bg-surface-100/60 px-1 text-[11px] leading-none font-medium text-text-muted opacity-0 transition-opacity group-hover:opacity-100 sm:inline-flex dark:bg-surface-200/50">
                   o
                 </kbd>
               </div>
             ) : notificationCount > 0 ? (
               <span
                 aria-label={`${notificationCount} unread notification${notificationCount > 1 ? 's' : ''}`}
-                className="absolute top-1 right-1 flex h-2.5 w-2.5 rounded-full bg-amber-500 ring-2 ring-canvas"
+                className="absolute top-1 right-1 flex size-2.5 rounded-full bg-amber-500 ring-2 ring-canvas"
               />
             ) : totalNotificationCount > 0 ? (
               <span
                 aria-label={`${totalNotificationCount} read notification${totalNotificationCount > 1 ? 's' : ''}`}
-                className="absolute top-1 right-1 flex h-2 w-2 rounded-full bg-surface-400 dark:bg-surface-100 ring-1 ring-canvas"
+                className="absolute top-1 right-1 flex size-2 rounded-full bg-surface-200 ring-1 ring-canvas dark:bg-surface-100"
               />
             ) : null}
           </button>
@@ -563,12 +567,12 @@ export default function Sidebar({
             onClick={onOpenConfigGenerator}
             className={`flex w-full items-center ${
               isCollapsed ? 'justify-center p-2' : 'justify-between px-3 py-2'
-            } rounded-md text-xs font-semibold text-text-body-mid hover:bg-surface-100 hover:text-text-ink dark:text-text-muted dark:hover:bg-surface-100 dark:hover:text-text-on-primary transition-colors cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue/50`}
+            } group cursor-pointer rounded-md text-xs font-semibold text-text-body-mid transition-colors hover:bg-surface-100 hover:text-text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue/50 dark:text-text-muted dark:hover:bg-surface-100 dark:hover:text-text-on-primary`}
             title={isCollapsed ? 'Playwright Config Generator (c)' : undefined}
           >
-            <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex min-w-0 items-center gap-2.5">
               <svg
-                className="h-4 w-4 shrink-0 text-text-body-mid group-hover:text-accent-blue dark:text-text-muted dark:group-hover:text-accent-blue transition-colors"
+                className="size-4 shrink-0 text-text-body-mid transition-colors group-hover:text-accent-blue dark:text-text-muted dark:group-hover:text-accent-blue"
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
@@ -584,7 +588,7 @@ export default function Sidebar({
               {!isCollapsed && <span className="truncate">Config Generator</span>}
             </div>
             {!isCollapsed && (
-              <kbd className="opacity-0 group-hover:opacity-100 transition-opacity hidden sm:inline-flex h-4.5 min-w-4.5 items-center justify-center rounded px-1 text-[11px] font-medium leading-none text-text-muted border border-border-default/60 bg-surface-100/60 dark:bg-surface-200/50">
+              <kbd className="hidden h-4.5 min-w-4.5 items-center justify-center rounded border border-border-default/60 bg-surface-100/60 px-1 text-[11px] leading-none font-medium text-text-muted opacity-0 transition-opacity group-hover:opacity-100 sm:inline-flex dark:bg-surface-200/50">
                 c
               </kbd>
             )}
@@ -596,12 +600,12 @@ export default function Sidebar({
             onClick={onOpenHelp}
             className={`flex w-full items-center ${
               isCollapsed ? 'justify-center p-2' : 'justify-between px-3 py-2'
-            } rounded-md text-xs font-semibold text-text-body-mid hover:bg-surface-100 hover:text-text-ink dark:text-text-muted dark:hover:bg-surface-100 dark:hover:text-text-on-primary transition-colors cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue/50`}
+            } group cursor-pointer rounded-md text-xs font-semibold text-text-body-mid transition-colors hover:bg-surface-100 hover:text-text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue/50 dark:text-text-muted dark:hover:bg-surface-100 dark:hover:text-text-on-primary`}
             title={isCollapsed ? 'Keyboard Shortcuts (?)' : undefined}
           >
-            <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex min-w-0 items-center gap-2.5">
               <svg
-                className="h-4 w-4 shrink-0 text-text-body-mid group-hover:text-accent-blue dark:text-text-muted dark:group-hover:text-accent-blue transition-colors"
+                className="size-4 shrink-0 text-text-body-mid transition-colors group-hover:text-accent-blue dark:text-text-muted dark:group-hover:text-accent-blue"
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
@@ -615,7 +619,7 @@ export default function Sidebar({
               {!isCollapsed && <span className="truncate">Shortcuts</span>}
             </div>
             {!isCollapsed && (
-              <kbd className="opacity-0 group-hover:opacity-100 transition-opacity hidden sm:inline-flex h-4.5 min-w-4.5 items-center justify-center rounded px-1 text-[11px] font-medium leading-none text-text-muted border border-border-default/60 bg-surface-100/60 dark:bg-surface-200/50">
+              <kbd className="hidden h-4.5 min-w-4.5 items-center justify-center rounded border border-border-default/60 bg-surface-100/60 px-1 text-[11px] leading-none font-medium text-text-muted opacity-0 transition-opacity group-hover:opacity-100 sm:inline-flex dark:bg-surface-200/50">
                 ?
               </kbd>
             )}
@@ -626,12 +630,12 @@ export default function Sidebar({
           onClick={() => setIsCollapsed(!isCollapsed)}
           className={`flex w-full items-center ${
             isCollapsed ? 'justify-center p-2' : 'justify-between px-3 py-2'
-          } rounded-md text-xs font-semibold text-text-body-mid hover:bg-surface-100 hover:text-text-ink dark:text-text-muted dark:hover:bg-surface-100 dark:hover:text-text-on-primary transition-colors cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue/50`}
+          } group cursor-pointer rounded-md text-xs font-semibold text-text-body-mid transition-colors hover:bg-surface-100 hover:text-text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue/50 dark:text-text-muted dark:hover:bg-surface-100 dark:hover:text-text-on-primary`}
           title={isCollapsed ? 'Expand sidebar (\\)' : 'Collapse sidebar (\\)'}
         >
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex min-w-0 items-center gap-2.5">
             <svg
-              className={`h-4 w-4 shrink-0 transition-transform duration-200 ${
+              className={`size-4 shrink-0 transition-transform duration-200 ${
                 isCollapsed ? '' : 'rotate-180'
               }`}
               fill="none"
@@ -644,7 +648,7 @@ export default function Sidebar({
             {!isCollapsed && <span className="truncate">Collapse</span>}
           </div>
           {!isCollapsed && (
-            <kbd className="opacity-0 group-hover:opacity-100 transition-opacity hidden sm:inline-flex h-4.5 min-w-4.5 items-center justify-center rounded px-1 text-[11px] font-medium leading-none text-text-muted border border-border-default/60 bg-surface-100/60 dark:bg-surface-200/50">
+            <kbd className="hidden h-4.5 min-w-4.5 items-center justify-center rounded border border-border-default/60 bg-surface-100/60 px-1 text-[11px] leading-none font-medium text-text-muted opacity-0 transition-opacity group-hover:opacity-100 sm:inline-flex dark:bg-surface-200/50">
               \
             </kbd>
           )}
