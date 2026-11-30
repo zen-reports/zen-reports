@@ -20,6 +20,8 @@
   },
   "include": [
     "packages/reporter-playwright/tests/**/*.ts",
+    "packages/core/tests/**/*.ts",
+    "packages/cli/tests/**/*.ts",
     "packages/reporter-playwright/*.config.ts",
     "*.config.ts",
     "*.config.mjs"
