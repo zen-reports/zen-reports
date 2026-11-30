@@ -1,4 +1,4 @@
-# Running Tests in Shard Mode with Zen Reporter
+# Running Tests in Shard Mode with Zen Reports
 
 When your test suite grows, running tests in parallel across multiple shards (machines or CI containers) speeds up execution significantly.
 
@@ -16,7 +16,7 @@ If you run Playwright shards directly with `@zen-reports/zen-reporter-playwright
 By using Playwright's **Blob Reporter** during shard execution and running **`npx playwright merge-reports`** at the end:
 
 - Playwright stitches all shards, browser projects, and attachments together into a single logical run.
-- Zen Reporter's `{N}` run counter increments only once.
+- Zen Reports' `{N}` run counter increments only once.
 - A single consolidated entry is recorded in execution history with the full test count.
 - Both `index.html` and `summary.html` show the unified dashboard.
 
@@ -87,7 +87,7 @@ jobs:
           pattern: blob-report-shard-*
           merge-multiple: true
 
-      # Merge all blobs into Zen Reporter using your existing playwright.config.ts
+      # Merge all blobs into Zen Reports using your existing playwright.config.ts
       - name: Generate Consolidated Zen Report
         run: npx playwright merge-reports -c playwright.config.ts ./all-blob-reports
 
@@ -116,7 +116,7 @@ PLAYWRIGHT_BLOB_OUTPUT_DIR=all-blob-reports/shard-1 npx playwright test --shard=
 # 3. Run Shard 2
 PLAYWRIGHT_BLOB_OUTPUT_DIR=all-blob-reports/shard-2 npx playwright test --shard=2/2 --reporter=blob
 
-# 4. Merge all shards into Zen Reporter
+# 4. Merge all shards into Zen Reports
 npx playwright merge-reports -c playwright.config.ts ./all-blob-reports
 ```
 

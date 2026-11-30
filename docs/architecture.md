@@ -1,6 +1,6 @@
 # Project Structure & Architecture
 
-Zen Reporter is a **multi-package monorepo** (npm workspaces). The root `package.json` (`zen-reports-monorepo`) owns the workspaces config, shared
+Zen Reports is a **multi-package monorepo** (npm workspaces). The root `package.json` (`zen-reports-monorepo`) owns the workspaces config, shared
 lint/test/format scripts, and the Playwright test configuration. All runtime code lives under `packages/`.
 
 ```text
@@ -9,7 +9,7 @@ zen-reports/
 ├── packages/
 │   └── reporter-playwright/
 │       ├── playwright.config.ts  # Playwright config for the reporter test suite
-│       └── tests/                # Playwright specs for Zen Reporter itself
+│       └── tests/                # Playwright specs for Zen Reports itself
 ├── zen-report/                # Generated self-contained report bundle output
 └── packages/
     ├── core/                  # @zen-reports/zen-core                → see [core](packages/core.md)

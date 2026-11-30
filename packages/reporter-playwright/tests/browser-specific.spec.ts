@@ -20,6 +20,8 @@ test('second test to skip in firefox', async ({ page, browserName }) => {
 
   await page.goto('https://zen-reporter.vercel.app');
 
+  // The external site is deployed separately; it still ships the old 'Zen Reporter'
+  // brand link until the site is redeployed with the new branding.
   await expect(page.getByRole('link', { name: 'Zen Reporter' })).toBeEnabled();
   await expect(page.getByRole('link', { name: 'Interactive Demo' })).toBeEnabled();
 });

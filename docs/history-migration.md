@@ -1,18 +1,18 @@
 # JSONL to SQLite History Migration Guide
 
-This guide details how Zen Reporter migrates historical test run data from legacy newline-delimited JSON (`.jsonl`) files into SQLite (`history.db`). It covers the architectural rationale, automatic migration on reporter startup, manual migration using the `zr history migrate` CLI command, interactive migration via the `zr` menu, error handling, and verification.
+This guide details how Zen Reports migrates historical test run data from legacy newline-delimited JSON (`.jsonl`) files into SQLite (`history.db`). It covers the architectural rationale, automatic migration on reporter startup, manual migration using the `zr history migrate` CLI command, interactive migration via the `zr` menu, error handling, and verification.
 
 ---
 
 ## Background & Architecture
 
-In earlier versions of Zen Reporter, historical test runs were stored as individual `.jsonl` files under `<outputDir>/runs/*.jsonl`. While simple, per-run files posed several challenges at scale:
+In earlier versions of Zen Reports, historical test runs were stored as individual `.jsonl` files under `<outputDir>/runs/*.jsonl`. While simple, per-run files posed several challenges at scale:
 
 - High filesystem I/O and directory traversal latency when scanning dozens or hundreds of runs.
 - Lack of indexed queries for analytical metrics (flakiness detection, regression tracking, duration percentiles).
 - Inefficient artifact archival in CI/CD pipelines.
 
-Zen Reporter transitioned to an embedded SQLite database (`history.db`) utilizing Node's built-in `node:sqlite` module (Node.js >= 22.5.0) with WAL (Write-Ahead Logging) mode. To ensure a seamless upgrade path, Zen Reporter provides both **automatic** and **manual** migration mechanisms.
+Zen Reports transitioned to an embedded SQLite database (`history.db`) utilizing Node's built-in `node:sqlite` module (Node.js >= 22.5.0) with WAL (Write-Ahead Logging) mode. To ensure a seamless upgrade path, Zen Reports provides both **automatic** and **manual** migration mechanisms.
 
 ```mermaid
 flowchart TD
@@ -47,7 +47,7 @@ flowchart TD
 
 ## 1. Automatic Migration
 
-Zen Reporter performs automatic migrations silently in the background when initializing local SQLite storage.
+Zen Reports performs automatic migrations silently in the background when initializing local SQLite storage.
 
 ### How It Works
 
@@ -56,10 +56,10 @@ Zen Reporter performs automatic migrations silently in the background when initi
 3. If `.jsonl` files are found:
    - Existing run IDs in `history_runs` are retrieved to avoid duplicate insertions.
    - Any un-migrated `.jsonl` files are parsed and inserted into `history_runs` and `history_test_cases` inside a single atomic SQLite transaction.
-   - Upon completion, Zen Reporter displays an informational console notice:
+   - Upon completion, Zen Reports displays an informational console notice:
 
      ```text
-     ℹ Zen Reporter: Successfully migrated 5 historical run(s) (120 test executions) to SQLite (zen-report/history.db).
+     ℹ Zen Reports: Successfully migrated 5 historical run(s) (120 test executions) to SQLite (zen-report/history.db).
      💡 You may safely remove the legacy "zen-report/runs" directory or run "npx zr history migrate --clean".
      ```
 
@@ -286,11 +286,11 @@ After migration completes, you can verify your historical data using the `zr his
 
 ### Are duplicate runs re-imported if I run migration twice?
 
-No. Zen Reporter checks existing run IDs before importing. If a run ID from a `.jsonl` file already exists in `history_runs`, it is skipped. When using `--clean`, already-migrated `.jsonl` files are safely deleted.
+No. Zen Reports checks existing run IDs before importing. If a run ID from a `.jsonl` file already exists in `history_runs`, it is skipped. When using `--clean`, already-migrated `.jsonl` files are safely deleted.
 
 ### What happens if a JSONL file is malformed?
 
-In Zen Reporter's legacy JSONL format, every record is a flattened test execution row containing both run-level metadata (`run_id`, `run_name`, `started_at`, etc.) and test case fields. The migration parser handles malformed rows with line-by-line recovery:
+In Zen Reports' legacy JSONL format, every record is a flattened test execution row containing both run-level metadata (`run_id`, `run_name`, `started_at`, etc.) and test case fields. The migration parser handles malformed rows with line-by-line recovery:
 
 - **Corrupted line 1**: The parser logs a warning for line 1 and continues scanning subsequent lines in the file for the first valid record containing a `run_id`. Once found, it creates the `history_runs` record and imports all valid test cases from the remaining lines.
 - **Corrupted test execution line**: Emits a warning identifying the filename, line number, `run_id`, and parser error (e.g. `⚠ [history migrate] Corrupted JSON line in "run-1.jsonl" (line 42, run_id: "2026-11-01T10-00-00"): ... Skipping line.`), skipping that specific line while continuing to migrate remaining valid test cases in the run.

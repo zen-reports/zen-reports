@@ -1,6 +1,6 @@
 # Contributing
 
-Zen Reporter is an npm workspaces monorepo — all runtime code lives under `packages/` (`core`, `cli`, `ui`, `reporter-playwright`).
+Zen Reports is an npm workspaces monorepo — all runtime code lives under `packages/` (`core`, `cli`, `ui`, `reporter-playwright`).
 
 > **Note on `@zen-reports/zen-server`**: The backend ingestion service is maintained in a separate repository ([zen-reports/zen-server](https://github.com/zen-reports/zen-server)) under the restrictive Functional Source License ([FSL-1.1-MIT](https://github.com/zen-reports/zen-server/blob/main/LICENSE)). See [docs/architecture.md](docs/architecture.md) and the [zen-server README](https://github.com/zen-reports/zen-server#readme) for details.
 
@@ -53,7 +53,7 @@ Prefer these package scripts over invoking `tsc`/`vite`/`prettier` directly.
 
 ## Development server
 
-`npm run dev` serves the UI dev server. It reads report data from the report directory (default `<repo-root>/zen-report/`; override with `PW_REPORTER_OUTPUT`) — generate one by running `npm run test`.
+`npm run dev` serves the UI dev server. It reads report data from the report directory (default `<repo-root>/zen-report/`; override with `ZEN_REPORT_OUTPUT`) — generate one by running `npm run test`.
 
 ## Testing
 

@@ -8,7 +8,7 @@ test.fail(
   async ({ page }) => {
     console.log('This test should fail');
 
-    // Go to Zen Reporter's home page
+    // Go to Zen Reports' home page
     await page.goto('https://zen-reporter.vercel.app');
 
     // Wait for "Getting Started" link-button to be visible
@@ -56,7 +56,7 @@ test.fail(
       'skipping test intentionally in generic chromium only'
     );
 
-    // Go to Zen Reporter's home page
+    // Go to Zen Reports' home page
     await page.goto('https://zen-reporter.vercel.app');
 
     // Wait for "Getting Started" link-button to be visible

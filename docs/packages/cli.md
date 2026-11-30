@@ -1,6 +1,6 @@
 # `@zen-reports/zen-cli` — Terminal Interface, History Engine & Report Viewer
 
-`@zen-reports/zen-cli` provides the standalone terminal dashboard, command-line interface (`zr` and `zen-reporter`), DuckDB/SQLite local history querying engine, and static HTTP viewer for Zen Reporter.
+`@zen-reports/zen-cli` provides the standalone terminal dashboard, command-line interface (`zr` and `zen-reporter`), DuckDB/SQLite local history querying engine, and static HTTP viewer for Zen Reports.
 
 ---
 

@@ -2,7 +2,7 @@
 
 > Package: `packages/reporter-playwright` · Runtime deps: `@zen-reports/zen-core`, `@zen-reports/zen-cli` · Dev dep: `@zen-reports/zen-ui` (build-time template only) · Entry: `dist/reporter.cjs`
 
-The official Playwright reporter adapter for Zen Reporter. It plugs into Playwright as a custom reporter,
+The official Playwright reporter adapter for Zen Reports. It plugs into Playwright as a custom reporter,
 processes test execution data, persists run history via `@zen-reports/zen-cli`, and generates the
 self-contained HTML report bundle.
 

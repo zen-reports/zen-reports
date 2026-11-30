@@ -1,4 +1,4 @@
-# Zen Reporter Configuration Guide
+# Zen Reports Configuration Guide
 
 This guide covers all configuration options, type specifications, theme selections, and production recipes for `@zen-reports/zen-reporter-playwright`.
 
@@ -10,7 +10,7 @@ In Playwright, reporters are configured in `playwright.config.ts` (or `playwrigh
 
 ### Zero-Config Setup
 
-By default, Zen Reporter operates out of the box with sensible defaults (`outputDir: 'zen-report'`, `theme: 'Bamboo'`, automatic console tickers, local SQLite history, and OS-driven dark mode):
+By default, Zen Reports operates out of the box with sensible defaults (`outputDir: 'zen-report'`, `theme: 'Bamboo'`, automatic console tickers, local SQLite history, and OS-driven dark mode):
 
 ```ts
 import { defineConfig } from '@playwright/test';
@@ -56,7 +56,7 @@ const remoteHistory: RemoteHistoryConfig = {
 };
 ```
 
-> **Interactive Generator**: You can also tune these options visually! Click **Config Generator** at the bottom of the Zen Reporter dashboard sidebar to adjust settings interactively and copy the exact TypeScript or JavaScript configuration snippet.
+> **Interactive Generator**: You can also tune these options visually! Click **Config Generator** at the bottom of the Zen Reports dashboard sidebar to adjust settings interactively and copy the exact TypeScript or JavaScript configuration snippet.
 
 ---
 
@@ -134,7 +134,7 @@ history: {
 
 ### 1. Visual Themes & Dark Mode
 
-Zen Reporter provides three nature-inspired color themes crafted for data clarity:
+Zen Reports provides three nature-inspired color themes crafted for data clarity:
 
 - **`Bamboo`** (Default): Crisp, calm emerald green and slate neutrals.
 - **`Lotus`**: Warm plum, deep indigo, and vibrant lime accents.
@@ -162,7 +162,7 @@ _Note_: User theme and mode toggles in the browser are persisted in browser `loc
 
 ### 2. Terminal Progress & Console Output
 
-Zen Reporter provides sleek console progress tickers during test execution:
+Zen Reports provides sleek console progress tickers during test execution:
 
 - **`'auto'`** (Default): Automatically displays a live updating single-line status bar (`line`) in interactive TTY terminals, and a minimal dot indicator (`dot`) in CI pipelines.
 - **`'line'`**: Interactive multi-metric single-line progress bar showing active workers, current percentage, and live pass/fail counts.
@@ -188,7 +188,7 @@ export default defineConfig({
 
 #### Local SQLite Mode (Default)
 
-By default, Zen Reporter records cross-run execution metrics and media references into an embedded SQLite database (`history.db`) inside your `outputDir` using Node's built-in `node:sqlite` engine. It requires zero external database servers:
+By default, Zen Reports records cross-run execution metrics and media references into an embedded SQLite database (`history.db`) inside your `outputDir` using Node's built-in `node:sqlite` engine. It requires zero external database servers:
 
 ```ts
 export default defineConfig({
@@ -213,10 +213,10 @@ For custom local paths, retention, or embedded-report window size, use the `hist
 
 #### Remote SaaS / Multi-Cloud Mode
 
-For distributed teams or enterprise multi-shard architectures, Zen Reporter can stream run telemetry directly to a centralized `@zen-reports/zen-server` backed by PostgreSQL and Cloud Object Storage (S3 / GCS / Azure).
+For distributed teams or enterprise multi-shard architectures, Zen Reports can stream run telemetry directly to a centralized `@zen-reports/zen-server` backed by PostgreSQL and Cloud Object Storage (S3 / GCS / Azure).
 
 > **Note on `@zen-reports/zen-server`**:
-> `@zen-reports/zen-server` is an optional backend service maintained in a separate repository ([zen-reports/zen-server](https://github.com/zen-reports/zen-server)) under the restrictive Functional Source License ([FSL-1.1-MIT](https://github.com/zen-reports/zen-server/blob/main/LICENSE)). For single-developer and standard CI setups, Zen Reporter's default embedded SQLite mode requires zero external infrastructure and is fully MIT-licensed.
+> `@zen-reports/zen-server` is an optional backend service maintained in a separate repository ([zen-reports/zen-server](https://github.com/zen-reports/zen-server)) under the restrictive Functional Source License ([FSL-1.1-MIT](https://github.com/zen-reports/zen-server/blob/main/LICENSE)). For single-developer and standard CI setups, Zen Reports' default embedded SQLite mode requires zero external infrastructure and is fully MIT-licensed.
 
 ```ts
 export default defineConfig({
@@ -240,7 +240,7 @@ export default defineConfig({
 
 ### 4. Standalone Executive Summary (`summary.html`)
 
-When `singleSummaryFile: true` is enabled, Zen Reporter generates an independent, self-contained `summary.html` in your `outputDir`:
+When `singleSummaryFile: true` is enabled, Zen Reports generates an independent, self-contained `summary.html` in your `outputDir`:
 
 - **Ultra-compact file size**: Single lightweight HTML file containing key KPIs, pass rates, duration, and top failures without historical runs or full suite trace attachments.
 - **Streamlined executive header**: Hides multi-run switching dropdowns ("Switch Run") since historical runs are not embedded in standalone summaries.
@@ -264,7 +264,7 @@ export default defineConfig({
 
 ### 5. System Notices & Operational Alerts (`systemNotices`)
 
-Zen Reporter allows test platforms, DevOps leads, and CI pipelines to broadcast environmental notices or operational alerts directly to developers through the report's Notification Center (<kbd>O</kbd>):
+Zen Reports allows test platforms, DevOps leads, and CI pipelines to broadcast environmental notices or operational alerts directly to developers through the report's Notification Center (<kbd>O</kbd>):
 
 ```ts
 export default defineConfig({
@@ -295,7 +295,7 @@ export default defineConfig({
 
 ## Keeping Options in a Separate File
 
-When the options object grows — most commonly with remote history and its credentials — move it into a dedicated `zen.config.json` file and keep `playwright.config.ts` lean. The reporter auto-discovers this file: on startup it probes for `zen.config.json` in the same directory as your `playwright.config.ts` and merges it into the resolved options.
+When the options object grows — most commonly with remote history and its credentials — move it into a dedicated `zen.config.json` file and keep the test runner config lean. The reporter auto-discovers this file: on startup it probes for `zen.config.json` starting in the same directory as your test runner config file (`playwright.config.ts` or `vitest.config.ts`) and merges it into the resolved options.
 
 ```json
 {
@@ -322,8 +322,8 @@ export default defineConfig({
 
 Rules:
 
-- **Precedence is field-by-field**: inline options in the `playwright.config.ts` reporter tuple win over `zen.config.json`, which wins over built-in defaults. Only fields you omit inline are filled from the file.
-- **One directory only**: the file is probed exactly where `playwright.config.ts` lives — no upward search, no global locations.
+- **Precedence is field-by-field**: inline options in the test runner reporter configuration win over `zen.config.json`, which wins over built-in defaults. Only fields you omit inline are filled from the file.
+- **Discovery walks up**: the probe starts in the directory of the test runner config file and walks up the parent directories towards the current working directory (inclusive), so a monorepo workspace-root `zen.config.json` is found even when the runner config lives in a sub-project. No global locations are probed.
 - **Fail loudly**: a malformed `zen.config.json` (invalid JSON, or anything other than a plain object) aborts the run with a clear error — the file is never silently ignored.
 - **Plain data only**: the file is JSON, so no code executes in it (no `process.env`, no computed values) — credentials must be static values.
 
@@ -332,7 +332,7 @@ Rules:
 When resolving reporter configuration, unexpected or misspelled properties are validated against recognized schema keys. If a key is unrecognized, a warning notice is emitted indicating the closest matching key using Levenshtein distance:
 
 ```text
-[Zen Reporter Warning] Unknown configuration key "thme". Did you mean "theme"?
+[Zen Reports Warning] Unknown configuration key "thme". Did you mean "theme"?
 ```
 
 These configuration warnings are surfaced in the terminal, recorded in the report summary, and displayed inside the Notification Center on the dashboard.

@@ -2,7 +2,7 @@
 
 > Package: `packages/ui` · Deps: `@zen-reports/zen-core` · Build: Vite (single-file HTML bundle)
 
-The React dashboard that renders Zen Reporter's interactive HTML report. It
+The React dashboard that renders Zen Reports' interactive HTML report. It
 ships as a **self-contained single-file `dist/index.html`** bundle: all
 JavaScript, CSS, and the report/history datasets are inlined, so the generated
 report works offline with zero dependencies.

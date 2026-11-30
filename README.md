@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Beautiful test execution reports for Playwright.
+Beautiful test execution reports for Playwright and Vitest.
 
 [🚀 Live Demo](https://zenreports.dev/demo) | [📚 Documentation](https://zenreports.dev/docs) | [🐛 Report an Issue](https://github.com/zen-reports/zen-reports/issues)
 
@@ -10,7 +10,7 @@ Beautiful test execution reports for Playwright.
 >
 > **Continuation Notice**: This project is the official continuation and evolution of [`apatelia/zen-reporter`](https://github.com/apatelia/zen-reporter), now developed under the [`zen-reports`](https://github.com/zen-reports) organization as a modular multi-package monorepo centered around `@zen-reports/zen-reporter-playwright`.
 
-Zen Reporter transforms Playwright's raw test results into an interactive, visually stunning dashboard. It provides a clean, modern interface for exploring test suites, analyzing pass/fail rates, and diving into individual test failures with full step-by-step execution traces, source code snippets, syntax highlighting, and error stacks.
+Zen Reports transforms Playwright's raw test results into an interactive, visually stunning dashboard. It provides a clean, modern interface for exploring test suites, analyzing pass/fail rates, and diving into individual test failures with full step-by-step execution traces, source code snippets, syntax highlighting, and error stacks.
 
 Light mode:
 
@@ -51,11 +51,11 @@ Dark mode:
 
 ---
 
-> **Compatibility**: Zen Reporter is designed for standard Playwright test suites and does not support BDD-styled tests (e.g. Cucumber / `playwright-bdd`).
+> **Compatibility**: Zen Reports is designed for standard Playwright test suites and does not support BDD-styled tests (e.g. Cucumber / `playwright-bdd`).
 
 ## Prerequisites
 
-Zen Reporter requires an Active or Maintenance LTS release of **Node.js**:
+Zen Reports requires an Active or Maintenance LTS release of **Node.js**:
 
 - **Node.js 22.x** (`>= 22.5.0` for built-in `node:sqlite` database support)
 - **Node.js 24.x** (LTS)
@@ -71,7 +71,7 @@ npm install -D @zen-reports/zen-reporter-playwright @zen-reports/zen-cli
 
 ---
 
-## Configuring Zen Reporter in Playwright
+## Configuring Zen Reports in Playwright
 
 Add `@zen-reports/zen-reporter-playwright` to your `playwright.config.ts` (or `playwright.config.js`):
 
@@ -87,7 +87,7 @@ export default defineConfig({
 
 ### Configuration
 
-You can customize Zen Reporter using Playwright's reporter tuple syntax:
+You can customize Zen Reports using Playwright's reporter tuple syntax:
 
 ```ts
 import { defineConfig } from '@playwright/test';
@@ -112,7 +112,7 @@ export default defineConfig({
 
 ### Report Output Structure
 
-When executed, Zen Reporter generates a self-contained report folder (default: `zen-report/`) with the following directory structure:
+When executed, Zen Reports generates a self-contained report folder (default: `zen-report/`) with the following directory structure:
 
 ```text
 zen-report/
@@ -132,7 +132,7 @@ zen-report/
 
 ### 1. Running Tests
 
-Run your Playwright tests as usual. Zen Reporter will stream live progress directly to your console (`line` mode in interactive terminals or `dot` mode in non-TTY environments) with intuitive retry tracking (`🔁 [RETRYING]`, `🔄 [FLAKY]`, `❌ [FAILED]`) and display a comprehensive ASCII summary table upon test completion (highlighting Status, Duration, Pass Rate, Total, Passed, Flaky, Failed, Timed Out, Interrupted, and Skipped counts):
+Run your Playwright tests as usual. Zen Reports will stream live progress directly to your console (`line` mode in interactive terminals or `dot` mode in non-TTY environments) with intuitive retry tracking (`🔁 [RETRYING]`, `🔄 [FLAKY]`, `❌ [FAILED]`) and display a comprehensive ASCII summary table upon test completion (highlighting Status, Duration, Pass Rate, Total, Passed, Flaky, Failed, Timed Out, Interrupted, and Skipped counts):
 
 ```bash
 npx playwright test
@@ -152,7 +152,7 @@ npx zr show
 
 ### 3. Using the Interactive Configuration Generator
 
-Zen Reporter comes with an interactive Playwright Configuration Generator built right into the report dashboard:
+Zen Reports comes with an interactive Playwright Configuration Generator built right into the report dashboard:
 
 - **Launch from Sidebar**: Click the **Config Generator** button located at the bottom of the left navigation sidebar.
 - **Inspect & Tune Settings**: Modify report options (project names, run title format patterns, initial theme, dark mode state, standalone summaries, console tickers, and local SQLite vs remote SaaS history modes).
@@ -161,7 +161,7 @@ Zen Reporter comes with an interactive Playwright Configuration Generator built 
 
 ### 4. CLI Commands Reference (`zr`)
 
-Zen Reporter includes a built-in CLI executable (`npx zr`) for serving reports, querying historical test intelligence, and managing SQLite storage:
+Zen Reports includes a built-in CLI executable (`npx zr`) for serving reports, querying historical test intelligence, and managing SQLite storage:
 
 #### Interactive Menu Mode
 
@@ -207,4 +207,4 @@ npx zr history migrate --clean       # Migrate legacy .jsonl runs into SQLite
 
 ## Contributing
 
-Want to help build Zen Reporter? See [CONTRIBUTING.md](CONTRIBUTING.md) for monorepo setup, build order, and development workflows.
+Want to help build Zen Reports? See [CONTRIBUTING.md](CONTRIBUTING.md) for monorepo setup, build order, and development workflows.

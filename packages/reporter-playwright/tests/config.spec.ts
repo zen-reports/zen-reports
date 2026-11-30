@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { resolveConfig } from '../src/lib/reporter';
 
-test.describe('Zen Reporter Configuration Tests', () => {
+test.describe('Zen Reports Configuration Tests', () => {
   test('resolves default config values when options are omitted', () => {
     const config = resolveConfig();
     expect(config.outputDir).toBe('zen-report');

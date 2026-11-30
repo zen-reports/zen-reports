@@ -1,6 +1,6 @@
 # Keyboard Shortcuts Guide
 
-Zen Reporter provides comprehensive, single-key and contextual keyboard shortcuts across the interactive HTML report dashboard to navigate views, switch runs, inspect test failures, browse attachments, and control themes without requiring a mouse.
+Zen Reports provides comprehensive, single-key and contextual keyboard shortcuts across the interactive HTML report dashboard to navigate views, switch runs, inspect test failures, browse attachments, and control themes without requiring a mouse.
 
 ---
 
@@ -21,7 +21,7 @@ These shortcuts are globally accessible from any tab in the report when no modal
 | <kbd>P</kbd> or <kbd>←</kbd> | Previous Page  | Navigate to the previous page in paginated tables (e.g. Files, History, Insights) or modals (Run Switcher).                                                         |
 | <kbd>N</kbd> or <kbd>→</kbd> | Next Page      | Navigate to the next page in paginated tables or modals.                                                                                                            |
 | <kbd>R</kbd>                 | Scroll to Top  | Smoothly scroll the main report viewport back to the top of the page.                                                                                               |
-| <kbd>Z</kbd>                 | Documentation  | Open the official Zen Reporter website documentation in a new browser tab.                                                                                          |
+| <kbd>Z</kbd>                 | Documentation  | Open the official Zen Reports website documentation in a new browser tab.                                                                                           |
 
 ---
 
