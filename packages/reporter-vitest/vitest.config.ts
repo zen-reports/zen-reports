@@ -7,7 +7,7 @@ export default defineConfig({
       {
         test: {
           name: 'unit',
-          include: ['tests/sample.test.ts', 'tests/reporter.test.ts'],
+          include: ['tests/sample.test.ts', 'tests/reporter.test.ts', 'tests/config.spec.ts'],
         },
       },
       {

@@ -1,34 +1,67 @@
-import { execSync } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
 import {
   getGitBranch,
   getGitCommit,
+  getShowReportCommand,
+  maybeOpenReport,
+  pruneReportDataForSummary,
+  resolveConfig,
+  resolveHistoryDbPath,
   SqliteHistoryStore,
   updateReportHtmlFiles,
   writeRunHistory,
 } from '@zen-reports/zen-cli';
+import {
+  countStepCategories,
+  generateTerminalSummaryTable,
+  ProgressPrinter,
+} from '@zen-reports/zen-core';
 import type {
   HistoryConfig,
+  ProgressMode,
+  ReportData,
   ResultSummary,
   TestCase,
   TestError,
   TestRun,
   TestSuite,
+  TestStatus,
 } from '@zen-reports/zen-core';
 
+/**
+ * Options accepted by the Vitest reporter.
+ *
+ * All shared `zen.config.json` keys (e.g. `theme`, `darkMode`, `singleSummaryFile`,
+ * `consoleProgress`, `openAutomatically`) are honored; the subset listed here are
+ * the ones documented for inline use in `vitest.config.ts`.
+ */
 export interface ZenVitestReporterOptions {
-  /** Output directory for the generated report. */
+  /** Output directory for the generated report. Defaults to `zen-report`. */
   outputDir?: string;
-  /** Project name displayed in the report. */
+  /** Project name displayed in the report. Defaults to the Vitest project name. */
   projectName?: string;
-  /** Run name displayed in the report header. */
+  /** Run name pattern displayed in the report header. Supports `#{N}` for run number. */
   testRunName?: string;
+  /** Whether to generate a single combined summary file. */
+  singleSummaryFile?: boolean;
+  /** Generate a minimal report with no history and no HTML. */
+  minimalReport?: boolean;
+  /** Theme name to use in the report UI (e.g. 'Bamboo', 'Olive'). */
+  theme?: string;
+  /** Dark mode preference. Accepts boolean or 'system' | 'light' | 'dark'. */
+  darkMode?: boolean | 'system' | 'light' | 'dark';
   /** Whether to persist run history. Defaults to 'auto'. */
   enableHistory?: 'auto' | boolean;
   /** Local or remote history configuration. */
   history?: HistoryConfig;
+  /** Console progress printing style. */
+  consoleProgress?: 'auto' | 'line' | 'dot' | boolean;
+  /** Whether to open the report automatically after the run. */
+  openAutomatically?: 'always' | 'never' | 'on-failure-only';
+  /** System-level notices shown in the report header. */
+  systemNotices?: string[];
 }
 
 export interface VitestErrorLike {
@@ -67,21 +100,8 @@ export interface VitestContext {
     name?: string;
     maxWorkers?: number;
   };
-}
-
-/**
- * Reads a git config or rev-parse value safely.
- *
- * @param cmd - The git command to execute.
- * @returns The trimmed output or undefined if unavailable.
- */
-function readGitValue(cmd: string): string | undefined {
-  try {
-    const out = execSync(cmd, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-    return out || undefined;
-  } catch {
-    return undefined;
-  }
+  /** Root Vite configuration; `configFile` is the resolved `vitest.config.ts` path, if available. */
+  viteConfig?: { configFile?: string | null };
 }
 
 /**
@@ -96,7 +116,7 @@ function normalizeModuleId(rawModuleId?: string): string {
 }
 
 /**
- * Maps a Vitest test state to a Zen Reports TestCase status.
+ * Maps a Vitest test state to the base Zen Reports TestCase status.
  *
  * @param state - The Vitest test case state.
  * @returns The normalized Zen Reports status.
@@ -126,15 +146,44 @@ function mapVitestErrors(errors?: readonly VitestErrorLike[]): TestError[] {
 }
 
 /**
+ * Detects a Vitest timeout failure from its error objects.
+ *
+ * @param errors - Normalized TestError entries for the failed attempt.
+ * @returns True when any error indicates a timeout.
+ */
+function isTimeoutFailure(errors: TestError[]): boolean {
+  return errors.some((err) => /time[ds]? ?out/i.test(`${err.name} ${err.message}`));
+}
+
+/**
+ * Detects an interrupted (aborted) failure from its error objects.
+ *
+ * @param errors - Normalized TestError entries for the failed attempt.
+ * @returns True when any error indicates an abort/interruption.
+ */
+function isInterruptedFailure(errors: TestError[]): boolean {
+  return errors.some((err) => /abort|interrupt/i.test(`${err.name} ${err.message}`));
+}
+
+/**
  * Vitest reporter for Zen Reports.
+ *
+ * Configuration is resolved identically to the Playwright reporter: inline options
+ * win field-by-field over an optional `zen.config.json` discovered next to
+ * `vitest.config.ts` (walking up towards the working directory). Terminal UX
+ * (progress, failure lines, summary table), `report.json`, `summary.html`,
+ * `history.db`, and `openAutomatically` all match the Playwright reporter.
  */
 export class ZenVitestReporter {
-  /** Configuration options resolved from the Vitest reporter config. */
+  /** Raw options passed in the Vitest reporter config. */
   readonly options: ZenVitestReporterOptions;
   private startTime = '';
   private startMs = 0;
   private workers: number | undefined;
   private projectName: string | undefined;
+  private reportConfig: ReturnType<typeof resolveConfig> | undefined;
+  private progressPrinter = new ProgressPrinter();
+  private caseSeq = 0;
   private readonly suitesByModule = new Map<string, TestSuite>();
   private readonly logsByTaskId = new Map<string, { stdout: string[]; stderr: string[] }>();
   private readonly summaryCounts = {
@@ -142,6 +191,8 @@ export class ZenVitestReporter {
     passed: 0,
     failed: 0,
     skipped: 0,
+    timedOut: 0,
+    interrupted: 0,
   };
 
   /**
@@ -163,7 +214,54 @@ export class ZenVitestReporter {
     this.startMs = Date.now();
     this.startTime = new Date(this.startMs).toISOString();
     this.workers = vitest?.config?.maxWorkers;
-    this.projectName = this.options.projectName ?? vitest?.config?.name;
+    const configFile = vitest?.viteConfig?.configFile;
+    const configDir = configFile ? path.dirname(path.resolve(configFile)) : process.cwd();
+    this.reportConfig = resolveConfig({ ...this.options }, process.cwd(), configDir);
+    // Fall back to the Vitest project name only when neither inline options nor a
+    // zen.config.json define a project name (the built-in default is still in place).
+    if (
+      this.reportConfig.projectName === 'Test Automation Project' &&
+      !this.options.projectName &&
+      vitest?.config?.name
+    ) {
+      this.reportConfig.projectName = vitest.config.name;
+    }
+    this.projectName = this.reportConfig.projectName;
+
+    const cp = this.reportConfig.consoleProgress;
+    let progressMode: ProgressMode;
+    if (cp === false) {
+      progressMode = 'none';
+    } else if (cp === 'line') {
+      progressMode = 'line';
+    } else if (cp === 'dot') {
+      progressMode = 'dot';
+    } else {
+      const isTTY =
+        typeof process !== 'undefined' && process.stdout && Boolean(process.stdout.isTTY);
+      progressMode = isTTY ? 'line' : 'dot';
+    }
+    this.progressPrinter.init(0, progressMode);
+
+    if (progressMode === 'dot') {
+      const workers = this.workers || 1;
+      const workerStr = workers === 1 ? '1 worker (serially)' : `${workers} workers (in parallel)`;
+      console.log(
+        `Running Vitest tests using ${workerStr}\n\nLegend: . passed | F failed | T timed out | I interrupted | ± flaky | s skipped\n`
+      );
+    }
+
+    if (this.reportConfig.configWarnings?.length) {
+      const isTTY =
+        typeof process !== 'undefined' && process.stderr && Boolean(process.stderr.isTTY);
+      for (const warning of this.reportConfig.configWarnings) {
+        if (isTTY) {
+          console.warn(`\x1b[33m[Zen Reports Warning]\x1b[0m ${warning}`);
+        } else {
+          console.warn(`[Zen Reports Warning] ${warning}`);
+        }
+      }
+    }
   }
 
   /**
@@ -187,6 +285,18 @@ export class ZenVitestReporter {
   }
 
   /**
+   * Called when a Vitest test case is ready to run; tracks in-flight cases so the
+   * line progress renderer can report real worker parallelism.
+   *
+   * @param testCase - The Vitest test case about to run.
+   * @returns {void}
+   */
+  onTestCaseReady(testCase: VitestTestCase): void {
+    const testId = testCase.id ?? `case-${++this.caseSeq}`;
+    this.progressPrinter.onWorkerStart(testId);
+  }
+
+  /**
    * Called when a Vitest test case finishes.
    *
    * @param testCase - The completed Vitest test case.
@@ -194,19 +304,29 @@ export class ZenVitestReporter {
    */
   onTestCaseResult(testCase: VitestTestCase): void {
     const result = testCase.result();
-    const status = mapVitestState(result.state);
+    const baseStatus = mapVitestState(result.state);
     const moduleId = normalizeModuleId(testCase.module?.moduleId);
     const diagnostic = testCase.diagnostic?.();
     const duration = Math.round(diagnostic?.duration ?? 0);
     const retryCount = diagnostic?.retryCount ?? 0;
     const mappedErrors = mapVitestErrors(result.errors);
     const logs = testCase.id ? this.logsByTaskId.get(testCase.id) : undefined;
-    const isFlakyPass = status === 'passed' && (retryCount > 0 || mappedErrors.length > 0);
+    const isFlakyPass = baseStatus === 'passed' && (retryCount > 0 || mappedErrors.length > 0);
     const attempts = retryCount > 0 ? retryCount + 1 : isFlakyPass ? 2 : 1;
+
+    // Vitest surfaces timeouts and aborted runs as failed results; map them to
+    // the dedicated timedOut/interrupted statuses like the Playwright reporter.
+    let status: TestCase['status'] = baseStatus;
+    if (baseStatus === 'failed') {
+      if (isInterruptedFailure(mappedErrors)) status = 'interrupted';
+      else if (isTimeoutFailure(mappedErrors)) status = 'timedOut';
+    }
 
     this.summaryCounts.total += 1;
     if (status === 'passed') this.summaryCounts.passed += 1;
     else if (status === 'failed') this.summaryCounts.failed += 1;
+    else if (status === 'timedOut') this.summaryCounts.timedOut += 1;
+    else if (status === 'interrupted') this.summaryCounts.interrupted += 1;
     else this.summaryCounts.skipped += 1;
 
     const mappedCase: TestCase = {
@@ -216,6 +336,8 @@ export class ZenVitestReporter {
       fileName: moduleId,
       status,
       duration,
+      steps: [],
+      attachments: [],
       errors: isFlakyPass ? [] : mappedErrors,
       ...(logs && logs.stdout.length > 0 ? { stdout: logs.stdout } : {}),
       ...(logs && logs.stderr.length > 0 ? { stderr: logs.stderr } : {}),
@@ -240,6 +362,28 @@ export class ZenVitestReporter {
         cases: [mappedCase],
       });
     }
+
+    // Terminal feedback, mirroring the Playwright reporter.
+    const shortName = `${moduleId} › ${testCase.name}`;
+    const durationStr = duration > 0 ? ` (${duration}ms)` : '';
+
+    if (status === 'failed' || status === 'timedOut' || status === 'interrupted') {
+      this.progressPrinter.clearLineProgress();
+      if (status === 'timedOut') {
+        console.log(`⏱️ [TIMED OUT] ${shortName}${durationStr}`);
+      } else if (status === 'interrupted') {
+        console.log(`⚡ [INTERRUPTED] ${shortName}${durationStr}`);
+      } else {
+        console.log(`❌ [FAILED] ${shortName}${durationStr}`);
+      }
+    } else if (isFlakyPass) {
+      this.progressPrinter.clearLineProgress();
+      console.log(`🔄 [FLAKY] ${shortName}${durationStr} (passed after ${attempts} attempts)`);
+    }
+
+    const dotStatus: TestStatus = isFlakyPass ? 'flaky' : status;
+    const testId = testCase.id ?? `case-${this.summaryCounts.total}`;
+    this.progressPrinter.onTestComplete(testId, dotStatus, shortName);
   }
 
   /**
@@ -264,95 +408,237 @@ export class ZenVitestReporter {
    * @returns {Promise<void>}
    */
   async onTestRunEnd(): Promise<void> {
-    const suites = Array.from(this.suitesByModule.values());
-    const allCases = suites.flatMap((suite) => suite.cases);
-    const totalSequentialDuration = allCases.reduce((acc, c) => acc + c.duration, 0);
-    const gitBranch = getGitBranch();
-    const gitCommit = getGitCommit().short;
-    const executorName = readGitValue('git config user.name');
-    const executorEmail = readGitValue('git config user.email');
-
-    const endMs = Date.now();
-    const summary: ResultSummary = {
-      total: this.summaryCounts.total,
-      passed: this.summaryCounts.passed,
-      failed: this.summaryCounts.failed,
-      skipped: this.summaryCounts.skipped,
-      timedOut: 0,
-      startTime: this.startTime || new Date(endMs).toISOString(),
-      endTime: new Date(endMs).toISOString(),
-      duration: this.startMs > 0 ? endMs - this.startMs : 0,
-      totalSequentialDuration,
-      numberOfProjects: new Set(allCases.map((c) => c.project)).size || 1,
-      workers: this.workers,
-      gitBranch,
-      gitCommit,
-    };
-
-    const outputDir = path.resolve(this.options.outputDir ?? 'zen-report');
-    fs.mkdirSync(outputDir, { recursive: true });
-
-    const currentDir = path.dirname(fileURLToPath(import.meta.url));
-    const candidateTemplates = [
-      path.join(currentDir, 'index.html'),
-      path.resolve(currentDir, '../../dist/index.html'),
-    ];
-    const templatePath = candidateTemplates.find((p) => fs.existsSync(p));
-    if (templatePath) {
-      fs.copyFileSync(templatePath, path.join(outputDir, 'index.html'));
+    const config = this.reportConfig;
+    if (!config) {
+      console.error('Zen Vitest Reporter: onInit was not called; report generation skipped.');
+      return;
     }
 
-    const testRun: TestRun = {
-      summary,
-      suites,
-      projectName: this.projectName,
-      testRunName: this.options.testRunName ?? this.projectName ?? 'Vitest Test Run',
-      executorName,
-      executorEmail,
-      outputDir,
-      enableHistory: this.options.enableHistory ?? 'auto',
-      history: this.options.history,
-    };
+    try {
+      const suites = Array.from(this.suitesByModule.values());
+      const allCases = suites.flatMap((suite) => suite.cases);
+      const totalSequentialDuration = allCases.reduce((acc, c) => acc + c.duration, 0);
+      const gitBranch = getGitBranch();
+      const gitCommit = getGitCommit().short;
 
-    updateReportHtmlFiles(outputDir, { testRun });
+      const endMs = Date.now();
+      const summary: ResultSummary = {
+        total: this.summaryCounts.total,
+        passed: this.summaryCounts.passed,
+        failed: this.summaryCounts.failed,
+        skipped: this.summaryCounts.skipped,
+        timedOut: this.summaryCounts.timedOut,
+        interrupted: this.summaryCounts.interrupted,
+        startTime: this.startTime || new Date(endMs).toISOString(),
+        endTime: new Date(endMs).toISOString(),
+        duration: this.startMs > 0 ? endMs - this.startMs : 0,
+        totalSequentialDuration,
+        numberOfProjects: new Set(allCases.map((c) => c.project)).size || 1,
+        workers: this.workers,
+        gitBranch,
+        gitCommit,
+      };
 
-    if (this.options.enableHistory !== false && this.options.history !== false) {
+      console.log(
+        '\n\x1b[33m⚡\x1b[0m Zen Reports: Processing test results and generating report...'
+      );
+
+      const stepCategories = countStepCategories(suites);
+
       const localHistoryOpts =
-        typeof this.options.history === 'object' &&
-        this.options.history !== null &&
-        this.options.history.mode === 'local'
-          ? this.options.history
+        typeof config.history === 'object' &&
+        config.history !== null &&
+        config.history.mode === 'local'
+          ? config.history
           : undefined;
 
-      await writeRunHistory({
-        startTime: summary.startTime,
-        testRunName: this.projectName ?? 'Vitest Run',
-        executorName,
-        executorEmail,
-        projectName: this.projectName ?? 'vitest',
-        outputDir,
-        summary,
-        endedAt: summary.endTime,
-        testCases: allCases,
-        historyConfig: this.options.history,
-        maxRuns: localHistoryOpts?.maxRuns,
-        windowSize: localHistoryOpts?.windowSize,
-      });
+      if (config.enableHistory !== false) {
+        const updatedSystemNotices = await writeRunHistory({
+          startTime: summary.startTime,
+          testRunName: config.testRunName,
+          rawTestRunName: config.rawTestRunName,
+          executorName: config.executorName,
+          executorEmail: config.executorEmail,
+          projectName: config.projectName,
+          outputDir: config.outputDir,
+          summary,
+          endedAt: summary.endTime,
+          testCases: allCases,
+          stepCategories,
+          historyConfig: config.history,
+          maxRuns: localHistoryOpts?.maxRuns,
+          windowSize: localHistoryOpts?.windowSize,
+          configWarnings: config.configWarnings,
+          systemNotices: config.systemNotices,
+          onResolvedTestRunName: (resolvedName) => {
+            config.testRunName = resolvedName;
+          },
+        });
 
-      const dbPath = path.join(outputDir, 'history.db');
-      if (fs.existsSync(dbPath)) {
-        const store = new SqliteHistoryStore({ dbPath });
-        try {
-          const historyPayload = await store.getHistoryData(localHistoryOpts?.windowSize);
-          fs.writeFileSync(
-            path.join(outputDir, 'history.json'),
-            JSON.stringify(historyPayload),
-            'utf8'
-          );
-        } finally {
-          await store.close();
+        if (updatedSystemNotices) {
+          config.systemNotices = updatedSystemNotices;
         }
       }
+
+      const outputDir = path.resolve(process.cwd(), config.outputDir);
+      fs.mkdirSync(outputDir, { recursive: true });
+
+      try {
+        const historyMeta =
+          typeof config.history === 'object' && config.history !== null
+            ? {
+                mode: config.history.mode,
+                ...(config.history.mode === 'remote'
+                  ? { serverUrl: config.history.serverUrl, projectId: config.history.projectId }
+                  : {}),
+              }
+            : { mode: config.history ?? 'local' };
+        fs.writeFileSync(
+          path.join(outputDir, '.zen-config.json'),
+          JSON.stringify({ outputDir: config.outputDir, history: historyMeta }, null, 2)
+        );
+      } catch {
+        /* ignore non-critical .zen-config.json write errors */
+      }
+
+      const testRun: TestRun = {
+        summary,
+        suites,
+        projectName: config.projectName,
+        testRunName: config.testRunName,
+        rawTestRunName: config.rawTestRunName,
+        executorName: config.executorName,
+        executorEmail: config.executorEmail,
+        theme: config.theme,
+        isCustomTheme: config.isCustomTheme,
+        darkMode: config.darkMode,
+        isCustomDarkMode: config.isCustomDarkMode,
+        enableHistory: config.enableHistory,
+        history: config.history,
+        minimalReport: config.minimalReport,
+        outputDir: config.outputDir,
+        isCustomOutputDir: config.isCustomOutputDir,
+        singleSummaryFile: config.singleSummaryFile,
+        openAutomatically: config.openAutomatically,
+        runner: 'vitest',
+        configWarnings: config.configWarnings,
+        systemNotices: config.systemNotices,
+      };
+
+      const reportData: ReportData = { testRun };
+
+      const cwd = process.cwd();
+      const currentDir = path.dirname(fileURLToPath(import.meta.url));
+      const candidateTemplates = [
+        path.join(currentDir, 'index.html'),
+        path.resolve(currentDir, '../../dist/index.html'),
+      ];
+      const templatePath = candidateTemplates.find((p) => fs.existsSync(p));
+      let templateContent: string | null = null;
+      if (templatePath) {
+        try {
+          templateContent = fs.readFileSync(templatePath, 'utf8');
+          fs.copyFileSync(templatePath, path.join(outputDir, 'index.html'));
+        } catch {
+          templateContent = null;
+        }
+      }
+
+      updateReportHtmlFiles(outputDir, reportData);
+
+      fs.writeFileSync(
+        path.join(outputDir, 'report.json'),
+        JSON.stringify(reportData, null, 2),
+        'utf8'
+      );
+
+      if (config.singleSummaryFile) {
+        this.writeSummaryFiles(outputDir, templateContent, reportData);
+      }
+
+      if (config.enableHistory !== false) {
+        const dbPath = resolveHistoryDbPath(cwd, outputDir, config.history);
+        if (fs.existsSync(dbPath)) {
+          const store = new SqliteHistoryStore({ dbPath });
+          try {
+            const historyPayload = await store.getHistoryData(localHistoryOpts?.windowSize);
+            fs.writeFileSync(
+              path.join(outputDir, 'history.json'),
+              JSON.stringify(historyPayload),
+              'utf8'
+            );
+          } finally {
+            await store.close();
+          }
+        }
+      }
+
+      console.log(`\n✓ Report generated: ${path.join(outputDir, 'index.html')}`);
+
+      this.progressPrinter.clearLineProgress();
+      const summaryTable = generateTerminalSummaryTable(
+        summary,
+        config.projectName,
+        config.testRunName,
+        config.executorName || config.executorEmail
+      );
+      console.log('\n' + summaryTable);
+
+      const hasFailure =
+        (summary.failed || 0) > 0 || (summary.timedOut || 0) > 0 || (summary.interrupted || 0) > 0;
+      const openedAutomatically = maybeOpenReport(
+        config.openAutomatically,
+        config.outputDir,
+        hasFailure
+      );
+      if (openedAutomatically) {
+        console.log('\n✓ Report opened automatically in your web browser as per configuration.\n');
+      } else {
+        console.log(
+          `\n💡 Run "${getShowReportCommand(config.packageManager)}" to view the report in web browser.\n`
+        );
+      }
+    } catch (err) {
+      console.error('Zen Vitest Reporter: report generation failed, keeping partial outputs:', err);
+    }
+  }
+
+  /**
+   * Writes `summary.json` and a standalone `summary.html` from the report data.
+   *
+   * @param outputDir - Report output directory.
+   * @param templateContent - Template HTML content, or `null` when no template was found.
+   * @param reportData - Complete report data model payload.
+   * @returns {void}
+   */
+  private writeSummaryFiles(
+    outputDir: string,
+    templateContent: string | null,
+    reportData: ReportData
+  ): void {
+    const summaryJsonPath = path.join(outputDir, 'summary.json');
+    const summaryHtmlPath = path.join(outputDir, 'summary.html');
+    const prunedSummaryData = pruneReportDataForSummary(reportData);
+
+    try {
+      fs.writeFileSync(summaryJsonPath, JSON.stringify(prunedSummaryData, null, 2), 'utf8');
+
+      if (templateContent) {
+        const safeSummaryData = JSON.stringify(prunedSummaryData).replace(/</g, '\\u003c');
+        const summaryDataScript = `<script id="report-data" type="application/json">${safeSummaryData}</script>`;
+        const summaryScript = `<script>window.__ZEN_SUMMARY_ONLY__ = true;</script>`;
+        const cleanTemplate = templateContent
+          .replace(/<script id="report-data" type="application\/json">[\s\S]*?<\/script>/, '')
+          .replace(/<script id="history-data" type="application\/json">[\s\S]*?<\/script>/, '');
+        const summaryHtml = cleanTemplate.replace(
+          '</head>',
+          `${summaryDataScript}\n${summaryScript}\n</head>`
+        );
+        fs.writeFileSync(summaryHtmlPath, summaryHtml, 'utf8');
+        console.log(`✓ Standalone Summary generated: ${summaryHtmlPath}`);
+      }
+    } catch (err) {
+      console.warn('Failed to generate standalone summary files:', err);
     }
   }
 }
