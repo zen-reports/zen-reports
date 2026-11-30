@@ -48,9 +48,9 @@ export default function NotificationsBanner({
       className={`flex flex-wrap items-center justify-between gap-3 rounded-md border p-3.5 shadow-2xs transition-colors ${containerColor} ${className}`}
       role="alert"
     >
-      <div className="flex items-center gap-2.5 min-w-0">
+      <div className="flex min-w-0 items-center gap-2.5">
         <svg
-          className={`h-5 w-5 shrink-0 ${iconColor}`}
+          className={`size-5 shrink-0 ${iconColor}`}
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -71,8 +71,8 @@ export default function NotificationsBanner({
           )}
         </svg>
 
-        <div className="text-xs sm:text-sm font-medium leading-snug truncate">
-          <span className="font-bold mr-1.5">{primaryNotice.title}:</span>
+        <div className="truncate text-xs leading-snug font-medium sm:text-sm">
+          <span className="mr-1.5 font-bold">{primaryNotice.title}:</span>
           <span>{primaryNotice.message || 'Notification recorded for this execution.'}</span>
           {moreCount > 0 && (
             <span className="ml-2 font-normal opacity-80">
@@ -82,11 +82,11 @@ export default function NotificationsBanner({
         </div>
       </div>
 
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex shrink-0 items-center gap-2">
         <button
           type="button"
           onClick={onOpenNotifications}
-          className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold bg-surface-50 dark:bg-surface-200 border border-border-default/60 text-text-ink dark:text-text-on-primary hover:bg-surface-100 dark:hover:bg-surface-100 transition-colors cursor-pointer group"
+          className="group inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border-default/60 bg-surface-50 px-2.5 py-1 text-xs font-semibold text-text-ink transition-colors hover:bg-surface-100 dark:bg-surface-200 dark:text-text-on-primary dark:hover:bg-surface-100"
           title="Open Notifications (o)"
           aria-label="Open Notifications"
         >

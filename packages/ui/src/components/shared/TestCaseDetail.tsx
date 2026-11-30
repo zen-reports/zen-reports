@@ -111,7 +111,7 @@ export default function TestCaseDetail({ testCase, showSteps = true }: TestCaseD
       {/* Test Case Annotations & Description */}
       {validAnnotations.length > 0 && (
         <div className="mb-4">
-          <h5 className="mb-2 text-xs font-bold uppercase tracking-wider text-text-body-mid dark:text-text-muted">
+          <h5 className="mb-2 text-xs font-bold tracking-wider text-text-body-mid uppercase dark:text-text-muted">
             Annotations & Description
           </h5>
           <div className="space-y-2">
@@ -120,12 +120,12 @@ export default function TestCaseDetail({ testCase, showSteps = true }: TestCaseD
                 key={`valid-anno-${anno.type}-${anno.description}`}
                 className="rounded-md border border-border-default bg-canvas p-3 text-sm shadow-xs"
               >
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="inline-flex items-center rounded bg-surface-200 dark:bg-surface-200/50 px-2 py-0.5 text-xs font-semibold text-text-body-mid">
+                <div className="mb-1 flex items-center gap-2">
+                  <span className="inline-flex items-center rounded bg-surface-200 px-2 py-0.5 text-xs font-semibold text-text-body-mid dark:bg-surface-200/50">
                     {anno.type}
                   </span>
                 </div>
-                <p className="text-text-ink dark:text-text-on-primary text-sm font-medium">
+                <p className="text-sm font-medium text-text-ink dark:text-text-on-primary">
                   {anno.description}
                 </p>
               </div>
@@ -144,8 +144,8 @@ export default function TestCaseDetail({ testCase, showSteps = true }: TestCaseD
       {/* Execution Steps Filter & Steps */}
       {showSteps && activeAttempt.steps && activeAttempt.steps.length > 0 && (
         <div className="mb-4">
-          <div className="mb-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <h5 className="text-xs font-bold uppercase tracking-wider text-text-body-mid dark:text-text-muted">
+          <div className="mb-2 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+            <h5 className="text-xs font-bold tracking-wider text-text-body-mid uppercase dark:text-text-muted">
               Execution Steps
             </h5>
             <SearchInput
@@ -166,7 +166,7 @@ export default function TestCaseDetail({ testCase, showSteps = true }: TestCaseD
               ))}
             </div>
           ) : (
-            <p className="text-xs text-text-body-mid dark:text-text-muted italic py-2">
+            <p className="py-2 text-xs text-text-body-mid italic dark:text-text-muted">
               No execution steps match "{stepSearchTerm}".
             </p>
           )}
@@ -189,7 +189,7 @@ export default function TestCaseDetail({ testCase, showSteps = true }: TestCaseD
       {/* Visual Regression Diff Section */}
       {visualDiffPairs.length > 0 && (
         <div className="mb-4 space-y-3">
-          <h5 className="text-xs font-bold uppercase tracking-wider text-text-body-mid dark:text-text-muted">
+          <h5 className="text-xs font-bold tracking-wider text-text-body-mid uppercase dark:text-text-muted">
             Visual Regression Comparison
           </h5>
           {visualDiffPairs.map((pair) => (
@@ -218,7 +218,7 @@ export default function TestCaseDetail({ testCase, showSteps = true }: TestCaseD
 
       {/* No Details Fallback */}
       {hasNoDetails && (
-        <p className="text-sm text-text-body-mid dark:text-text-muted italic">
+        <p className="text-sm text-text-body-mid italic dark:text-text-muted">
           {attempts.length > 1
             ? 'No detailed steps or errors recorded for this attempt.'
             : 'No detailed steps or errors recorded.'}

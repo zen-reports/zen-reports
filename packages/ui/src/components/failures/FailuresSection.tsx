@@ -159,7 +159,7 @@ export default function FailuresSection({
     <div className="w-full space-y-6">
       <h1 className="sr-only">Failures</h1>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatCard
           label="Failed"
           value={failedCount}
@@ -181,7 +181,7 @@ export default function FailuresSection({
 
       {/* Filter & Command Bar Container */}
       {!noFailures && (
-        <div className="mt-6 mb-6 rounded-lg border border-border-default bg-surface-50 p-3 shadow-xs">
+        <div className="my-6 rounded-lg border border-border-default bg-surface-50 p-3 shadow-xs">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             {/* Left: Search Bar */}
             <SearchInput
@@ -189,7 +189,7 @@ export default function FailuresSection({
               onChange={setFileSearchTerm}
               disabled={noFailures}
               placeholder="Search failures by test title, file name, or path..."
-              className="w-full sm:w-80 md:w-96 shrink-0"
+              className="w-full shrink-0 sm:w-80 md:w-96"
             />
 
             {/* Right: Dropdown Filters & Reset Button */}
@@ -203,7 +203,7 @@ export default function FailuresSection({
                 disabled={noFailures}
                 icon={
                   <svg
-                    className="h-4 w-4"
+                    className="size-4"
                     fill="none"
                     viewBox="0 0 24 24"
                     stroke="currentColor"
@@ -227,7 +227,7 @@ export default function FailuresSection({
                 disabled={noFailures}
                 icon={
                   <svg
-                    className="h-4 w-4"
+                    className="size-4"
                     fill="none"
                     viewBox="0 0 24 24"
                     stroke="currentColor"
@@ -253,7 +253,7 @@ export default function FailuresSection({
                   disabled={noFailures}
                   icon={
                     <svg
-                      className="h-4 w-4"
+                      className="size-4"
                       fill="none"
                       viewBox="0 0 24 24"
                       stroke="currentColor"
@@ -272,14 +272,14 @@ export default function FailuresSection({
                   type="button"
                   disabled={noFailures}
                   onClick={() => setIsTagModalOpen(true)}
-                  className={`h-9 inline-flex items-center gap-2 rounded-md border border-border-default bg-surface-100 px-3.5 text-xs font-semibold text-text-body-mid shadow-xs transition-all duration-200 ${
+                  className={`inline-flex h-9 items-center gap-2 rounded-md border border-border-default bg-surface-100 px-3.5 text-xs font-semibold text-text-body-mid shadow-xs transition-all duration-200 ${
                     noFailures
-                      ? 'opacity-50 cursor-not-allowed pointer-events-none'
-                      : 'hover:border-primary-500 hover:text-text-ink dark:border-border-default dark:bg-surface-100 dark:text-text-body-mid dark:hover:border-primary-400 dark:hover:text-text-on-primary cursor-pointer'
+                      ? 'pointer-events-none cursor-not-allowed opacity-50'
+                      : 'cursor-pointer hover:border-border-active hover:text-text-ink dark:border-border-default dark:bg-surface-100 dark:text-text-body-mid dark:hover:text-text-on-primary'
                   }`}
                 >
                   <svg
-                    className="h-4 w-4 shrink-0"
+                    className="size-4 shrink-0"
                     fill="none"
                     viewBox="0 0 24 24"
                     stroke="currentColor"
@@ -299,10 +299,10 @@ export default function FailuresSection({
                 <button
                   type="button"
                   onClick={handleResetFilters}
-                  className="h-9 inline-flex items-center gap-2 rounded-md border border-border-default bg-surface-100 px-3.5 text-xs font-semibold text-text-body-mid shadow-xs transition-all duration-200 hover:border-primary-500 hover:text-text-ink dark:border-border-default dark:bg-surface-100 dark:text-text-body-mid dark:hover:border-primary-400 dark:hover:text-text-on-primary cursor-pointer"
+                  className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border border-border-default bg-surface-100 px-3.5 text-xs font-semibold text-text-body-mid shadow-xs transition-all duration-200 hover:border-border-active hover:text-text-ink dark:border-border-default dark:bg-surface-100 dark:text-text-body-mid dark:hover:text-text-on-primary"
                 >
                   <svg
-                    className="h-4 w-4 text-text-muted"
+                    className="size-4 text-text-muted"
                     fill="none"
                     viewBox="0 0 24 24"
                     stroke="currentColor"

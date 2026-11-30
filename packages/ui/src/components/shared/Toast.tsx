@@ -58,21 +58,21 @@ export default function Toast({ notification, onDismiss, className = '' }: Toast
       aria-live="polite"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className={`fixed top-26 left-1/2 -translate-x-1/2 z-50 flex items-start gap-3 p-3.5 w-full max-w-md rounded-lg border shadow-xl backdrop-blur-md transition-all duration-200 animate-in fade-in slide-in-from-top-3 ${
+      className={`fixed top-26 left-1/2 z-50 flex w-full max-w-md -translate-x-1/2 animate-in items-start gap-3 rounded-lg border p-3.5 shadow-xl backdrop-blur-md transition-all duration-200 fade-in slide-in-from-top-3 ${
         isSuccess
-          ? 'bg-surface-50 dark:bg-surface-200 border-success-500 text-text-ink dark:text-text-on-primary shadow-success-500/10 ring-1 ring-success-500/20'
+          ? 'border-success-500 bg-surface-50 text-text-ink ring-1 shadow-success-500/10 ring-success-500/20 dark:bg-surface-200 dark:text-text-on-primary'
           : isError
-            ? 'bg-surface-50 dark:bg-surface-200 border-danger-500 text-text-ink dark:text-text-on-primary shadow-danger-500/15 ring-1 ring-danger-500/20'
+            ? 'border-danger-500 bg-surface-50 text-text-ink ring-1 shadow-danger-500/15 ring-danger-500/20 dark:bg-surface-200 dark:text-text-on-primary'
             : isWarning
-              ? 'bg-surface-50 dark:bg-surface-200 border-amber-500 text-text-ink dark:text-text-on-primary shadow-amber-500/15 ring-1 ring-amber-500/20'
-              : 'bg-surface-50 dark:bg-surface-200 border-border-default text-text-ink dark:text-text-on-primary shadow-2xl'
+              ? 'border-amber-500 bg-surface-50 text-text-ink ring-1 shadow-amber-500/15 ring-amber-500/20 dark:bg-surface-200 dark:text-text-on-primary'
+              : 'border-border-default bg-surface-50 text-text-ink shadow-2xl dark:bg-surface-200 dark:text-text-on-primary'
       } ${className}`}
     >
       <div className="shrink-0 pt-0.5">
         {isSuccess && (
-          <div className="flex h-5 w-5 items-center justify-center rounded-full bg-success-500 text-white shadow-xs">
+          <div className="flex size-5 items-center justify-center rounded-full bg-success-500 text-white shadow-xs">
             <svg
-              className="h-3 w-3"
+              className="size-3"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -83,9 +83,9 @@ export default function Toast({ notification, onDismiss, className = '' }: Toast
           </div>
         )}
         {isError && (
-          <div className="flex h-5 w-5 items-center justify-center rounded-full bg-danger-500 text-white shadow-xs">
+          <div className="flex size-5 items-center justify-center rounded-full bg-danger-500 text-white shadow-xs">
             <svg
-              className="h-3 w-3"
+              className="size-3"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -97,9 +97,9 @@ export default function Toast({ notification, onDismiss, className = '' }: Toast
           </div>
         )}
         {isWarning && (
-          <div className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-500 text-white shadow-xs">
+          <div className="flex size-5 items-center justify-center rounded-full bg-amber-500 text-white shadow-xs">
             <svg
-              className="h-3 w-3"
+              className="size-3"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -114,9 +114,9 @@ export default function Toast({ notification, onDismiss, className = '' }: Toast
           </div>
         )}
         {!isSuccess && !isError && !isWarning && (
-          <div className="flex h-5 w-5 items-center justify-center rounded-full bg-accent-blue text-white shadow-xs">
+          <div className="flex size-5 items-center justify-center rounded-full bg-accent-blue text-white shadow-xs">
             <svg
-              className="h-3 w-3"
+              className="size-3"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -131,11 +131,11 @@ export default function Toast({ notification, onDismiss, className = '' }: Toast
       </div>
 
       <div className="min-w-0 flex-1">
-        <h4 className="text-xs font-bold leading-tight text-text-ink dark:text-text-on-primary">
+        <h4 className="text-xs leading-tight font-bold text-text-ink dark:text-text-on-primary">
           {notification.title}
         </h4>
         {notification.message && (
-          <p className="mt-1 text-xs text-text-body-mid dark:text-text-muted leading-relaxed break-words">
+          <p className="mt-1 text-xs leading-relaxed wrap-break-word text-text-body-mid dark:text-text-muted">
             {notification.message}
           </p>
         )}
@@ -144,11 +144,11 @@ export default function Toast({ notification, onDismiss, className = '' }: Toast
       <button
         type="button"
         onClick={onDismiss}
-        className="shrink-0 -mr-1 -mt-1 p-1 rounded-md text-text-muted hover:text-text-ink dark:hover:text-text-on-primary hover:bg-surface-200 transition-colors cursor-pointer"
+        className="-mt-1 -mr-1 shrink-0 cursor-pointer rounded-md p-1 text-text-muted transition-colors hover:bg-surface-200 hover:text-text-ink dark:hover:text-text-on-primary"
         aria-label="Dismiss notification"
       >
         <svg
-          className="h-3.5 w-3.5"
+          className="size-3.5"
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"

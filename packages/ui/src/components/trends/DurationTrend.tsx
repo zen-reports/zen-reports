@@ -46,10 +46,10 @@ const renderDurationTooltip = (props: TooltipContentProps) => {
   const [dateLine, timeLine] = formatDateParts(String(label));
   return (
     <div className="p-2.5 text-text-ink dark:text-text-on-primary">
-      {runName && <div className="font-bold text-xs">{runName}</div>}
+      {runName && <div className="text-xs font-bold">{runName}</div>}
       <div
-        className={`text-[11px] text-text-body-mid dark:text-text-muted mb-1.5 ${
-          runName ? 'mt-0.5' : 'font-bold text-xs'
+        className={`mb-1.5 text-[11px] text-text-body-mid dark:text-text-muted ${
+          runName ? 'mt-0.5' : 'text-xs font-bold'
         }`}
       >
         {dateLine}
@@ -62,7 +62,7 @@ const renderDurationTooltip = (props: TooltipContentProps) => {
             className="flex items-center justify-between gap-4 font-medium"
           >
             <span className="flex items-center gap-1.5" style={{ color: entry.color }}>
-              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: entry.color }} />
+              <span className="size-2 rounded-full" style={{ backgroundColor: entry.color }} />
               {entry.name}:
             </span>
             <span className="font-bold tabular-nums">
@@ -205,8 +205,8 @@ export default function DurationTrend({
       cols.push({
         key: proj,
         header: (
-          <span className="flex items-center gap-1.5 justify-end">
-            <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: color }} />
+          <span className="flex items-center justify-end gap-1.5">
+            <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: color }} />
             <span>{proj}</span>
           </span>
         ),
@@ -241,10 +241,10 @@ export default function DurationTrend({
         </div>
       </div>
       {durationChartData.length < 2 ? (
-        <div className="flex flex-col items-center justify-center py-8 text-center rounded-md border border-dashed border-border-default bg-surface-100/50 p-6 space-y-2 mt-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-surface-200 border border-border-default text-text-body-mid dark:text-text-muted">
+        <div className="mt-4 flex flex-col items-center justify-center space-y-2 rounded-md border border-dashed border-border-default bg-surface-100/50 p-6 py-8 text-center">
+          <div className="flex size-10 items-center justify-center rounded-full border border-border-default bg-surface-200 text-text-body-mid dark:text-text-muted">
             <svg
-              className="h-5 w-5"
+              className="size-5"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -260,9 +260,9 @@ export default function DurationTrend({
           <p className="text-xs font-semibold text-text-ink dark:text-text-on-primary">
             Historical trend chart requires at least 2 test runs
           </p>
-          <p className="text-[11px] text-text-body-mid dark:text-text-muted max-w-md">
+          <p className="max-w-md text-[11px] text-text-body-mid dark:text-text-muted">
             Execute future runs and run{' '}
-            <code className="rounded bg-surface-200 px-1.5 py-0.5 font-mono text-[10px] text-text-ink dark:text-text-on-primary border border-border-default">
+            <code className="rounded border border-border-default bg-surface-200 px-1.5 py-0.5 font-mono text-[10px] text-text-ink dark:text-text-on-primary">
               npx zr history report
             </code>{' '}
             to visualize project duration trends across runs over time.
@@ -387,10 +387,10 @@ export default function DurationTrend({
             onToggle={(e) => setIsTableOpen(e.currentTarget.open)}
             className="group overflow-hidden rounded-md border border-border-default bg-surface-100/40 transition-colors"
           >
-            <summary className="flex cursor-pointer select-none items-center justify-between p-3 text-xs font-semibold text-text-ink transition-colors hover:bg-surface-100 dark:text-text-on-primary">
+            <summary className="flex cursor-pointer items-center justify-between p-3 text-xs font-semibold text-text-ink transition-colors select-none hover:bg-surface-100 dark:text-text-on-primary">
               <div className="flex items-center gap-2">
                 <svg
-                  className={`h-4 w-4 text-text-body-mid transition-transform duration-200 ${
+                  className={`size-4 text-text-body-mid transition-transform duration-200 ${
                     isTableOpen ? 'rotate-90' : ''
                   }`}
                   fill="none"

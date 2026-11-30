@@ -36,11 +36,11 @@ export default function ProjectsGuides({ activeModal, onClose }: ProjectsGuidesP
           Chrome).
         </p>
 
-        <div className="rounded-md border border-border-default bg-surface-50 p-3 space-y-2">
-          <h5 className="font-semibold text-text-ink dark:text-text-on-primary mb-1">
+        <div className="space-y-2 rounded-md border border-border-default bg-surface-50 p-3">
+          <h5 className="mb-1 font-semibold text-text-ink dark:text-text-on-primary">
             Status Categories:
           </h5>
-          <ul className="list-disc pl-4 space-y-1">
+          <ul className="list-disc space-y-1 pl-4">
             <li>
               <strong className="text-success-600 dark:text-success-500">Passed:</strong> Tests that
               executed and satisfied all assertion checks within timeout limits (clean passes on the
@@ -66,7 +66,7 @@ export default function ProjectsGuides({ activeModal, onClose }: ProjectsGuidesP
             <li>
               <strong className="text-slate-600 dark:text-slate-400">Skipped:</strong> Tests
               conditionally bypassed (
-              <code className="font-mono bg-surface-100 px-1 py-0.5 rounded text-[10px]">
+              <code className="rounded bg-surface-100 px-1 py-0.5 font-mono text-[10px]">
                 test.skip()
               </code>
               ).
@@ -74,8 +74,8 @@ export default function ProjectsGuides({ activeModal, onClose }: ProjectsGuidesP
           </ul>
         </div>
 
-        <div className="rounded-md border border-border-default bg-surface-50 p-3 space-y-2">
-          <h5 className="font-semibold text-text-ink dark:text-text-on-primary mb-1">
+        <div className="space-y-2 rounded-md border border-border-default bg-surface-50 p-3">
+          <h5 className="mb-1 font-semibold text-text-ink dark:text-text-on-primary">
             Diagnostic Insights:
           </h5>
           <p>
@@ -98,18 +98,18 @@ export default function ProjectsGuides({ activeModal, onClose }: ProjectsGuidesP
           target project profiles (browsers and platforms).
         </p>
 
-        <div className="rounded-md border border-border-default bg-surface-50 p-3 space-y-2">
-          <div className="font-bold text-text-ink dark:text-text-on-primary text-xs tracking-wider">
+        <div className="space-y-2 rounded-md border border-border-default bg-surface-50 p-3">
+          <div className="text-xs font-bold tracking-wider text-text-ink dark:text-text-on-primary">
             Key Metrics:
           </div>
-          <ul className="list-disc list-inside space-y-1.5">
+          <ul className="list-inside list-disc space-y-1.5">
             <li>
               <strong className="text-sky-600 dark:text-sky-400">Executed Tests:</strong> Active
               test cases that ran to completion (Passed, Flaky, Failed, Timed Out, or Interrupted).
             </li>
             <li>
               <strong className="text-slate-600 dark:text-slate-400">Skipped Tests:</strong> Test
-              cases bypassed via <code className="bg-surface-200 px-1 rounded">test.skip()</code> or
+              cases bypassed via <code className="rounded bg-surface-200 px-1">test.skip()</code> or
               conditional tags.
             </li>
             <li>
@@ -117,16 +117,16 @@ export default function ProjectsGuides({ activeModal, onClose }: ProjectsGuidesP
                 Coverage Density (%):
               </strong>{' '}
               The ratio of executed tests over total tests (
-              <code className="bg-surface-200 px-1 rounded">Executed / Total * 100</code>).
+              <code className="rounded bg-surface-200 px-1">Executed / Total * 100</code>).
             </li>
           </ul>
         </div>
 
-        <div className="rounded-md border border-border-default bg-surface-50 p-3 space-y-2">
-          <div className="font-bold text-text-ink dark:text-text-on-primary text-xs tracking-wider">
+        <div className="space-y-2 rounded-md border border-border-default bg-surface-50 p-3">
+          <div className="text-xs font-bold tracking-wider text-text-ink dark:text-text-on-primary">
             Operational Guidelines:
           </div>
-          <ul className="list-disc list-inside space-y-1">
+          <ul className="list-inside list-disc space-y-1">
             <li>Ensure all target environments maintain high coverage density (≥95%).</li>
             <li>
               Unintended gaps between environments reveal browser-specific skips or conditional test
@@ -152,13 +152,13 @@ export default function ProjectsGuides({ activeModal, onClose }: ProjectsGuidesP
           at the bar's end is the P95 with its tail multiplier (P95 / avg).
         </p>
 
-        <div className="rounded-md border border-border-default bg-surface-50 p-3 space-y-2">
-          <div className="font-bold text-text-ink dark:text-text-on-primary text-xs tracking-wider">
-            <h5 className="font-semibold text-text-ink dark:text-text-on-primary mb-1">
+        <div className="space-y-2 rounded-md border border-border-default bg-surface-50 p-3">
+          <div className="text-xs font-bold tracking-wider text-text-ink dark:text-text-on-primary">
+            <h5 className="mb-1 font-semibold text-text-ink dark:text-text-on-primary">
               Reading the Bars:
             </h5>
           </div>
-          <ul className="list-disc pl-4 space-y-1.5">
+          <ul className="list-disc space-y-1.5 pl-4">
             <li>
               <strong className="text-text-ink dark:text-text-on-primary">
                 Short or absent tail (dot near the end of the bar):
@@ -190,16 +190,16 @@ export default function ProjectsGuides({ activeModal, onClose }: ProjectsGuidesP
           </ul>
         </div>
 
-        <div className="rounded-md border border-border-default bg-surface-50 p-3 space-y-2">
-          <div className="font-bold text-text-ink dark:text-text-on-primary text-xs tracking-wider">
-            <h5 className="font-semibold text-text-ink dark:text-text-on-primary mb-1">
+        <div className="space-y-2 rounded-md border border-border-default bg-surface-50 p-3">
+          <div className="text-xs font-bold tracking-wider text-text-ink dark:text-text-on-primary">
+            <h5 className="mb-1 font-semibold text-text-ink dark:text-text-on-primary">
               Key Metrics Explained:
             </h5>
           </div>
-          <ul className="list-disc pl-4 space-y-1.5">
+          <ul className="list-disc space-y-1.5 pl-4">
             <li>
               <strong className="text-accent-blue">Typical (avg) duration:</strong> Calculated as{' '}
-              <code className="font-mono bg-surface-100 px-1 py-0.5 rounded text-[10px]">
+              <code className="rounded bg-surface-100 px-1 py-0.5 font-mono text-[10px]">
                 Total Duration / Executed Tests
               </code>
               . It represents the mean time required to complete a single test case in that project
@@ -223,9 +223,9 @@ export default function ProjectsGuides({ activeModal, onClose }: ProjectsGuidesP
           </ul>
         </div>
 
-        <div className="rounded-md border border-border-default bg-surface-50 p-3 space-y-2">
-          <div className="font-bold text-text-ink dark:text-text-on-primary text-xs tracking-wider">
-            <h5 className="font-semibold text-text-ink dark:text-text-on-primary mb-1">
+        <div className="space-y-2 rounded-md border border-border-default bg-surface-50 p-3">
+          <div className="text-xs font-bold tracking-wider text-text-ink dark:text-text-on-primary">
+            <h5 className="mb-1 font-semibold text-text-ink dark:text-text-on-primary">
               Why P95 Latency is Critical for QA & CI Pipelines:
             </h5>
           </div>
@@ -236,7 +236,7 @@ export default function ProjectsGuides({ activeModal, onClose }: ProjectsGuidesP
           <p className="mb-1.5">
             P95 isolates tail latency. High P95 latency exposes tests that suffer from:
           </p>
-          <ul className="list-disc pl-4 space-y-1">
+          <ul className="list-disc space-y-1 pl-4">
             <li>Unnecessary explicit sleep/timeout delays</li>
             <li>Heavy DOM re-rendering or unoptimized navigation</li>
             <li>CI worker CPU/RAM throttling on specific browser engines</li>
@@ -259,11 +259,11 @@ export default function ProjectsGuides({ activeModal, onClose }: ProjectsGuidesP
           when it initially failed but passed on an automatic retry within the same run.
         </p>
 
-        <div className="rounded-md border border-border-default bg-surface-50 p-3 space-y-2">
-          <div className="font-bold text-text-ink dark:text-text-on-primary text-xs tracking-wider">
+        <div className="space-y-2 rounded-md border border-border-default bg-surface-50 p-3">
+          <div className="text-xs font-bold tracking-wider text-text-ink dark:text-text-on-primary">
             Key Metrics:
           </div>
-          <ul className="list-disc list-inside space-y-1">
+          <ul className="list-inside list-disc space-y-1">
             <li>
               <strong>Bar length (Flaky Tests):</strong> Number of test cases in the project that
               failed initially but passed on a retry in the current run.
@@ -280,11 +280,11 @@ export default function ProjectsGuides({ activeModal, onClose }: ProjectsGuidesP
           </ul>
         </div>
 
-        <div className="rounded-md border border-border-default bg-surface-50 p-3 space-y-2">
-          <div className="font-bold text-text-ink dark:text-text-on-primary text-xs tracking-wider">
+        <div className="space-y-2 rounded-md border border-border-default bg-surface-50 p-3">
+          <div className="text-xs font-bold tracking-wider text-text-ink dark:text-text-on-primary">
             Diagnostic Value by Project Profile:
           </div>
-          <ul className="list-disc list-inside space-y-1">
+          <ul className="list-inside list-disc space-y-1">
             <li>
               <strong>Project Comparisons:</strong> Compare projects to isolate environment-specific
               flakiness — projects may target different browsers (Chromium, Firefox, WebKit,
@@ -321,29 +321,29 @@ export default function ProjectsGuides({ activeModal, onClose }: ProjectsGuidesP
           configurations).
         </p>
 
-        <div className="rounded-md border border-border-default bg-surface-50 p-4 space-y-2.5">
-          <div className="font-bold text-text-ink dark:text-text-on-primary text-xs tracking-wider">
+        <div className="space-y-2.5 rounded-md border border-border-default bg-surface-50 p-4">
+          <div className="text-xs font-bold tracking-wider text-text-ink dark:text-text-on-primary">
             Key Metrics & Health Indicators:
           </div>
-          <ul className="list-disc list-inside space-y-1.5">
+          <ul className="list-inside list-disc space-y-1.5">
             <li>
               <strong>Pass Rate:</strong> Percentage of executed test cases in the project profile
               that succeeded (calculated as{' '}
-              <code className="bg-surface-200 px-1 rounded font-mono text-[10px]">
+              <code className="rounded bg-surface-200 px-1 font-mono text-[10px]">
                 (Passed + Flaky) / Total * 100
               </code>
               ). Tests that passed after automatic retries are recognized as successful runs.
             </li>
             <li>
               <strong>Status Breakdown (Two-Row Hierarchy):</strong>
-              <ul className="list-disc pl-4 mt-1 space-y-1 text-xs">
+              <ul className="mt-1 list-disc space-y-1 pl-4 text-xs">
                 <li>
                   <strong className="text-text-ink dark:text-text-on-primary">
                     Row 1 (Successful & Skipped):
                   </strong>{' '}
-                  <span className="text-success-600 dark:text-success-500 font-semibold">Pass</span>{' '}
+                  <span className="font-semibold text-success-600 dark:text-success-500">Pass</span>{' '}
                   (clean passes on first attempt),{' '}
-                  <span className="text-warning-600 dark:text-warning-500 font-semibold">
+                  <span className="font-semibold text-warning-600 dark:text-warning-500">
                     Flaky
                   </span>{' '}
                   (passed on retry), and <span className="text-text-muted">Skip</span>.
@@ -352,13 +352,13 @@ export default function ProjectsGuides({ activeModal, onClose }: ProjectsGuidesP
                   <strong className="text-text-ink dark:text-text-on-primary">
                     Row 2 (Unresolved Failures):
                   </strong>{' '}
-                  <span className="text-red-600 dark:text-red-400 font-semibold">Fail</span>{' '}
+                  <span className="font-semibold text-red-600 dark:text-red-400">Fail</span>{' '}
                   (assertion or runtime errors),{' '}
-                  <span className="text-warning-600 dark:text-warning-500 font-semibold">
+                  <span className="font-semibold text-warning-600 dark:text-warning-500">
                     Timeout
                   </span>{' '}
                   (exceeded execution time limits), and{' '}
-                  <span className="text-amber-600 dark:text-amber-500 font-semibold">
+                  <span className="font-semibold text-amber-600 dark:text-amber-500">
                     Interrupted
                   </span>{' '}
                   (cancelled execution), or <em>0 Failures</em> when all executed tests passed.
@@ -374,7 +374,7 @@ export default function ProjectsGuides({ activeModal, onClose }: ProjectsGuidesP
               <strong>Relative Speed Multiplier:</strong> The speed badge next to the project title
               indicates how that project's average test duration compares to the overall test suite
               average across all projects:
-              <ul className="list-disc pl-4 mt-1 space-y-1 text-xs">
+              <ul className="mt-1 list-disc space-y-1 pl-4 text-xs">
                 <li>
                   <strong className="text-success-600 dark:text-success-500">
                     ⚡ N.Nx faster than avg:
@@ -396,7 +396,7 @@ export default function ProjectsGuides({ activeModal, onClose }: ProjectsGuidesP
             <li>
               <strong>Flaky / Retries:</strong> Dedicated count and percentage rate of tests that
               required retries to achieve a passing outcome (
-              <code className="bg-surface-200 px-1 rounded font-mono text-[10px]">
+              <code className="rounded bg-surface-200 px-1 font-mono text-[10px]">
                 Flaky / Total * 100
               </code>
               ).
@@ -408,11 +408,11 @@ export default function ProjectsGuides({ activeModal, onClose }: ProjectsGuidesP
           </ul>
         </div>
 
-        <div className="rounded-md border border-border-default bg-surface-50 p-4 space-y-2.5">
-          <div className="font-bold text-text-ink dark:text-text-on-primary text-xs tracking-wider">
+        <div className="space-y-2.5 rounded-md border border-border-default bg-surface-50 p-4">
+          <div className="text-xs font-bold tracking-wider text-text-ink dark:text-text-on-primary">
             Diagnostic Controls & Deep Dives:
           </div>
-          <ul className="list-disc list-inside space-y-1.5">
+          <ul className="list-inside list-disc space-y-1.5">
             <li>
               <strong>Search & Sort:</strong> Quickly filter project profiles by name or sort by
               Highest Pass Rate, Longest Duration, Most Flaky Tests, Most Tests, or Project Name

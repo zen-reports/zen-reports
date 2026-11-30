@@ -361,13 +361,13 @@ export default function DateFilterControl({
   const isFilterApplied = appliedLabel !== null || activePreset !== null;
 
   return (
-    <div className={`flex flex-col gap-2 ${disabled ? 'opacity-50 pointer-events-none' : ''}`}>
+    <div className={`flex flex-col gap-2 ${disabled ? 'pointer-events-none opacity-50' : ''}`}>
       {/* Primary Row: Mode Tabs, Date Inputs & Action Buttons */}
       <div className="flex flex-wrap items-center gap-2">
         {/* Segmented Mode Selector */}
         <div
           ref={modeContainerRef}
-          className="relative inline-flex items-center rounded-lg border border-border-default bg-surface-100 dark:bg-surface-950/70 p-0.5 text-xs font-semibold shrink-0 shadow-2xs"
+          className="relative inline-flex shrink-0 items-center rounded-lg border border-border-default bg-surface-100 p-0.5 text-xs font-semibold shadow-2xs dark:bg-surface-950/70"
         >
           {/* Sliding Active Pill Indicator */}
           <div
@@ -378,7 +378,7 @@ export default function DateFilterControl({
               height: `${modeIndicator.height}px`,
               opacity: modeIndicator.opacity,
             }}
-            className="pointer-events-none absolute left-0 top-0 rounded-md bg-canvas shadow-xs ring-1 ring-border-default/80 dark:bg-surface-200 dark:ring-1 dark:ring-white/20 dark:shadow-md transition-all duration-250 ease-[cubic-bezier(0.2,0,0,1)]"
+            className="pointer-events-none absolute top-0 left-0 rounded-md bg-canvas shadow-xs ring-1 ring-border-default/80 transition-all duration-250 ease-[cubic-bezier(0.2,0,0,1)] dark:bg-surface-200 dark:shadow-md dark:ring-1 dark:ring-white/20"
           />
 
           <button
@@ -388,10 +388,10 @@ export default function DateFilterControl({
             type="button"
             disabled={disabled}
             onClick={handleClearFilter}
-            className={`relative z-10 flex items-center gap-1.5 px-3 py-1 font-semibold rounded-md transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed ${
+            className={`relative z-10 flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1 font-semibold transition-colors duration-150 disabled:cursor-not-allowed ${
               mode === 'all'
                 ? 'text-text-ink dark:text-text-on-primary'
-                : 'text-text-body-mid hover:text-text-ink hover:bg-surface-200/40 dark:text-text-muted dark:hover:text-text-on-primary'
+                : 'text-text-body-mid hover:bg-surface-200/40 hover:text-text-ink dark:text-text-muted dark:hover:text-text-on-primary'
             }`}
           >
             <span>All Time</span>
@@ -407,14 +407,14 @@ export default function DateFilterControl({
               setMode('month');
               setIsMonthPopoverOpen(true);
             }}
-            className={`relative z-10 flex items-center gap-1.5 px-3 py-1 font-semibold rounded-md transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed ${
+            className={`relative z-10 flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1 font-semibold transition-colors duration-150 disabled:cursor-not-allowed ${
               mode === 'month'
                 ? 'text-text-ink dark:text-text-on-primary'
-                : 'text-text-body-mid hover:text-text-ink hover:bg-surface-200/40 dark:text-text-muted dark:hover:text-text-on-primary'
+                : 'text-text-body-mid hover:bg-surface-200/40 hover:text-text-ink dark:text-text-muted dark:hover:text-text-on-primary'
             }`}
           >
             <svg
-              className="h-3.5 w-3.5 shrink-0"
+              className="size-3.5 shrink-0"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -439,14 +439,14 @@ export default function DateFilterControl({
               setMode('range');
               setIsMonthPopoverOpen(false);
             }}
-            className={`relative z-10 flex items-center gap-1.5 px-3 py-1 font-semibold rounded-md transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed ${
+            className={`relative z-10 flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1 font-semibold transition-colors duration-150 disabled:cursor-not-allowed ${
               mode === 'range'
                 ? 'text-text-ink dark:text-text-on-primary'
-                : 'text-text-body-mid hover:text-text-ink hover:bg-surface-200/40 dark:text-text-muted dark:hover:text-text-on-primary'
+                : 'text-text-body-mid hover:bg-surface-200/40 hover:text-text-ink dark:text-text-muted dark:hover:text-text-on-primary'
             }`}
           >
             <svg
-              className="h-3.5 w-3.5 shrink-0"
+              className="size-3.5 shrink-0"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -470,11 +470,11 @@ export default function DateFilterControl({
                 type="button"
                 disabled={disabled}
                 onClick={() => setIsMonthPopoverOpen(!isMonthPopoverOpen)}
-                className="inline-flex items-center gap-2 rounded-lg border border-border-default bg-surface-50 px-3 py-1.5 text-xs font-semibold text-text-ink dark:text-text-on-primary shadow-xs hover:border-accent-blue transition-colors cursor-pointer disabled:cursor-not-allowed"
+                className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border-default bg-surface-50 px-3 py-1.5 text-xs font-semibold text-text-ink shadow-xs transition-colors hover:border-accent-blue disabled:cursor-not-allowed dark:text-text-on-primary"
               >
                 <span>📅 {selectedMonthLabel}</span>
                 <svg
-                  className={`h-3.5 w-3.5 text-text-body-mid transition-transform ${isMonthPopoverOpen ? 'rotate-180' : ''}`}
+                  className={`size-3.5 text-text-body-mid transition-transform ${isMonthPopoverOpen ? 'rotate-180' : ''}`}
                   fill="none"
                   viewBox="0 0 24 24"
                   stroke="currentColor"
@@ -488,15 +488,15 @@ export default function DateFilterControl({
               {isMonthPopoverOpen && (
                 <div className="absolute left-0 z-50 mt-1.5 w-64 rounded-lg border border-border-default bg-canvas p-3 shadow-2xl ring-1 ring-black/5 dark:bg-canvas">
                   {/* Year Header */}
-                  <div className="flex items-center justify-between pb-2 mb-2 border-b border-border-default">
+                  <div className="mb-2 flex items-center justify-between border-b border-border-default pb-2">
                     <button
                       type="button"
                       onClick={() => setPopoverYear((y) => y - 1)}
-                      className="rounded p-1 text-text-body-mid hover:bg-surface-100 hover:text-text-ink dark:hover:text-text-on-primary transition-colors cursor-pointer"
+                      className="cursor-pointer rounded p-1 text-text-body-mid transition-colors hover:bg-surface-100 hover:text-text-ink dark:hover:text-text-on-primary"
                       title="Previous Year"
                     >
                       <svg
-                        className="h-4 w-4"
+                        className="size-4"
                         fill="none"
                         viewBox="0 0 24 24"
                         stroke="currentColor"
@@ -511,11 +511,11 @@ export default function DateFilterControl({
                     <button
                       type="button"
                       onClick={() => setPopoverYear((y) => y + 1)}
-                      className="rounded p-1 text-text-body-mid hover:bg-surface-100 hover:text-text-ink dark:hover:text-text-on-primary transition-colors cursor-pointer"
+                      className="cursor-pointer rounded p-1 text-text-body-mid transition-colors hover:bg-surface-100 hover:text-text-ink dark:hover:text-text-on-primary"
                       title="Next Year"
                     >
                       <svg
-                        className="h-4 w-4"
+                        className="size-4"
                         fill="none"
                         viewBox="0 0 24 24"
                         stroke="currentColor"
@@ -540,16 +540,16 @@ export default function DateFilterControl({
                           onClick={() => handleSelectMonthGrid(idx, popoverYear)}
                           className={`relative rounded-md py-2 text-center text-xs font-semibold transition-all ${
                             isSelected
-                              ? 'bg-accent-blue text-text-on-primary dark:text-surface-950 font-bold shadow-xs cursor-pointer'
+                              ? 'cursor-pointer bg-accent-blue font-bold text-text-on-primary shadow-xs dark:text-surface-950'
                               : hasData
-                                ? 'bg-surface-50 text-text-ink hover:bg-surface-100 dark:text-text-on-primary dark:hover:bg-surface-200 cursor-pointer'
-                                : 'bg-surface-50/50 text-text-muted-soft opacity-40 cursor-not-allowed dark:text-text-muted'
+                                ? 'cursor-pointer bg-surface-50 text-text-ink hover:bg-surface-100 dark:text-text-on-primary dark:hover:bg-surface-200'
+                                : 'cursor-not-allowed bg-surface-50/50 text-text-muted-soft opacity-40 dark:text-text-muted'
                           }`}
                         >
                           {mName}
                           {hasData && !isSelected && (
                             <span
-                              className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-accent-blue"
+                              className="absolute top-1 right-1 size-1.5 rounded-full bg-accent-blue"
                               title="Data available"
                             />
                           )}
@@ -577,7 +577,7 @@ export default function DateFilterControl({
               }}
               title="Start Date (DD/MM/YYYY)"
             />
-            <span className="text-text-body-mid dark:text-text-muted font-medium">to</span>
+            <span className="font-medium text-text-body-mid dark:text-text-muted">to</span>
             <DatePicker
               value={endDate}
               min={startDate || datasetYearsMonths.minDateStr}
@@ -598,7 +598,7 @@ export default function DateFilterControl({
             type="button"
             onClick={() => handleApplyMonthFilter()}
             disabled={selectedMonth === null || selectedYear === null}
-            className="rounded-md bg-accent-blue px-3 py-1.5 text-xs font-bold text-text-on-primary dark:text-surface-950 hover:bg-accent-blue/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer shadow-xs"
+            className="cursor-pointer rounded-md bg-accent-blue px-3 py-1.5 text-xs font-bold text-text-on-primary shadow-xs transition-colors hover:bg-accent-blue/90 disabled:cursor-not-allowed disabled:opacity-50 dark:text-surface-950"
           >
             Apply Filter
           </button>
@@ -616,7 +616,7 @@ export default function DateFilterControl({
                     ? 'Start date cannot be after end date'
                     : 'Apply date range filter'
             }
-            className="rounded-md bg-accent-blue px-3 py-1.5 text-xs font-bold text-text-on-primary dark:text-surface-950 hover:bg-accent-blue/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer shadow-xs"
+            className="cursor-pointer rounded-md bg-accent-blue px-3 py-1.5 text-xs font-bold text-text-on-primary shadow-xs transition-colors hover:bg-accent-blue/90 disabled:cursor-not-allowed disabled:opacity-50 dark:text-surface-950"
           >
             Apply Filter
           </button>
@@ -624,10 +624,10 @@ export default function DateFilterControl({
           <button
             type="button"
             onClick={handleClearFilter}
-            className="inline-flex items-center gap-1.5 rounded-md border border-danger-500/30 bg-danger-500/15 text-danger-600 dark:border-danger-500/40 dark:bg-danger-500/20 dark:text-danger-400 font-bold px-3 py-1.5 text-xs shadow-xs hover:bg-danger-500/25 dark:hover:bg-danger-500/30 transition-colors cursor-pointer"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-danger-500/30 bg-danger-500/15 px-3 py-1.5 text-xs font-bold text-danger-600 shadow-xs transition-colors hover:bg-danger-500/25 dark:border-danger-500/40 dark:bg-danger-500/20 dark:text-danger-400 dark:hover:bg-danger-500/30"
           >
             <svg
-              className="h-3.5 w-3.5"
+              className="size-3.5"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -644,22 +644,22 @@ export default function DateFilterControl({
           datasetYearsMonths.has7DaysData ||
           datasetYearsMonths.has30DaysData ||
           datasetYearsMonths.has90DaysData) && (
-          <div className="flex items-center gap-1.5 border-l border-border-default pl-2 ml-1">
+          <div className="ml-1 flex items-center gap-1.5 border-l border-border-default pl-2">
             {datasetYearsMonths.hasThisMonthData && (
               <button
                 type="button"
                 disabled={disabled}
                 onClick={() => handlePreset('thisMonth')}
-                className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed ${
+                className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors disabled:cursor-not-allowed ${
                   activePreset === 'thisMonth'
-                    ? 'border-transparent bg-accent-blue text-text-on-primary dark:text-surface-950 shadow-xs font-bold'
-                    : 'border-border-default bg-surface-100 text-text-ink dark:text-text-muted hover:border-accent-blue hover:text-text-ink dark:hover:text-text-on-primary hover:bg-surface-200'
+                    ? 'border-transparent bg-accent-blue font-bold text-text-on-primary shadow-xs dark:text-surface-950'
+                    : 'border-border-default bg-surface-100 text-text-ink hover:border-accent-blue hover:bg-surface-200 hover:text-text-ink dark:text-text-muted dark:hover:text-text-on-primary'
                 }`}
               >
                 <span>This Month</span>
                 {activePreset === 'thisMonth' && (
                   <svg
-                    className="h-3.5 w-3.5"
+                    className="size-3.5"
                     fill="none"
                     viewBox="0 0 24 24"
                     stroke="currentColor"
@@ -676,16 +676,16 @@ export default function DateFilterControl({
                 type="button"
                 disabled={disabled}
                 onClick={() => handlePreset('last7Days')}
-                className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed ${
+                className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors disabled:cursor-not-allowed ${
                   activePreset === 'last7Days'
-                    ? 'border-transparent bg-accent-blue text-text-on-primary dark:text-surface-950 shadow-xs font-bold'
-                    : 'border-border-default bg-surface-100 text-text-ink dark:text-text-muted hover:border-accent-blue hover:text-text-ink dark:hover:text-text-on-primary hover:bg-surface-200'
+                    ? 'border-transparent bg-accent-blue font-bold text-text-on-primary shadow-xs dark:text-surface-950'
+                    : 'border-border-default bg-surface-100 text-text-ink hover:border-accent-blue hover:bg-surface-200 hover:text-text-ink dark:text-text-muted dark:hover:text-text-on-primary'
                 }`}
               >
                 <span>Last 7 Days</span>
                 {activePreset === 'last7Days' && (
                   <svg
-                    className="h-3.5 w-3.5"
+                    className="size-3.5"
                     fill="none"
                     viewBox="0 0 24 24"
                     stroke="currentColor"
@@ -702,16 +702,16 @@ export default function DateFilterControl({
                 type="button"
                 disabled={disabled}
                 onClick={() => handlePreset('last30Days')}
-                className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed ${
+                className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors disabled:cursor-not-allowed ${
                   activePreset === 'last30Days'
-                    ? 'border-transparent bg-accent-blue text-text-on-primary dark:text-surface-950 shadow-xs font-bold'
-                    : 'border-border-default bg-surface-100 text-text-ink dark:text-text-muted hover:border-accent-blue hover:text-text-ink dark:hover:text-text-on-primary hover:bg-surface-200'
+                    ? 'border-transparent bg-accent-blue font-bold text-text-on-primary shadow-xs dark:text-surface-950'
+                    : 'border-border-default bg-surface-100 text-text-ink hover:border-accent-blue hover:bg-surface-200 hover:text-text-ink dark:text-text-muted dark:hover:text-text-on-primary'
                 }`}
               >
                 <span>Last 30 Days</span>
                 {activePreset === 'last30Days' && (
                   <svg
-                    className="h-3.5 w-3.5"
+                    className="size-3.5"
                     fill="none"
                     viewBox="0 0 24 24"
                     stroke="currentColor"
@@ -728,16 +728,16 @@ export default function DateFilterControl({
                 type="button"
                 disabled={disabled}
                 onClick={() => handlePreset('last90Days')}
-                className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed ${
+                className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors disabled:cursor-not-allowed ${
                   activePreset === 'last90Days'
-                    ? 'border-transparent bg-accent-blue text-text-on-primary dark:text-surface-950 shadow-xs font-bold'
-                    : 'border-border-default bg-surface-100 text-text-ink dark:text-text-muted hover:border-accent-blue hover:text-text-ink dark:hover:text-text-on-primary hover:bg-surface-200'
+                    ? 'border-transparent bg-accent-blue font-bold text-text-on-primary shadow-xs dark:text-surface-950'
+                    : 'border-border-default bg-surface-100 text-text-ink hover:border-accent-blue hover:bg-surface-200 hover:text-text-ink dark:text-text-muted dark:hover:text-text-on-primary'
                 }`}
               >
                 <span>Last 90 Days</span>
                 {activePreset === 'last90Days' && (
                   <svg
-                    className="h-3.5 w-3.5"
+                    className="size-3.5"
                     fill="none"
                     viewBox="0 0 24 24"
                     stroke="currentColor"

@@ -46,7 +46,7 @@ export function PageSizeControl({
           id={id}
           value={pageSize}
           onChange={(e) => onPageSizeChange(Number(e.target.value))}
-          className="appearance-none rounded-md border border-border-default bg-surface-100 pl-3 pr-8 py-1 text-xs font-semibold text-text-ink dark:bg-surface-200 dark:text-text-on-primary focus:outline-none focus:ring-2 focus:ring-success-500 cursor-pointer"
+          className="cursor-pointer appearance-none rounded-md border border-border-default bg-surface-100 py-1 pr-8 pl-3 text-xs font-semibold text-text-ink focus:ring-2 focus:ring-success-500 focus:outline-none dark:bg-surface-200 dark:text-text-on-primary"
         >
           {visibleOptions.map((size) => (
             <option key={size} value={size}>
@@ -55,7 +55,7 @@ export function PageSizeControl({
           ))}
         </select>
         <svg
-          className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-text-body-mid dark:text-text-muted shrink-0"
+          className="pointer-events-none absolute right-2.5 size-3.5 shrink-0 text-text-body-mid dark:text-text-muted"
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"

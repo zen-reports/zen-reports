@@ -210,7 +210,7 @@ export function HistoryTestSection({
         header: 'Spec File',
         cell: (t) => (
           <div
-            className="max-w-xs overflow-hidden text-ellipsis whitespace-nowrap font-medium text-text-ink dark:text-text-on-primary"
+            className="max-w-xs truncate font-medium text-text-ink dark:text-text-on-primary"
             title={t.file}
           >
             {truncateFileName(t.file)}
@@ -309,7 +309,7 @@ export function HistoryTestSection({
 
   return (
     <section className={sectionClass}>
-      <div className="pb-3 border-b border-border-default">
+      <div className="border-b border-border-default pb-3">
         <div className="flex items-center gap-3">
           <h2 className={headingClass}>Test Case History</h2>
           <LearnMoreButton onClick={onOpenGuide} />
@@ -320,7 +320,7 @@ export function HistoryTestSection({
       </div>
 
       {hasRawTests && (
-        <div className="pt-3 pb-3 border-b border-border-default flex flex-col gap-3">
+        <div className="flex flex-col gap-3 border-b border-border-default py-3">
           <DateFilterControl
             onFilterChange={(range) => {
               setTestFilterRange(range);
@@ -328,7 +328,7 @@ export function HistoryTestSection({
             }}
             availableTimestamps={availableTimestamps}
           />
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <SearchInput
               value={testSearchTerm}
               onChange={(val) => {

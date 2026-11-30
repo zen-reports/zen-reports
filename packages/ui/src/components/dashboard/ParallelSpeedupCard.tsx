@@ -45,20 +45,20 @@ export default function ParallelSpeedupCard({ summary }: ParallelSpeedupCardProp
   const avgDuration = executedTotal > 0 ? Math.round(sequentialMs / executedTotal) : 0;
 
   return (
-    <div className="flex flex-col justify-between w-full h-full rounded-md bg-surface-50 border border-border-default p-5 shadow-xs">
+    <div className="flex size-full flex-col justify-between rounded-md border border-border-default bg-surface-50 p-5 shadow-xs">
       {/* Header */}
       <div>
         <div className="flex items-start justify-between gap-2">
           <h3 className="text-base font-semibold text-text-ink dark:text-text-on-primary">
             Parallel Speedup{' '}
-            <div className="relative group/speedup-tip inline-flex items-center align-middle ml-1">
+            <div className="group/speedup-tip relative ml-1 inline-flex items-center align-middle">
               <button
                 type="button"
-                className="inline-flex items-center justify-center p-0.5 rounded-full text-accent-blue hover:bg-accent-blue/10 dark:text-accent-blue dark:hover:bg-accent-blue/20 transition-colors focus:outline-none cursor-pointer"
+                className="inline-flex cursor-pointer items-center justify-center rounded-full p-0.5 text-accent-blue transition-colors hover:bg-accent-blue/10 focus:outline-none dark:text-accent-blue dark:hover:bg-accent-blue/20"
                 aria-label="Speedup interpretation info"
               >
                 <svg
-                  className="h-4 w-4"
+                  className="size-4"
                   fill="none"
                   viewBox="0 0 24 24"
                   stroke="currentColor"
@@ -71,8 +71,8 @@ export default function ParallelSpeedupCard({ summary }: ParallelSpeedupCardProp
                   />
                 </svg>
               </button>
-              <div className="pointer-events-none absolute left-0 top-full mt-1.5 z-30 hidden w-64 rounded-md border border-border-default bg-surface-100 p-3 shadow-xl group-hover/speedup-tip:block dark:bg-canvas">
-                <div className="font-semibold text-xs text-text-ink dark:text-text-on-primary mb-1">
+              <div className="pointer-events-none absolute top-full left-0 z-30 mt-1.5 hidden w-64 rounded-md border border-border-default bg-surface-100 p-3 shadow-xl group-hover/speedup-tip:block dark:bg-canvas">
+                <div className="mb-1 text-xs font-semibold text-text-ink dark:text-text-on-primary">
                   Speedup Ratio Formula
                 </div>
                 <p className="text-[11px] leading-relaxed text-text-body-mid dark:text-text-muted">
@@ -98,15 +98,15 @@ export default function ParallelSpeedupCard({ summary }: ParallelSpeedupCardProp
             </div>
           </h3>
           {isZeroExecution ? (
-            <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold border whitespace-nowrap shrink-0 bg-surface-200/50 text-text-body-mid dark:text-text-on-primary border-border-default">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border-default bg-surface-200/50 px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-text-body-mid dark:text-text-on-primary">
               No Tests
             </span>
           ) : hasSavings ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-success-500/10 px-2.5 py-0.5 text-xs font-semibold text-success-600 dark:text-success-500 border border-success-500/20">
+            <span className="inline-flex items-center gap-1 rounded-full border border-success-500/20 bg-success-500/10 px-2.5 py-0.5 text-xs font-semibold text-success-600 dark:text-success-500">
               ⚡ {speedup}x Faster
             </span>
           ) : isOverhead ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-semibold text-amber-600 dark:text-amber-500 border border-amber-500/20">
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/20 bg-amber-500/10 px-2.5 py-0.5 text-xs font-semibold text-amber-600 dark:text-amber-500">
               ⚠️ Overhead ({workers} workers)
             </span>
           ) : (
@@ -125,7 +125,7 @@ export default function ParallelSpeedupCard({ summary }: ParallelSpeedupCardProp
       </div>
 
       {/* Main Metric */}
-      <div className="my-3 flex items-baseline gap-2 min-h-9">
+      <div className="my-3 flex min-h-9 items-baseline gap-2">
         <span className="text-3xl font-bold tracking-tight text-text-ink dark:text-text-on-primary">
           {hasSavings
             ? formatDurationVerbose(savedMs)
@@ -135,7 +135,7 @@ export default function ParallelSpeedupCard({ summary }: ParallelSpeedupCardProp
                 ? formatDurationVerbose(serialOverheadMs)
                 : formatDurationVerbose(parallelMs)}
         </span>
-        <span className="text-xs font-medium uppercase tracking-wider text-text-body-mid dark:text-text-muted">
+        <span className="text-xs font-medium tracking-wider text-text-body-mid uppercase dark:text-text-muted">
           {hasSavings
             ? 'Time Saved via Parallel Execution'
             : isOverhead
@@ -147,18 +147,18 @@ export default function ParallelSpeedupCard({ summary }: ParallelSpeedupCardProp
       </div>
 
       {/* Dual Bar Comparison */}
-      <div className="space-y-1.5 mb-4">
+      <div className="mb-4 space-y-1.5">
         {/* Sequential Bar */}
         <div>
-          <div className="flex items-center justify-between text-xs font-medium text-text-body-mid dark:text-text-muted mb-1 h-4">
+          <div className="mb-1 flex h-4 items-center justify-between text-xs font-medium text-text-body-mid dark:text-text-muted">
             <span>If run one-by-one</span>
             <span className="font-mono font-bold text-text-ink dark:text-text-on-primary">
               {formatDurationVerbose(sequentialMs)}
             </span>
           </div>
-          <div className="h-3 w-full rounded-full bg-surface-200 dark:bg-surface-200 border border-border-default overflow-hidden">
+          <div className="h-3 w-full overflow-hidden rounded-full border border-border-default bg-surface-200 dark:bg-surface-200">
             <div
-              className="h-full rounded-full bg-slate-600 dark:bg-slate-300 transition-all duration-500"
+              className="h-full rounded-full bg-slate-600 transition-all duration-500 dark:bg-slate-300"
               style={{ width: `${seqWidthPct}%` }}
             />
           </div>
@@ -166,13 +166,13 @@ export default function ParallelSpeedupCard({ summary }: ParallelSpeedupCardProp
 
         {/* Parallel Bar */}
         <div>
-          <div className="flex items-center justify-between text-xs font-medium text-text-body-mid dark:text-text-muted mb-1 h-4">
+          <div className="mb-1 flex h-4 items-center justify-between text-xs font-medium text-text-body-mid dark:text-text-muted">
             <span>Actual run time</span>
             <span className="font-mono font-bold text-text-ink dark:text-text-on-primary">
               {formatDurationVerbose(parallelMs)}
             </span>
           </div>
-          <div className="h-3 w-full rounded-full bg-surface-200 dark:bg-surface-200 border border-border-default overflow-hidden">
+          <div className="h-3 w-full overflow-hidden rounded-full border border-border-default bg-surface-200 dark:bg-surface-200">
             <div
               className={`h-full rounded-full transition-all duration-500 ${
                 hasSavings ? 'bg-success-500' : isOverhead ? 'bg-amber-500' : 'bg-accent-blue'
@@ -184,39 +184,39 @@ export default function ParallelSpeedupCard({ summary }: ParallelSpeedupCardProp
       </div>
 
       {/* Timing Metric Badges Grid */}
-      <div className="grid grid-cols-3 gap-2.5 pt-3 border-t border-border-default dark:border-white/15">
-        <div className="flex flex-col justify-between rounded-md border border-border-default bg-surface-100 dark:bg-surface-100 p-2 sm:p-2.5 shadow-2xs">
-          <div className="flex items-center justify-between text-[11px] font-semibold text-text-body-mid dark:text-text-muted uppercase tracking-wider">
+      <div className="grid grid-cols-3 gap-2.5 border-t border-border-default pt-3 dark:border-white/15">
+        <div className="flex flex-col justify-between rounded-md border border-border-default bg-surface-100 p-2 shadow-2xs sm:p-2.5 dark:bg-surface-100">
+          <div className="flex items-center justify-between text-[11px] font-semibold tracking-wider text-text-body-mid uppercase dark:text-text-muted">
             <span className="truncate">Workers</span>
-            <span className="text-accent-blue font-bold shrink-0">⚙</span>
+            <span className="shrink-0 font-bold text-accent-blue">⚙</span>
           </div>
-          <span className="mt-1.5 font-mono font-bold text-sm text-text-ink dark:text-text-on-primary truncate">
+          <span className="mt-1.5 truncate font-mono text-sm font-bold text-text-ink dark:text-text-on-primary">
             {isZeroExecution
               ? `${workers} Configured`
               : `${workers} ${workers === 1 ? 'Worker' : 'Active'}`}
           </span>
         </div>
 
-        <div className="flex flex-col justify-between rounded-md border border-border-default bg-surface-100 dark:bg-surface-100 p-2 sm:p-2.5 shadow-2xs">
-          <div className="flex items-center justify-between text-[11px] font-semibold text-text-body-mid dark:text-text-muted uppercase tracking-wider">
+        <div className="flex flex-col justify-between rounded-md border border-border-default bg-surface-100 p-2 shadow-2xs sm:p-2.5 dark:bg-surface-100">
+          <div className="flex items-center justify-between text-[11px] font-semibold tracking-wider text-text-body-mid uppercase dark:text-text-muted">
             <span className="truncate">Average Pace</span>
-            <span className="text-accent-blue font-bold shrink-0">⏱</span>
+            <span className="shrink-0 font-bold text-accent-blue">⏱</span>
           </div>
           {isZeroExecution ? (
-            <span className="mt-1.5 font-mono font-bold text-sm text-text-muted truncate">—</span>
+            <span className="mt-1.5 truncate font-mono text-sm font-bold text-text-muted">—</span>
           ) : (
-            <span className="mt-1.5 font-mono font-bold text-sm text-text-ink dark:text-text-on-primary truncate">
+            <span className="mt-1.5 truncate font-mono text-sm font-bold text-text-ink dark:text-text-on-primary">
               {formatDurationVerbose(avgDuration)}
             </span>
           )}
         </div>
 
-        <div className="flex flex-col justify-between rounded-md border border-border-default bg-surface-100 dark:bg-surface-100 p-2 sm:p-2.5 shadow-2xs">
-          <div className="flex items-center justify-between text-[11px] font-semibold text-text-body-mid dark:text-text-muted uppercase tracking-wider">
+        <div className="flex flex-col justify-between rounded-md border border-border-default bg-surface-100 p-2 shadow-2xs sm:p-2.5 dark:bg-surface-100">
+          <div className="flex items-center justify-between text-[11px] font-semibold tracking-wider text-text-body-mid uppercase dark:text-text-muted">
             <span className="truncate">Time Saved</span>
-            <span className="text-success-500 font-bold shrink-0">⚡</span>
+            <span className="shrink-0 font-bold text-success-500">⚡</span>
           </div>
-          <span className="mt-1.5 font-mono font-bold text-sm text-text-ink dark:text-text-on-primary truncate">
+          <span className="mt-1.5 truncate font-mono text-sm font-bold text-text-ink dark:text-text-on-primary">
             {hasSavings ? `${savedPct}%` : isZeroExecution || !isParallel ? '—' : '0%'}
           </span>
         </div>

@@ -106,7 +106,7 @@ export default function SlowestTestsTableSection({
 
   return (
     <section className={sectionClass}>
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-3 border-b border-border-default">
+      <div className="flex flex-col gap-4 border-b border-border-default pb-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
             <h2 className={headingClass}>Slowest tests</h2>

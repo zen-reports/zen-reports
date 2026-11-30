@@ -188,9 +188,9 @@ export default function FileMetricsSection({ suites, isMinimalReport }: FileMetr
       {!isMinimalReport && totalFiles > 0 && (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {/* Spec File Density & Distribution */}
-          <div className="rounded-md bg-surface-50 border border-border-default p-4 shadow-xs flex flex-col justify-between">
+          <div className="flex flex-col justify-between rounded-md border border-border-default bg-surface-50 p-4 shadow-xs">
             <div>
-              <h3 className="text-sm font-semibold uppercase tracking-wider text-text-body-mid dark:text-text-muted mb-3">
+              <h3 className="mb-3 text-sm font-semibold tracking-wider text-text-body-mid uppercase dark:text-text-muted">
                 File Density & Distribution
               </h3>
 
@@ -201,7 +201,7 @@ export default function FileMetricsSection({ suites, isMinimalReport }: FileMetr
                   return (
                     <div
                       key={card.title}
-                      className="rounded-md border border-border-default bg-surface-100 dark:bg-surface-100 p-3 flex flex-col justify-between shadow-2xs"
+                      className="flex flex-col justify-between rounded-md border border-border-default bg-surface-100 p-3 shadow-2xs dark:bg-surface-100"
                     >
                       <div className="flex items-center justify-between gap-1">
                         <p className="text-xs font-medium text-text-body-mid dark:text-text-muted">
@@ -214,13 +214,13 @@ export default function FileMetricsSection({ suites, isMinimalReport }: FileMetr
                         {card.isFileName ? (
                           <div>
                             <p
-                              className="text-sm font-bold text-text-ink dark:text-text-on-primary truncate"
+                              className="truncate text-sm font-bold text-text-ink dark:text-text-on-primary"
                               title={card.value}
                             >
                               {card.value}
                             </p>
                             {card.subValue && (
-                              <p className="text-xs text-text-muted font-medium mt-0.5">
+                              <p className="mt-0.5 text-xs font-medium text-text-muted">
                                 {card.subValue}
                               </p>
                             )}
@@ -244,16 +244,16 @@ export default function FileMetricsSection({ suites, isMinimalReport }: FileMetr
           </div>
 
           {/* Top Bottleneck Spec Files */}
-          <div className="rounded-md bg-surface-50 border border-border-default p-4 shadow-xs flex flex-col justify-between">
+          <div className="flex flex-col justify-between rounded-md border border-border-default bg-surface-50 p-4 shadow-xs">
             <div>
-              <div className="flex items-center justify-between mb-3">
+              <div className="mb-3 flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
-                  <h3 className="text-sm font-semibold uppercase tracking-wider text-text-body-mid dark:text-text-muted">
+                  <h3 className="text-sm font-semibold tracking-wider text-text-body-mid uppercase dark:text-text-muted">
                     Longest Execution Spec Files
                   </h3>
                   <InfoTooltip text="Durations reflect cumulative sequential effort (total test runtime within the file), helping identify the heaviest execution bottlenecks regardless of worker allocation." />
                 </div>
-                <span className="text-xs text-text-muted font-mono">
+                <span className="font-mono text-xs text-text-muted">
                   {totalFiles < 5 ? `Top ${totalFiles} by Duration` : 'Top 5 by Duration'}
                 </span>
               </div>
@@ -266,23 +266,23 @@ export default function FileMetricsSection({ suites, isMinimalReport }: FileMetr
                     <div key={file.fileName} className="space-y-1">
                       <div className="flex items-center justify-between text-xs">
                         <span
-                          className="font-medium text-text-ink dark:text-text-on-primary truncate max-w-50 sm:max-w-65"
+                          className="max-w-50 truncate font-medium text-text-ink sm:max-w-65 dark:text-text-on-primary"
                           title={file.fileName}
                         >
                           {file.fileName}
                         </span>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-text-muted font-mono text-[11px]">
+                        <div className="flex shrink-0 items-center gap-2">
+                          <span className="font-mono text-[11px] text-text-muted">
                             {file.total} {file.total === 1 ? 'test' : 'tests'}
                           </span>
-                          <span className="font-semibold text-text-ink dark:text-text-on-primary font-mono text-[11px]">
+                          <span className="font-mono text-[11px] font-semibold text-text-ink dark:text-text-on-primary">
                             {formatDuration(file.totalDuration)}
                           </span>
                         </div>
                       </div>
-                      <div className="h-1.5 w-full rounded-full bg-surface-200 overflow-hidden">
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-200">
                         <div
-                          className="h-full rounded-full bg-accent-bamboo dark:bg-success-500 transition-all duration-300"
+                          className="h-full rounded-full bg-accent-bamboo transition-all duration-300 dark:bg-success-500"
                           style={{ width: `${Math.max(barPercentage, 4)}%` }}
                         />
                       </div>

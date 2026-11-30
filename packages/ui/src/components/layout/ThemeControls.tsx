@@ -103,7 +103,7 @@ export function ThemeControls({
   const themeControlElement = (
     <div
       ref={themeContainerRef}
-      className="relative inline-flex items-center h-7.5 rounded-lg border border-border-default/80 bg-surface-100/70 dark:bg-surface-950/60 p-0.5 shadow-2xs shrink-0"
+      className="relative inline-flex h-7.5 shrink-0 items-center rounded-lg border border-border-default/80 bg-surface-100/70 p-0.5 shadow-2xs dark:bg-surface-950/60"
     >
       {/* Sliding Indicator */}
       <div
@@ -114,7 +114,7 @@ export function ThemeControls({
           height: `${themeIndicator.height}px`,
           opacity: themeIndicator.opacity,
         }}
-        className="pointer-events-none absolute left-0 top-0 rounded-md bg-canvas shadow-xs ring-1 ring-border-default/80 dark:bg-surface-200 dark:ring-1 dark:ring-white/20 dark:shadow-md transition-all duration-250 ease-[cubic-bezier(0.2,0,0,1)]"
+        className="pointer-events-none absolute top-0 left-0 rounded-md bg-canvas shadow-xs ring-1 ring-border-default/80 transition-all duration-250 ease-[cubic-bezier(0.2,0,0,1)] dark:bg-surface-200 dark:shadow-md dark:ring-1 dark:ring-white/20"
       />
 
       {themes.map((t) => {
@@ -126,14 +126,14 @@ export function ThemeControls({
               themeButtonsRef.current[t.id] = el;
             }}
             onClick={() => setTheme(t.id)}
-            className={`relative z-10 inline-flex items-center justify-center px-3 h-full gap-1.5 text-xs font-semibold rounded-md transition-colors duration-150 cursor-pointer ${
+            className={`relative z-10 inline-flex h-full cursor-pointer items-center justify-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors duration-150 ${
               isActive
                 ? 'text-text-ink dark:text-text-on-primary'
-                : 'text-text-muted hover:text-text-ink hover:bg-surface-200/40 dark:text-text-muted dark:hover:text-text-on-primary'
+                : 'text-text-muted hover:bg-surface-200/40 hover:text-text-ink dark:text-text-muted dark:hover:text-text-on-primary'
             }`}
             title={`Switch theme to ${t.label}`}
           >
-            <span className={`h-2 w-2 rounded-full ${t.colorDot} shrink-0`} />
+            <span className={`size-2 rounded-full ${t.colorDot} shrink-0`} />
             <span>{t.label}</span>
           </button>
         );
@@ -144,7 +144,7 @@ export function ThemeControls({
   const modeControlElement = (
     <div
       ref={modeContainerRef}
-      className="relative inline-flex items-center h-7 rounded-lg border border-border-default/80 bg-surface-100/70 dark:bg-surface-950/60 p-0.5 shadow-2xs shrink-0"
+      className="relative inline-flex h-7 shrink-0 items-center rounded-lg border border-border-default/80 bg-surface-100/70 p-0.5 shadow-2xs dark:bg-surface-950/60"
     >
       {/* Sliding Indicator */}
       <div
@@ -155,7 +155,7 @@ export function ThemeControls({
           height: `${modeIndicator.height}px`,
           opacity: modeIndicator.opacity,
         }}
-        className="pointer-events-none absolute left-0 top-0 rounded-md bg-canvas shadow-xs ring-1 ring-border-default/80 dark:bg-surface-200 dark:ring-1 dark:ring-white/20 dark:shadow-md transition-all duration-250 ease-[cubic-bezier(0.2,0,0,1)]"
+        className="pointer-events-none absolute top-0 left-0 rounded-md bg-canvas shadow-xs ring-1 ring-border-default/80 transition-all duration-250 ease-[cubic-bezier(0.2,0,0,1)] dark:bg-surface-200 dark:shadow-md dark:ring-1 dark:ring-white/20"
       />
 
       <button
@@ -163,16 +163,16 @@ export function ThemeControls({
           modeButtonsRef.current['system'] = el;
         }}
         onClick={() => setDarkMode('system')}
-        className={`relative z-10 inline-flex items-center justify-center h-full px-2.5 rounded-md transition-colors duration-150 cursor-pointer ${
+        className={`relative z-10 inline-flex h-full cursor-pointer items-center justify-center rounded-md px-2.5 transition-colors duration-150 ${
           darkMode === 'system'
             ? 'text-text-ink dark:text-text-on-primary'
-            : 'text-text-muted hover:text-text-ink hover:bg-surface-200/40 dark:text-text-muted dark:hover:text-text-on-primary'
+            : 'text-text-muted hover:bg-surface-200/40 hover:text-text-ink dark:text-text-muted dark:hover:text-text-on-primary'
         }`}
         title="Switch to System Theme (follows OS setting)"
         aria-label="System Theme"
       >
         <svg
-          className="h-3.5 w-3.5"
+          className="size-3.5"
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -191,16 +191,16 @@ export function ThemeControls({
           modeButtonsRef.current['light'] = el;
         }}
         onClick={() => setDarkMode('light')}
-        className={`relative z-10 inline-flex items-center justify-center h-full px-2.5 rounded-md transition-colors duration-150 cursor-pointer ${
+        className={`relative z-10 inline-flex h-full cursor-pointer items-center justify-center rounded-md px-2.5 transition-colors duration-150 ${
           darkMode === 'light'
             ? 'text-text-ink dark:text-text-on-primary'
-            : 'text-text-muted hover:text-text-ink hover:bg-surface-200/40 dark:text-text-muted dark:hover:text-text-on-primary'
+            : 'text-text-muted hover:bg-surface-200/40 hover:text-text-ink dark:text-text-muted dark:hover:text-text-on-primary'
         }`}
         title="Switch to Light Mode"
         aria-label="Light Mode"
       >
         <svg
-          className="h-3.5 w-3.5"
+          className="size-3.5"
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -219,16 +219,16 @@ export function ThemeControls({
           modeButtonsRef.current['dark'] = el;
         }}
         onClick={() => setDarkMode('dark')}
-        className={`relative z-10 inline-flex items-center justify-center h-full px-2.5 rounded-md transition-colors duration-150 cursor-pointer ${
+        className={`relative z-10 inline-flex h-full cursor-pointer items-center justify-center rounded-md px-2.5 transition-colors duration-150 ${
           darkMode === 'dark'
             ? 'text-text-ink dark:text-text-on-primary'
-            : 'text-text-muted hover:text-text-ink hover:bg-surface-200/40 dark:text-text-muted dark:hover:text-text-on-primary'
+            : 'text-text-muted hover:bg-surface-200/40 hover:text-text-ink dark:text-text-muted dark:hover:text-text-on-primary'
         }`}
         title="Switch to Dark Mode"
         aria-label="Dark Mode"
       >
         <svg
-          className="h-3.5 w-3.5"
+          className="size-3.5"
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -246,7 +246,7 @@ export function ThemeControls({
 
   if (layout === 'stack') {
     return (
-      <div className="flex flex-col items-end justify-between h-full">
+      <div className="flex h-full flex-col items-end justify-between">
         <div className="flex items-center justify-end">{modeControlElement}</div>
         <div className="flex items-center justify-end">{themeControlElement}</div>
       </div>
@@ -254,7 +254,7 @@ export function ThemeControls({
   }
 
   return (
-    <div className="flex items-center gap-2 shrink-0">
+    <div className="flex shrink-0 items-center gap-2">
       {themeControlElement}
       {modeControlElement}
     </div>

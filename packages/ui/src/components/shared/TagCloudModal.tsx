@@ -78,21 +78,21 @@ export default function TagCloudModal({
       maxHeightClass="max-h-[85vh]"
       footerActions={
         <div className="flex w-full items-center justify-between">
-          <span className="text-xs text-text-muted font-medium">
+          <span className="text-xs font-medium text-text-muted">
             {tempSelection.length} tag(s) selected
           </span>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-md border border-border-default bg-surface-100 px-4 py-1.5 text-xs font-semibold text-text-body-mid hover:bg-surface-200 hover:text-text-ink dark:hover:bg-surface-200/50 dark:hover:text-text-on-primary transition-colors cursor-pointer"
+              className="cursor-pointer rounded-md border border-border-default bg-surface-100 px-4 py-1.5 text-xs font-semibold text-text-body-mid transition-colors hover:bg-surface-200 hover:text-text-ink dark:hover:bg-surface-200/50 dark:hover:text-text-on-primary"
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={handleApply}
-              className="rounded-full bg-accent-blue px-4 py-1.5 text-xs font-bold text-text-on-primary dark:text-surface-950 hover:bg-accent-blue/90 transition-colors cursor-pointer shadow-xs"
+              className="cursor-pointer rounded-full bg-accent-blue px-4 py-1.5 text-xs font-bold text-text-on-primary shadow-xs transition-colors hover:bg-accent-blue/90 dark:text-surface-950"
             >
               Apply Filter
             </button>
@@ -102,7 +102,7 @@ export default function TagCloudModal({
     >
       <div className="space-y-4">
         {/* Toolbar & Search */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <div className="flex flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center">
           <SearchInput
             value={searchTerm}
             onChange={setSearchTerm}
@@ -113,14 +113,14 @@ export default function TagCloudModal({
             <button
               type="button"
               onClick={handleSelectAll}
-              className="rounded-md border border-border-default bg-surface-100 px-2.5 py-1 text-xs font-semibold text-text-body-mid hover:border-accent-blue hover:text-accent-blue dark:hover:bg-surface-200/50 transition-colors cursor-pointer"
+              className="cursor-pointer rounded-md border border-border-default bg-surface-100 px-2.5 py-1 text-xs font-semibold text-text-body-mid transition-colors hover:border-accent-blue hover:text-accent-blue dark:hover:bg-surface-200/50"
             >
               Select All ({filteredTags.length})
             </button>
             <button
               type="button"
               onClick={handleClear}
-              className="rounded-md border border-border-default bg-surface-100 px-2.5 py-1 text-xs font-semibold text-text-body-mid hover:border-danger hover:text-danger dark:hover:bg-surface-200/50 transition-colors cursor-pointer"
+              className="cursor-pointer rounded-md border border-border-default bg-surface-100 px-2.5 py-1 text-xs font-semibold text-text-body-mid transition-colors hover:border-danger hover:text-danger dark:hover:bg-surface-200/50"
             >
               Clear
             </button>
@@ -128,9 +128,9 @@ export default function TagCloudModal({
         </div>
 
         {/* Tag Cloud List */}
-        <div className="overflow-y-auto min-h-48 max-h-80 p-2 rounded-md border border-border-default bg-surface-50/50">
+        <div className="max-h-80 min-h-48 overflow-y-auto rounded-md border border-border-default bg-surface-50/50 p-2">
           {filteredTags.length === 0 ? (
-            <div className="flex items-center justify-center h-40 text-xs text-text-muted">
+            <div className="flex h-40 items-center justify-center text-xs text-text-muted">
               No matching tags found
             </div>
           ) : (
@@ -143,9 +143,9 @@ export default function TagCloudModal({
                     key={tag}
                     type="button"
                     onClick={() => toggleTag(tag)}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs transition-all cursor-pointer ${
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs transition-all ${
                       isSelected
-                        ? 'bg-accent-blue text-text-on-primary dark:text-surface-950 font-bold shadow-xs ring-2 ring-accent-blue/30'
+                        ? 'bg-accent-blue font-bold text-text-on-primary shadow-xs ring-2 ring-accent-blue/30 dark:text-surface-950'
                         : 'border border-border-default bg-surface-100 text-text-body-mid hover:border-accent-blue/60 hover:text-text-ink dark:bg-surface-100 dark:hover:bg-surface-200/40'
                     }`}
                   >
@@ -153,8 +153,8 @@ export default function TagCloudModal({
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-bold transition-colors ${
                         isSelected
-                          ? 'bg-black/20 text-text-on-primary dark:bg-surface-950/30 dark:text-surface-950 border border-black/10 dark:border-surface-950/20'
-                          : 'bg-canvas text-text-ink dark:bg-surface-200 dark:text-text-on-primary border border-border-default shadow-2xs'
+                          ? 'border border-black/10 bg-black/20 text-text-on-primary dark:border-surface-950/20 dark:bg-surface-950/30 dark:text-surface-950'
+                          : 'border border-border-default bg-canvas text-text-ink shadow-2xs dark:bg-surface-200 dark:text-text-on-primary'
                       }`}
                     >
                       {count}

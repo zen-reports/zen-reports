@@ -48,7 +48,7 @@ export default function FileSummary({ suites, title, testRunName }: FileSummaryP
       header: 'File',
       cell: (f) => (
         <div
-          className="max-w-xs sm:max-w-md overflow-hidden text-ellipsis whitespace-nowrap font-medium text-text-ink dark:text-text-on-primary"
+          className="max-w-xs truncate font-medium text-text-ink sm:max-w-md dark:text-text-on-primary"
           title={f.fileName}
         >
           {truncateFileName(f.fileName)}
@@ -118,8 +118,8 @@ export default function FileSummary({ suites, title, testRunName }: FileSummaryP
   ];
 
   return (
-    <div className="overflow-hidden rounded-md bg-surface-50 border border-border-default shadow-xs p-4">
-      <div className="pb-3 border-b border-border-default">
+    <div className="overflow-hidden rounded-md border border-border-default bg-surface-50 p-4 shadow-xs">
+      <div className="border-b border-border-default pb-3">
         {title && (
           <h3 className="text-lg font-bold text-text-ink dark:text-text-on-primary">{title}</h3>
         )}
@@ -129,7 +129,7 @@ export default function FileSummary({ suites, title, testRunName }: FileSummaryP
       </div>
 
       {fileStats.length > 0 && (
-        <div className="pt-3 pb-3 border-b border-border-default flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-col justify-between gap-3 border-b border-border-default py-3 sm:flex-row sm:items-center">
           <SearchInput
             value={fileSearchTerm}
             onChange={(val) => {
@@ -140,16 +140,16 @@ export default function FileSummary({ suites, title, testRunName }: FileSummaryP
             className="w-full sm:w-80 md:w-96"
           />
           {filteredFiles.length > 0 && (
-            <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
+            <div className="flex flex-wrap items-center gap-2.5 sm:flex-nowrap">
               {testRunName && (
                 <div
-                  className="inline-flex items-center gap-1.5 text-xs text-text-body-mid dark:text-text-muted px-1.5 py-0.5 select-none"
+                  className="inline-flex items-center gap-1.5 px-1.5 py-0.5 text-xs text-text-body-mid select-none dark:text-text-muted"
                   title={`Active Test Run: ${testRunName}`}
                 >
                   <span className="text-[11px] font-medium text-text-muted">Run:</span>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-surface-200/80 dark:bg-surface-300/60 border border-border-default/60 px-2 py-0.5 text-[11px] font-semibold text-text-ink dark:text-text-on-primary max-w-56 truncate">
+                  <span className="inline-flex max-w-56 items-center gap-1 truncate rounded-full border border-border-default/60 bg-surface-200/80 px-2 py-0.5 text-[11px] font-semibold text-text-ink dark:bg-surface-200/60 dark:text-text-on-primary">
                     <svg
-                      className="h-2.5 w-2.5 text-text-muted shrink-0"
+                      className="size-2.5 shrink-0 text-text-muted"
                       fill="none"
                       viewBox="0 0 24 24"
                       stroke="currentColor"
@@ -218,7 +218,7 @@ export default function FileSummary({ suites, title, testRunName }: FileSummaryP
         pageSize={pagination.pageSize}
         onPageSizeChange={pagination.changePageSize}
         pageSizeId="files-page-size"
-        className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-medium text-text-ink dark:text-text-on-primary"
+        className="mt-4 flex flex-col justify-between gap-3 text-xs font-medium text-text-ink sm:flex-row sm:items-center dark:text-text-on-primary"
       />
     </div>
   );

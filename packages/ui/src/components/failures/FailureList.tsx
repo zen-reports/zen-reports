@@ -179,10 +179,10 @@ export default function FailureList({
   if (failedTests.length === 0) {
     if (totalFailuresCount !== undefined && totalFailuresCount > 0) {
       return (
-        <div className="flex flex-col items-center justify-center py-12 px-6 rounded-md border border-border-default bg-surface-50/50 text-center dark:border-border-default dark:bg-surface-50/20">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-surface-100 dark:bg-surface-200 border border-border-default">
+        <div className="flex flex-col items-center justify-center rounded-md border border-border-default bg-surface-50/50 px-6 py-12 text-center dark:border-border-default dark:bg-surface-50/20">
+          <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-full border border-border-default bg-surface-100 dark:bg-surface-200">
             <svg
-              className="h-6 w-6 text-text-body-mid dark:text-text-muted"
+              className="size-6 text-text-body-mid dark:text-text-muted"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -198,7 +198,7 @@ export default function FailureList({
           <p className="text-sm font-semibold text-text-ink dark:text-text-on-primary">
             No matching failures found
           </p>
-          <p className="mt-1 text-xs text-text-body-mid dark:text-text-muted max-w-md">
+          <p className="mt-1 max-w-md text-xs text-text-body-mid dark:text-text-muted">
             No failure items match your search query or selected filter criteria. Try clearing or
             adjusting your filters.
           </p>
@@ -206,7 +206,7 @@ export default function FailureList({
             <button
               type="button"
               onClick={onResetFilters}
-              className="mt-4 h-8 inline-flex items-center gap-1.5 rounded-md border border-border-default bg-surface-100 px-3 text-xs font-semibold text-text-body-mid shadow-2xs hover:border-primary-500 hover:text-text-ink dark:border-border-default dark:bg-surface-100 dark:text-text-body-mid dark:hover:border-primary-400 dark:hover:text-text-on-primary cursor-pointer transition-colors"
+              className="mt-4 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border-default bg-surface-100 px-3 text-xs font-semibold text-text-body-mid shadow-2xs transition-colors hover:border-border-active hover:text-text-ink dark:border-border-default dark:bg-surface-100 dark:text-text-body-mid dark:hover:text-text-on-primary"
             >
               Reset filters
             </button>
@@ -217,7 +217,7 @@ export default function FailureList({
 
     if (!hasSuites) {
       return (
-        <div className="flex flex-col items-center justify-center py-10 px-6 rounded-md border border-dashed border-border-default bg-surface-100/50 text-center space-y-1.5">
+        <div className="flex flex-col items-center justify-center space-y-1.5 rounded-md border border-dashed border-border-default bg-surface-100/50 px-6 py-10 text-center">
           <p className="text-xs font-semibold text-text-ink dark:text-text-on-primary">
             No failures found
           </p>
@@ -229,9 +229,9 @@ export default function FailureList({
     }
 
     return (
-      <div className="flex items-center gap-4 rounded-md border border-success-200 bg-success-50/50 px-6 py-6 shadow-sm dark:border-success-500/30 dark:bg-success-500/10">
+      <div className="flex items-center gap-4 rounded-md border border-success-200 bg-success-50/50 p-6 shadow-sm dark:border-success-500/30 dark:bg-success-500/10">
         <svg
-          className="h-8 w-8 text-success-500 dark:text-success-400 shrink-0"
+          className="size-8 shrink-0 text-success-500 dark:text-success-400"
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -259,14 +259,14 @@ export default function FailureList({
     <div className="space-y-4">
       {/* Group By Mode Toggle & Controls */}
       <div className="flex flex-wrap items-center justify-between gap-3 px-1">
-        <div className="flex items-center gap-3 flex-wrap">
+        <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
             <span className="text-xs font-semibold text-text-body-mid dark:text-text-muted">
               Group by:
             </span>
             <div
               ref={groupByContainerRef}
-              className="relative inline-flex items-center rounded-lg border border-border-default bg-surface-100 dark:bg-surface-950/70 p-0.5 text-xs font-semibold shrink-0 shadow-2xs"
+              className="relative inline-flex shrink-0 items-center rounded-lg border border-border-default bg-surface-100 p-0.5 text-xs font-semibold shadow-2xs dark:bg-surface-950/70"
             >
               {/* Sliding Active Pill Indicator */}
               <div
@@ -277,7 +277,7 @@ export default function FailureList({
                   height: `${groupByIndicator.height}px`,
                   opacity: groupByIndicator.opacity,
                 }}
-                className="pointer-events-none absolute left-0 top-0 rounded-md bg-canvas shadow-xs ring-1 ring-border-default/80 dark:bg-surface-200 dark:ring-1 dark:ring-white/20 dark:shadow-md transition-all duration-250 ease-[cubic-bezier(0.2,0,0,1)]"
+                className="pointer-events-none absolute top-0 left-0 rounded-md bg-canvas shadow-xs ring-1 ring-border-default/80 transition-all duration-250 ease-[cubic-bezier(0.2,0,0,1)] dark:bg-surface-200 dark:shadow-md dark:ring-1 dark:ring-white/20"
               />
 
               <button
@@ -289,14 +289,14 @@ export default function FailureList({
                   setGroupBy('file');
                   setExpandedKeys({});
                 }}
-                className={`relative z-10 inline-flex items-center gap-1.5 px-3 py-1.5 font-semibold rounded-md transition-colors duration-150 cursor-pointer ${
+                className={`relative z-10 inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 font-semibold transition-colors duration-150 ${
                   groupBy === 'file'
                     ? 'text-text-ink dark:text-text-on-primary'
-                    : 'text-text-body-mid hover:text-text-ink hover:bg-surface-200/40 dark:text-text-muted dark:hover:text-text-on-primary'
+                    : 'text-text-body-mid hover:bg-surface-200/40 hover:text-text-ink dark:text-text-muted dark:hover:text-text-on-primary'
                 }`}
               >
                 <svg
-                  className="h-3.5 w-3.5 shrink-0"
+                  className="size-3.5 shrink-0"
                   fill="none"
                   viewBox="0 0 24 24"
                   stroke="currentColor"
@@ -319,14 +319,14 @@ export default function FailureList({
                   setGroupBy('signature');
                   setExpandedKeys({});
                 }}
-                className={`relative z-10 inline-flex items-center gap-1.5 px-3 py-1.5 font-semibold rounded-md transition-colors duration-150 cursor-pointer ${
+                className={`relative z-10 inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 font-semibold transition-colors duration-150 ${
                   groupBy === 'signature'
                     ? 'text-text-ink dark:text-text-on-primary'
-                    : 'text-text-body-mid hover:text-text-ink hover:bg-surface-200/40 dark:text-text-muted dark:hover:text-text-on-primary'
+                    : 'text-text-body-mid hover:bg-surface-200/40 hover:text-text-ink dark:text-text-muted dark:hover:text-text-on-primary'
                 }`}
               >
                 <svg
-                  className="h-3.5 w-3.5 shrink-0"
+                  className="size-3.5 shrink-0"
                   fill="none"
                   viewBox="0 0 24 24"
                   stroke="currentColor"
@@ -343,7 +343,7 @@ export default function FailureList({
             </div>
           </div>
 
-          <span className="text-xs font-medium text-text-body-mid dark:text-text-muted border-l border-border-default pl-3 dark:border-border-subtle">
+          <span className="border-l border-border-default pl-3 text-xs font-medium text-text-body-mid dark:border-border-subtle dark:text-text-muted">
             {groupBy === 'file' ? (
               <>
                 Grouped into{' '}
@@ -367,22 +367,22 @@ export default function FailureList({
         </div>
 
         {currentGroupKeys.length > 0 && (
-          <div className="inline-flex items-center rounded-lg border border-border-default bg-surface-100 p-0.5 shadow-2xs shrink-0">
+          <div className="inline-flex shrink-0 items-center rounded-lg border border-border-default bg-surface-100 p-0.5 shadow-2xs">
             <button
               type="button"
               disabled={isAllExpanded}
               onClick={handleExpandAll}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
                 isAllExpanded
-                  ? 'opacity-40 cursor-not-allowed text-text-body-mid'
-                  : 'text-text-body-mid hover:text-text-ink hover:bg-surface-200/50 dark:hover:text-text-on-primary cursor-pointer'
+                  ? 'cursor-not-allowed text-text-body-mid opacity-40'
+                  : 'cursor-pointer text-text-body-mid hover:bg-surface-200/50 hover:text-text-ink dark:hover:text-text-on-primary'
               }`}
               title={
                 isAllExpanded ? 'All failures are currently expanded' : 'Expand all failures (X)'
               }
             >
               <svg
-                className="h-3.5 w-3.5"
+                className="size-3.5"
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
@@ -400,10 +400,10 @@ export default function FailureList({
               type="button"
               disabled={isAllCollapsed}
               onClick={handleCollapseAll}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
                 isAllCollapsed
-                  ? 'opacity-40 cursor-not-allowed text-text-body-mid'
-                  : 'text-text-body-mid hover:text-text-ink hover:bg-surface-200/50 dark:hover:text-text-on-primary cursor-pointer'
+                  ? 'cursor-not-allowed text-text-body-mid opacity-40'
+                  : 'cursor-pointer text-text-body-mid hover:bg-surface-200/50 hover:text-text-ink dark:hover:text-text-on-primary'
               }`}
               title={
                 isAllCollapsed
@@ -412,7 +412,7 @@ export default function FailureList({
               }
             >
               <svg
-                className="h-3.5 w-3.5"
+                className="size-3.5"
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
@@ -435,16 +435,16 @@ export default function FailureList({
           return (
             <div
               key={fileName}
-              className="rounded-md overflow-hidden bg-surface-100 shadow-sm transition-all"
+              className="overflow-hidden rounded-md bg-surface-100 shadow-sm transition-all"
             >
               <button
                 type="button"
                 onClick={() => toggleExpanded(fileName)}
-                className="w-full flex items-center justify-between p-3 text-left hover:bg-surface-50 dark:hover:bg-surface-200/30 transition-colors cursor-pointer select-none"
+                className="flex w-full cursor-pointer items-center justify-between p-3 text-left transition-colors select-none hover:bg-surface-50 dark:hover:bg-surface-200/30"
               >
-                <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex min-w-0 items-center gap-2.5">
                   <svg
-                    className={`h-3.5 w-3.5 shrink-0 text-text-body-mid transition-transform duration-200 ${
+                    className={`size-3.5 shrink-0 text-text-body-mid transition-transform duration-200 ${
                       !isExpanded ? '-rotate-90' : ''
                     }`}
                     fill="none"
@@ -462,13 +462,13 @@ export default function FailureList({
                     {fileName}
                   </span>
                 </div>
-                <span className="shrink-0 ml-3 rounded-full bg-red-50 text-red-700 ring-1 ring-red-600/20 dark:bg-red-500/20 dark:text-red-400 dark:ring-1 dark:ring-red-500/40 px-3 py-1 text-xs font-semibold">
+                <span className="ml-3 shrink-0 rounded-full bg-red-50 px-3 py-1 text-xs font-semibold text-red-700 ring-1 ring-red-600/20 dark:bg-red-500/20 dark:text-red-400 dark:ring-1 dark:ring-red-500/40">
                   {tests.length} failed
                 </span>
               </button>
 
               {isExpanded && (
-                <div className="p-3 space-y-2 border-t border-border-default">
+                <div className="space-y-2 border-t border-border-default p-3">
                   {tests.map((test) => (
                     <TestCaseCard
                       key={`${test.testCase.project}-${test.testCase.fileName}-${test.testCase.title}`}
@@ -490,17 +490,17 @@ export default function FailureList({
           return (
             <div
               key={cluster.hash}
-              className="rounded-md overflow-hidden bg-surface-100 shadow-sm border border-border-default transition-all"
+              className="overflow-hidden rounded-md border border-border-default bg-surface-100 shadow-sm transition-all"
             >
               {/* Cluster Header */}
               <button
                 type="button"
                 onClick={() => toggleExpanded(cluster.hash)}
-                className="w-full flex items-start justify-between p-3.5 text-left hover:bg-surface-50 dark:hover:bg-surface-200/30 transition-colors cursor-pointer select-none"
+                className="flex w-full cursor-pointer items-start justify-between p-3.5 text-left transition-colors select-none hover:bg-surface-50 dark:hover:bg-surface-200/30"
               >
-                <div className="flex items-start gap-3 min-w-0 pr-4">
+                <div className="flex min-w-0 items-start gap-3 pr-4">
                   <svg
-                    className={`h-4 w-4 mt-0.5 shrink-0 text-text-body-mid transition-transform duration-200 ${
+                    className={`mt-0.5 size-4 shrink-0 text-text-body-mid transition-transform duration-200 ${
                       !isExpanded ? '-rotate-90' : ''
                     }`}
                     fill="none"
@@ -514,16 +514,16 @@ export default function FailureList({
                       d="M19.5 8.25l-7.5 7.5-7.5-7.5"
                     />
                   </svg>
-                  <div className="space-y-1.5 min-w-0">
+                  <div className="min-w-0 space-y-1.5">
                     {/* 1st Line: Error Message Text */}
-                    <p className="text-xs text-red-700 dark:text-red-400 font-medium line-clamp-2 break-all">
+                    <p className="line-clamp-2 text-xs font-medium break-all text-red-700 dark:text-red-400">
                       {cluster.representativeMessage}
                     </p>
 
                     {/* 2nd Line: Systemic Cause Badge & Impact Metrics */}
                     <div className="flex flex-wrap items-center gap-2">
                       {cluster.tests.length > 1 && (
-                        <span className="inline-flex items-center text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 ring-1 ring-amber-600/20 dark:bg-amber-500/20 dark:text-amber-300 dark:ring-1 dark:ring-amber-500/40">
+                        <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800 ring-1 ring-amber-600/20 dark:bg-amber-500/20 dark:text-amber-300 dark:ring-1 dark:ring-amber-500/40">
                           Shared Issue ({cluster.tests.length} tests)
                         </span>
                       )}
@@ -537,14 +537,14 @@ export default function FailureList({
                   </div>
                 </div>
 
-                <span className="shrink-0 rounded-full bg-red-50 text-red-700 ring-1 ring-red-600/20 dark:bg-red-500/20 dark:text-red-400 dark:ring-1 dark:ring-red-500/40 px-3 py-1 text-xs font-semibold">
+                <span className="shrink-0 rounded-full bg-red-50 px-3 py-1 text-xs font-semibold text-red-700 ring-1 ring-red-600/20 dark:bg-red-500/20 dark:text-red-400 dark:ring-1 dark:ring-red-500/40">
                   {cluster.tests.length} failed
                 </span>
               </button>
 
               {/* Cluster Body */}
               {isExpanded && (
-                <div className="p-3.5 space-y-2.5 border-t border-border-default">
+                <div className="space-y-2.5 border-t border-border-default p-3.5">
                   <div className="mb-2 text-xs font-semibold text-text-body-mid dark:text-text-muted">
                     Affected Test Cases ({cluster.tests.length}):
                   </div>

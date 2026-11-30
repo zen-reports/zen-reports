@@ -244,9 +244,9 @@ export default function ProjectLatencySpreadChart({
 
       {!hasDurationData ? (
         <div className="flex h-75 flex-col items-center justify-center rounded-md border border-dashed border-border-default bg-surface-100/50 p-6 text-center">
-          <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-surface-200 text-text-muted">
+          <div className="mx-auto mb-2 flex size-10 items-center justify-center rounded-full bg-surface-200 text-text-muted">
             <svg
-              className="h-5 w-5 text-text-body-mid dark:text-text-muted"
+              className="size-5 text-text-body-mid dark:text-text-muted"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"

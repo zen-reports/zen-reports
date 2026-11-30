@@ -296,12 +296,12 @@ export default function SuiteView({
     <details
       open={isOpen}
       onToggle={(e) => handleToggle(e.currentTarget.open)}
-      className="group rounded-md overflow-hidden bg-surface-100 shadow-sm ring-1 ring-black/5 dark:ring-white/5 transition-all duration-200"
+      className="group overflow-hidden rounded-md bg-surface-100 shadow-sm ring-1 ring-black/5 transition-all duration-200 dark:ring-white/5"
     >
-      <summary className="rounded-md group-open:rounded-b-none cursor-pointer select-none p-4 flex items-center justify-between hover:bg-surface-50 dark:hover:bg-surface-200/30 transition-colors">
+      <summary className="flex cursor-pointer items-center justify-between rounded-md p-4 transition-colors select-none group-open:rounded-b-none hover:bg-surface-50 dark:hover:bg-surface-200/30">
         <div className="flex gap-3">
           <svg
-            className={`h-4 w-4 mt-1 text-text-body-mid transition-transform duration-200 ${
+            className={`mt-1 size-4 text-text-body-mid transition-transform duration-200 ${
               isOpen ? 'rotate-90' : ''
             }`}
             fill="none"
@@ -320,7 +320,7 @@ export default function SuiteView({
                 {total} tests
               </span>
               <span className="text-text-body-mid dark:text-text-muted">·</span>
-              <span className="text-[11px] font-medium text-text-body-mid dark:text-text-muted tabular-nums">
+              <span className="text-[11px] font-medium text-text-body-mid tabular-nums dark:text-text-muted">
                 {formatDurationVerbose(duration)}
               </span>
               <span className="text-text-body-mid dark:text-text-muted">·</span>
@@ -332,41 +332,41 @@ export default function SuiteView({
         </div>
         <div className="flex items-center gap-1.5">
           {skipped > 0 && (
-            <span className="inline-flex items-center rounded-full bg-slate-200/80 text-slate-800 ring-1 ring-slate-300 dark:bg-slate-700/60 dark:text-slate-200 dark:ring-slate-600 px-2.5 py-1 text-xs font-semibold">
+            <span className="inline-flex items-center rounded-full bg-slate-200/80 px-2.5 py-1 text-xs font-semibold text-slate-800 ring-1 ring-slate-300 dark:bg-slate-700/60 dark:text-slate-200 dark:ring-slate-600">
               {skipped} skipped
             </span>
           )}
           {interrupted > 0 && (
-            <span className="inline-flex items-center rounded-full bg-orange-50 text-orange-800 ring-1 ring-orange-600/20 dark:bg-orange-500/20 dark:text-orange-300 dark:ring-1 dark:ring-orange-500/40 px-2.5 py-1 text-xs font-semibold">
+            <span className="inline-flex items-center rounded-full bg-orange-50 px-2.5 py-1 text-xs font-semibold text-orange-800 ring-1 ring-orange-600/20 dark:bg-orange-500/20 dark:text-orange-300 dark:ring-1 dark:ring-orange-500/40">
               {interrupted} interrupted
             </span>
           )}
           {timedOut > 0 && (
-            <span className="inline-flex items-center rounded-full bg-rose-50 text-rose-800 ring-1 ring-rose-900/20 dark:bg-rose-500/20 dark:text-rose-300 dark:ring-1 dark:ring-rose-500/40 px-2.5 py-1 text-xs font-semibold">
+            <span className="inline-flex items-center rounded-full bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-800 ring-1 ring-rose-900/20 dark:bg-rose-500/20 dark:text-rose-300 dark:ring-1 dark:ring-rose-500/40">
               {timedOut} timed out
             </span>
           )}
           {failed > 0 && (
-            <span className="inline-flex items-center rounded-full bg-red-50 text-red-700 ring-1 ring-red-600/20 dark:bg-red-500/20 dark:text-red-400 dark:ring-1 dark:ring-red-500/40 px-3 py-1 text-xs font-semibold">
+            <span className="inline-flex items-center rounded-full bg-red-50 px-3 py-1 text-xs font-semibold text-red-700 ring-1 ring-red-600/20 dark:bg-red-500/20 dark:text-red-400 dark:ring-1 dark:ring-red-500/40">
               {failed} failed
             </span>
           )}
           {flaky > 0 && (
-            <span className="inline-flex items-center rounded-full bg-warning-50 dark:bg-warning-500/20 ring-1 ring-warning-500/20 px-3 py-1 text-xs font-semibold text-warning-600 dark:text-warning-500">
+            <span className="inline-flex items-center rounded-full bg-warning-50 px-3 py-1 text-xs font-semibold text-warning-600 ring-1 ring-warning-500/20 dark:bg-warning-500/20 dark:text-warning-500">
               {flaky} flaky
             </span>
           )}
           {passed > 0 && (
-            <span className="hidden sm:inline-flex items-center rounded-full bg-success-50 dark:bg-success-500/20 ring-1 ring-success-500/20 px-3 py-1 text-xs font-semibold text-success-600 dark:text-success-500">
+            <span className="hidden items-center rounded-full bg-success-50 px-3 py-1 text-xs font-semibold text-success-600 ring-1 ring-success-500/20 sm:inline-flex dark:bg-success-500/20 dark:text-success-500">
               {passed} passed
             </span>
           )}
         </div>
       </summary>
 
-      <div className="divide-y divide-border-default dark:divide-border-default px-4 pb-4">
+      <div className="divide-y divide-border-default px-4 pb-4 dark:divide-border-default">
         {filteredSuite.cases.length > 0 && (
-          <div className="py-2 space-y-2">
+          <div className="space-y-2 py-2">
             {filteredSuite.cases.map((testCase) => (
               <TestCaseCard
                 key={`${testCase.project}-${testCase.fileName}-${testCase.title}`}
@@ -378,10 +378,10 @@ export default function SuiteView({
 
         {filteredSuite.subSuites && filteredSuite.subSuites.length > 0 && (
           <div className="pt-3">
-            <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-text-body-mid dark:text-text-muted">
+            <p className="mb-2 text-[11px] font-bold tracking-wider text-text-body-mid uppercase dark:text-text-muted">
               Nested Suites
             </p>
-            <div className="ml-3 border-l-2 border-accent-blue/30 dark:border-accent-blue/40 pl-4 space-y-3">
+            <div className="ml-3 space-y-3 border-l-2 border-accent-blue/30 pl-4 dark:border-accent-blue/40">
               {filteredSuite.subSuites.map((sub) => (
                 <TestSuiteNode
                   key={sub.title}

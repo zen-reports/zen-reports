@@ -41,10 +41,10 @@ export function TestAttachments({
 
   return (
     <div className="mb-4">
-      <h5 className="mb-2 text-xs font-bold uppercase tracking-wider text-text-body-mid dark:text-text-muted">
+      <h5 className="mb-2 text-xs font-bold tracking-wider text-text-body-mid uppercase dark:text-text-muted">
         Attachments
       </h5>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {attachments.map((att) => {
           const url = getAttachmentUrl(att);
           const isImg = isImageAttachment(att);
@@ -56,7 +56,7 @@ export function TestAttachments({
           // ICON RESOLUTION
           let icon = (
             <svg
-              className="h-4 w-4"
+              className="size-4"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -75,7 +75,7 @@ export function TestAttachments({
             subtitleText = 'Click to preview image';
             icon = (
               <svg
-                className="h-4 w-4"
+                className="size-4"
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
@@ -92,7 +92,7 @@ export function TestAttachments({
             subtitleText = 'Click to play video';
             icon = (
               <svg
-                className="h-4 w-4"
+                className="size-4"
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
@@ -109,7 +109,7 @@ export function TestAttachments({
             subtitleText = 'Click to preview text';
             icon = (
               <svg
-                className="h-4 w-4"
+                className="size-4"
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
@@ -126,7 +126,7 @@ export function TestAttachments({
             subtitleText = 'Click to view archive';
             icon = (
               <svg
-                className="h-4 w-4"
+                className="size-4"
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
@@ -144,18 +144,18 @@ export function TestAttachments({
           return (
             <div
               key={att.path || att.name || `${att.contentType}-${att.body?.length || 'file'}`}
-              className="flex items-center justify-between gap-3 rounded-md border border-border-default bg-canvas dark:bg-surface-100/40 p-2.5 text-sm hover:border-accent-blue transition-colors shadow-xs group"
+              className="group flex items-center justify-between gap-3 rounded-md border border-border-default bg-canvas p-2.5 text-sm shadow-xs transition-colors hover:border-accent-blue dark:bg-surface-100/40"
             >
               <button
                 type="button"
                 onClick={() => handleOpenAttachment(att)}
-                className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
               >
-                <div className="flex h-8 w-8 items-center justify-center rounded bg-warning-500/10 text-warning-600 dark:text-warning-500 shrink-0">
+                <div className="flex size-8 shrink-0 items-center justify-center rounded bg-warning-500/10 text-warning-600 dark:text-warning-500">
                   {icon}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium text-xs text-text-ink dark:text-text-on-primary truncate group-hover:text-accent-blue dark:group-hover:text-accent-blue">
+                  <p className="truncate text-xs font-medium text-text-ink group-hover:text-accent-blue dark:text-text-on-primary dark:group-hover:text-accent-blue">
                     {fileName}
                   </p>
                   <p className="text-[11px] text-text-body-mid dark:text-text-muted">
@@ -169,12 +169,12 @@ export function TestAttachments({
                 download={fileName}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="rounded p-1.5 text-text-body-mid dark:text-text-muted hover:bg-surface-200 dark:hover:bg-surface-200/50 hover:text-accent-blue dark:hover:text-accent-blue transition-colors shrink-0"
+                className="shrink-0 rounded p-1.5 text-text-body-mid transition-colors hover:bg-surface-200 hover:text-accent-blue dark:text-text-muted dark:hover:bg-surface-200/50 dark:hover:text-accent-blue"
                 title="Download attachment"
                 onClick={(e) => e.stopPropagation()}
               >
                 <svg
-                  className="h-4 w-4"
+                  className="size-4"
                   fill="none"
                   viewBox="0 0 24 24"
                   stroke="currentColor"

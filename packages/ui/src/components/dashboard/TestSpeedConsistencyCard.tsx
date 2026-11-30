@@ -31,13 +31,13 @@ export default function TestSpeedConsistencyCard({ allCases }: TestSpeedConsiste
     percentiles.p95 > 0 ? (percentiles.max / percentiles.p95).toFixed(1) : '∞';
 
   return (
-    <div className="flex flex-col justify-between w-full h-full rounded-md bg-surface-50 border border-border-default p-5 shadow-xs">
+    <div className="flex size-full flex-col justify-between rounded-md border border-border-default bg-surface-50 p-5 shadow-xs">
       {/* Header */}
       <div>
         <div className="flex items-start justify-between gap-2">
           <h3 className="text-base font-semibold text-text-ink dark:text-text-on-primary">
             Test Speed &amp; Consistency
-            <span className="inline-block whitespace-nowrap ml-1">
+            <span className="ml-1 inline-block whitespace-nowrap">
               <InfoTooltip
                 text="Shows typical test run speed and the long-tail outlier horizon. When the slowest test stretches far beyond the 95% horizon, investigate that bottleneck to immediately speed up the entire suite."
                 className="z-30 inline-flex align-middle"
@@ -45,10 +45,10 @@ export default function TestSpeedConsistencyCard({ allCases }: TestSpeedConsiste
             </span>
           </h3>
           <span
-            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold border whitespace-nowrap shrink-0 ${
+            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${
               hasSevereOutlier
-                ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20'
-                : 'bg-surface-200/50 text-text-body-mid dark:text-text-on-primary border-border-default'
+                ? 'border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-400'
+                : 'border-border-default bg-surface-200/50 text-text-body-mid dark:text-text-on-primary'
             }`}
           >
             {isZero ? (
@@ -69,22 +69,22 @@ export default function TestSpeedConsistencyCard({ allCases }: TestSpeedConsiste
       </div>
 
       {/* Main KPI */}
-      <div className="my-3 flex items-baseline gap-2 min-h-9">
+      <div className="my-3 flex min-h-9 items-baseline gap-2">
         <span className="text-3xl font-bold tracking-tight text-text-ink dark:text-text-on-primary">
           {isZero ? '—' : formatDurationVerbose(percentiles.p50)}
         </span>
-        <span className="text-xs font-medium uppercase tracking-wider text-text-body-mid dark:text-text-muted">
+        <span className="text-xs font-medium tracking-wider text-text-body-mid uppercase dark:text-text-muted">
           Typical Test Speed (Median)
         </span>
       </div>
 
       {/* Unified Full-Spectrum Horizon Bar */}
-      <div className="space-y-1.5 mb-4">
+      <div className="mb-4 space-y-1.5">
         {/* Top Bar Labels */}
-        <div className="flex items-center justify-between text-xs font-medium text-text-body-mid dark:text-text-muted h-4 gap-2">
-          <span className="flex items-center gap-1 shrink-0">
+        <div className="flex h-4 items-center justify-between gap-2 text-xs font-medium text-text-body-mid dark:text-text-muted">
+          <span className="flex shrink-0 items-center gap-1">
             <span
-              className={`inline-block w-2 h-2 rounded-full ${
+              className={`inline-block size-2 rounded-full ${
                 isZero ? 'bg-text-muted/40' : 'bg-success-500'
               }`}
             />
@@ -97,7 +97,7 @@ export default function TestSpeedConsistencyCard({ allCases }: TestSpeedConsiste
           <span
             className={`flex items-center gap-1 ${
               hasSevereOutlier
-                ? 'text-danger-600 dark:text-danger-400 font-semibold'
+                ? 'font-semibold text-danger-600 dark:text-danger-400'
                 : 'text-text-muted'
             } truncate text-right`}
           >
@@ -108,17 +108,17 @@ export default function TestSpeedConsistencyCard({ allCases }: TestSpeedConsiste
         </div>
 
         {/* Visual Spectrum Bar */}
-        <div className="h-3 w-full rounded-full bg-surface-200 dark:bg-surface-200 border border-border-default overflow-hidden relative flex">
+        <div className="relative flex h-3 w-full overflow-hidden rounded-full border border-border-default bg-surface-200 dark:bg-surface-200">
           {/* 1. Main Healthy 95% Horizon (Green / Teal gradient) */}
           <div
-            className="h-full bg-linear-to-r from-success-500 via-accent-blue to-accent-blue/80 relative rounded-l-full transition-all duration-500"
+            className="relative h-full rounded-l-full bg-linear-to-r from-success-500 via-accent-blue to-accent-blue/80 transition-all duration-500"
             style={{ width: `${isZero ? 0 : p95Width}%` }}
             title={`95% of tests finish in ${formatDurationVerbose(percentiles.p95)} or less`}
           >
             {/* Subtle median marker line inside the 95% zone */}
             {p50PosPct > 6 && (
               <div
-                className="absolute top-0 bottom-0 w-0.5 bg-white/60 dark:bg-black/40"
+                className="absolute inset-y-0 w-0.5 bg-white/60 dark:bg-black/40"
                 style={{ left: `${p50PosPct}%` }}
                 title={`Median (P50): ${formatDurationVerbose(percentiles.p50)}`}
               />
@@ -130,7 +130,7 @@ export default function TestSpeedConsistencyCard({ allCases }: TestSpeedConsiste
             <div
               className={`h-full transition-all duration-500 ${
                 hasSevereOutlier
-                  ? 'bg-linear-to-r from-amber-500 via-danger-500 to-danger-600 animate-pulse'
+                  ? 'animate-pulse bg-linear-to-r from-amber-500 via-danger-500 to-danger-600'
                   : 'bg-slate-400 dark:bg-slate-500'
               }`}
               style={{ width: `${100 - p95Width}%` }}
@@ -140,7 +140,7 @@ export default function TestSpeedConsistencyCard({ allCases }: TestSpeedConsiste
         </div>
 
         {/* Bottom Context Explanation */}
-        <div className="flex items-center justify-between text-[11px] text-text-muted h-4 gap-2">
+        <div className="flex h-4 items-center justify-between gap-2 text-[11px] text-text-muted">
           <span className="truncate">
             {isZero
               ? 'No data'
@@ -149,7 +149,7 @@ export default function TestSpeedConsistencyCard({ allCases }: TestSpeedConsiste
           {isZero ? (
             <span className="truncate text-right">—</span>
           ) : hasSevereOutlier ? (
-            <span className="text-danger-600 dark:text-danger-400 font-medium truncate text-right">
+            <span className="truncate text-right font-medium text-danger-600 dark:text-danger-400">
               Slowest test is {outlierGapMultiplier}x slower!
             </span>
           ) : (
@@ -159,35 +159,35 @@ export default function TestSpeedConsistencyCard({ allCases }: TestSpeedConsiste
       </div>
 
       {/* 3 Metrics Grid */}
-      <div className="grid grid-cols-3 gap-2.5 pt-3 border-t border-border-default dark:border-white/15">
-        <div className="flex flex-col justify-between rounded-md border border-border-default bg-surface-100 dark:bg-surface-100 p-2 sm:p-2.5 shadow-2xs">
-          <div className="flex items-center justify-between text-[11px] font-semibold text-text-body-mid dark:text-text-muted uppercase tracking-wider">
+      <div className="grid grid-cols-3 gap-2.5 border-t border-border-default pt-3 dark:border-white/15">
+        <div className="flex flex-col justify-between rounded-md border border-border-default bg-surface-100 p-2 shadow-2xs sm:p-2.5 dark:bg-surface-100">
+          <div className="flex items-center justify-between text-[11px] font-semibold tracking-wider text-text-body-mid uppercase dark:text-text-muted">
             <span className="truncate">Fastest</span>
-            <span className="text-success-500 font-bold shrink-0">⚡</span>
+            <span className="shrink-0 font-bold text-success-500">⚡</span>
           </div>
-          <span className="mt-1.5 font-mono font-bold text-sm text-text-ink dark:text-text-on-primary truncate">
+          <span className="mt-1.5 truncate font-mono text-sm font-bold text-text-ink dark:text-text-on-primary">
             {isZero ? '—' : formatDurationVerbose(percentiles.min)}
           </span>
         </div>
 
-        <div className="flex flex-col justify-between rounded-md border border-border-default bg-surface-100 dark:bg-surface-100 p-2 sm:p-2.5 shadow-2xs">
-          <div className="flex items-center justify-between text-[11px] font-semibold text-text-body-mid dark:text-text-muted uppercase tracking-wider">
+        <div className="flex flex-col justify-between rounded-md border border-border-default bg-surface-100 p-2 shadow-2xs sm:p-2.5 dark:bg-surface-100">
+          <div className="flex items-center justify-between text-[11px] font-semibold tracking-wider text-text-body-mid uppercase dark:text-text-muted">
             <span className="truncate">Typical</span>
-            <span className="text-accent-blue font-bold shrink-0">⏱</span>
+            <span className="shrink-0 font-bold text-accent-blue">⏱</span>
           </div>
-          <span className="mt-1.5 font-mono font-bold text-sm text-text-ink dark:text-text-on-primary truncate">
+          <span className="mt-1.5 truncate font-mono text-sm font-bold text-text-ink dark:text-text-on-primary">
             {isZero ? '—' : formatDurationVerbose(percentiles.p50)}
           </span>
         </div>
 
         <div
-          className={`flex flex-col justify-between rounded-md border p-2 sm:p-2.5 shadow-2xs transition-all ${
+          className={`flex flex-col justify-between rounded-md border p-2 shadow-2xs transition-all sm:p-2.5 ${
             hasSevereOutlier
               ? 'border-danger-500/30 bg-danger-500/5 dark:bg-danger-500/10'
               : 'border-border-default bg-surface-100 dark:bg-surface-100'
           }`}
         >
-          <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider">
+          <div className="flex items-center justify-between text-[11px] font-semibold tracking-wider uppercase">
             <span
               className={`truncate ${
                 hasSevereOutlier
@@ -200,16 +200,16 @@ export default function TestSpeedConsistencyCard({ allCases }: TestSpeedConsiste
             <span
               className={`shrink-0 ${
                 hasSevereOutlier
-                  ? 'text-danger-600 dark:text-danger-400 font-bold'
-                  : 'text-amber-500 font-bold'
+                  ? 'font-bold text-danger-600 dark:text-danger-400'
+                  : 'font-bold text-amber-500'
               }`}
             >
               ⚠️
             </span>
           </div>
-          <div className="mt-1.5 flex items-baseline justify-between gap-1 min-w-0">
+          <div className="mt-1.5 flex min-w-0 items-baseline justify-between gap-1">
             <span
-              className={`font-mono font-bold text-sm truncate ${
+              className={`truncate font-mono text-sm font-bold ${
                 hasSevereOutlier
                   ? 'text-danger-700 dark:text-danger-400'
                   : 'text-text-ink dark:text-text-on-primary'
@@ -218,7 +218,7 @@ export default function TestSpeedConsistencyCard({ allCases }: TestSpeedConsiste
               {isZero ? '—' : formatDurationVerbose(percentiles.max)}
             </span>
             {hasSevereOutlier && (
-              <span className="rounded bg-danger-500/15 px-1 py-0.2 text-[9px] font-bold text-danger-700 dark:text-danger-300 uppercase tracking-tight shrink-0">
+              <span className="shrink-0 rounded bg-danger-500/15 px-1 py-px text-[9px] font-bold tracking-tight text-danger-700 uppercase dark:text-danger-300">
                 Outlier
               </span>
             )}

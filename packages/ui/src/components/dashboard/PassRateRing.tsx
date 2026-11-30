@@ -62,7 +62,7 @@ export default function PassRateRing({
   );
 
   return (
-    <div className="flex flex-col justify-between w-full h-full">
+    <div className="flex size-full flex-col justify-between">
       {/* Header */}
       <div>
         <div className="flex items-center justify-between">
@@ -77,7 +77,7 @@ export default function PassRateRing({
             />
           </div>
         </div>
-        <p className="mt-1 text-xs text-text-body-mid dark:text-text-muted text-left">
+        <p className="mt-1 text-left text-xs text-text-body-mid dark:text-text-muted">
           {hasFlaky
             ? `Includes ${flakyCount} recovered flaky ${flakyCount === 1 ? 'test' : 'tests'}`
             : 'Percentage of passed test cases across all suites'}
@@ -153,7 +153,7 @@ export default function PassRateRing({
           <span className="text-2xl font-bold text-text-ink dark:text-text-on-primary">
             {Math.round(passRate)}%
           </span>
-          <span className="text-[10px] font-medium uppercase tracking-wider text-text-body-mid dark:text-text-muted">
+          <span className="text-[10px] font-medium tracking-wider text-text-body-mid uppercase dark:text-text-muted">
             {isAllFlakyPass ? 'Flaky Pass' : 'Pass Rate'}
           </span>
         </div>
@@ -176,7 +176,7 @@ export default function PassRateRing({
             >
               <div className="flex items-center">
                 <span
-                  className={`mr-2 inline-block h-2 w-2 rounded-full ${cat.dotLight} ${cat.dotDark}`}
+                  className={`mr-2 inline-block size-2 rounded-full ${cat.dotLight} ${cat.dotDark}`}
                 />
                 <span className={`text-xs font-medium ${cat.textLight} ${cat.textDark}`}>
                   {cat.label}

@@ -16,10 +16,10 @@ export default function LearnMoreButton({
       type="button"
       onClick={onClick}
       title={title}
-      className={`inline-flex items-center gap-1 rounded-full border border-border-default bg-surface-100 px-2.5 py-0.5 text-xs font-semibold text-accent-blue dark:bg-accent-blue/15 dark:border-accent-blue/30 dark:hover:bg-accent-blue/25 hover:bg-surface-200 transition-colors cursor-pointer shrink-0 ${className}`}
+      className={`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border-default bg-surface-100 px-2.5 py-0.5 text-xs font-semibold text-accent-blue transition-colors hover:bg-surface-200 dark:border-accent-blue/30 dark:bg-accent-blue/15 dark:hover:bg-accent-blue/25 ${className}`}
     >
       <svg
-        className="h-3.5 w-3.5"
+        className="size-3.5"
         fill="none"
         viewBox="0 0 24 24"
         stroke="currentColor"

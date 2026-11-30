@@ -28,10 +28,10 @@ export default function SearchInput({
 
   return (
     <div className={`relative ${className}`}>
-      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-muted">
+      <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-text-muted">
         {icon ?? (
           <svg
-            className="h-4 w-4"
+            className="size-4"
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -59,9 +59,9 @@ export default function SearchInput({
           type="button"
           onClick={handleClear}
           disabled={disabled}
-          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-ink dark:hover:text-text-on-primary disabled:opacity-50"
+          className="absolute top-1/2 right-2.5 -translate-y-1/2 text-text-muted hover:text-text-ink disabled:opacity-50 dark:hover:text-text-on-primary"
         >
-          <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path
               strokeLinecap="round"
               strokeLinejoin="round"

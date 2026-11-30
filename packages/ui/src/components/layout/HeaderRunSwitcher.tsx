@@ -171,21 +171,21 @@ export function HeaderRunSwitcher({
   }
 
   return (
-    <div ref={containerRef} className="relative inline-flex items-center shrink-0">
+    <div ref={containerRef} className="relative inline-flex shrink-0 items-center">
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         aria-haspopup="true"
         aria-expanded={isOpen}
         title="Switch test run (Press Q or click for quick menu, / for full search)"
-        className={`group inline-flex items-center gap-1.5 h-7.5 px-2.5 rounded-lg border text-xs font-semibold leading-none shadow-2xs transition-all cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue ${
+        className={`group inline-flex h-7.5 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs leading-none font-semibold shadow-2xs transition-all select-none focus-visible:ring-2 focus-visible:ring-accent-blue focus-visible:outline-none ${
           isOpen
             ? 'border-accent-blue bg-accent-blue/15 text-accent-blue'
-            : 'border-accent-blue/35 bg-accent-blue/10 hover:bg-accent-blue/20 text-accent-blue hover:border-accent-blue/60'
+            : 'border-accent-blue/35 bg-accent-blue/10 text-accent-blue hover:border-accent-blue/60 hover:bg-accent-blue/20'
         }`}
       >
         <svg
-          className="h-3.5 w-3.5 shrink-0 text-accent-blue"
+          className="size-3.5 shrink-0 text-accent-blue"
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -199,7 +199,7 @@ export function HeaderRunSwitcher({
         </svg>
         <span>Switch Run</span>
         <svg
-          className={`h-3 w-3 shrink-0 text-accent-blue transition-transform duration-150 ${
+          className={`size-3 shrink-0 text-accent-blue transition-transform duration-150 ${
             isOpen ? 'rotate-180' : ''
           }`}
           fill="none"
@@ -215,14 +215,14 @@ export function HeaderRunSwitcher({
         <div
           role="menu"
           aria-label="Test run quick switcher"
-          className="absolute left-0 top-full mt-1.5 z-50 w-80 sm:w-md rounded-lg border border-border-default bg-surface-50 dark:bg-surface-100 shadow-xl py-1.5 divide-y divide-border-default/60 text-xs animate-in fade-in zoom-in-95 duration-100"
+          className="absolute top-full left-0 z-50 mt-1.5 w-80 animate-in divide-y divide-border-default/60 rounded-lg border border-border-default bg-surface-50 py-1.5 text-xs shadow-xl duration-100 fade-in zoom-in-95 sm:w-md dark:bg-surface-100"
         >
           {/* Recent Runs list */}
           <div className="p-1.5">
-            <div className="px-2.5 py-1 text-[11px] font-semibold text-text-muted tracking-wider uppercase">
+            <div className="px-2.5 py-1 text-[11px] font-semibold tracking-wider text-text-muted uppercase">
               Recent Executions
             </div>
-            <div className="space-y-1 mt-0.5">
+            <div className="mt-0.5 space-y-1">
               {(() => {
                 let switchableIndex = 0;
                 return recentRuns.map((run) => {
@@ -251,10 +251,10 @@ export function HeaderRunSwitcher({
                           onActiveRunSelected?.(run);
                         }
                       }}
-                      className={`w-full flex items-center justify-between gap-3 px-3 py-2 rounded-md text-left transition-colors ${
+                      className={`flex w-full items-center justify-between gap-3 rounded-md px-3 py-2 text-left transition-colors ${
                         isCurrent
-                          ? 'bg-accent-blue/5 border-l-4 border-l-accent-blue cursor-default select-none'
-                          : 'hover:bg-surface-200/80 dark:hover:bg-surface-200 text-text-ink dark:text-text-on-primary cursor-pointer'
+                          ? 'cursor-default border-l-4 border-l-accent-blue bg-accent-blue/5 select-none'
+                          : 'cursor-pointer text-text-ink hover:bg-surface-200/80 dark:text-text-on-primary dark:hover:bg-surface-200'
                       }`}
                     >
                       {/* Left: 3-row layout */}
@@ -262,7 +262,7 @@ export function HeaderRunSwitcher({
                         {/* Row 1: Run Name + Latest tag + Viewing tag */}
                         <div className="flex items-center gap-1.5">
                           <span
-                            className={`truncate font-semibold text-xs ${
+                            className={`truncate text-xs font-semibold ${
                               isCurrent
                                 ? 'text-accent-blue'
                                 : 'text-text-ink dark:text-text-on-primary'
@@ -271,12 +271,12 @@ export function HeaderRunSwitcher({
                             {run.run_name}
                           </span>
                           {run.run_id === latestRun?.run_id && (
-                            <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-surface-200 dark:bg-surface-300 text-text-body-mid dark:text-text-on-primary border border-border-default/80 shrink-0 leading-tight">
+                            <span className="shrink-0 rounded border border-border-default/80 bg-surface-200 px-1.5 py-0.5 text-[9px] leading-tight font-semibold text-text-body-mid dark:bg-surface-200 dark:text-text-on-primary">
                               Latest
                             </span>
                           )}
                           {isCurrent && (
-                            <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-accent-blue/15 dark:bg-accent-blue/25 text-accent-blue dark:text-accent-blue border border-accent-blue/30 shrink-0 leading-tight">
+                            <span className="shrink-0 rounded border border-accent-blue/30 bg-accent-blue/15 px-1.5 py-0.5 text-[9px] leading-tight font-semibold text-accent-blue dark:bg-accent-blue/25 dark:text-accent-blue">
                               Viewing
                             </span>
                           )}
@@ -286,11 +286,11 @@ export function HeaderRunSwitcher({
                         <div className="mt-1 flex items-center gap-2.5 text-[11px]">
                           {run.git_branch ? (
                             <div
-                              className="inline-flex items-center gap-1 max-w-60 truncate text-text-ink dark:text-text-on-primary font-medium"
+                              className="inline-flex max-w-60 items-center gap-1 truncate font-medium text-text-ink dark:text-text-on-primary"
                               title={`Branch: ${run.git_branch}`}
                             >
                               <svg
-                                className="h-3 w-3 text-accent-blue shrink-0"
+                                className="size-3 shrink-0 text-accent-blue"
                                 fill="none"
                                 viewBox="0 0 24 24"
                                 stroke="currentColor"
@@ -313,7 +313,7 @@ export function HeaderRunSwitcher({
                               title={`Commit SHA: ${run.git_commit_full || run.git_commit}`}
                             >
                               <svg
-                                className="h-2.5 w-2.5 text-accent-blue shrink-0"
+                                className="size-2.5 shrink-0 text-accent-blue"
                                 fill="none"
                                 viewBox="0 0 24 24"
                                 stroke="currentColor"
@@ -330,14 +330,14 @@ export function HeaderRunSwitcher({
                           )}
 
                           {!run.git_branch && !run.git_commit && (
-                            <span className="italic text-text-muted/60 text-[10.5px]">
+                            <span className="text-[10.5px] text-text-muted/60 italic">
                               No git metadata
                             </span>
                           )}
                         </div>
 
                         {/* Row 3: Telemetry (Timestamp, Duration, Test Count) */}
-                        <div className="mt-1 flex items-center gap-1.5 text-[10.5px] text-text-muted flex-wrap">
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10.5px] text-text-muted">
                           {run.started_at && <span>{formatDate(run.started_at)}</span>}
                           {run.run_duration_ms > 0 && (
                             <>
@@ -351,7 +351,7 @@ export function HeaderRunSwitcher({
                       </div>
 
                       {/* Right: Pass Rate Badge + Shortcut Keycap */}
-                      <div className="shrink-0 flex items-center gap-2">
+                      <div className="flex shrink-0 items-center gap-2">
                         <PassRateBadge passRate={passRate} />
                         {shortcutNumber !== null ? (
                           <Kbd
@@ -364,7 +364,7 @@ export function HeaderRunSwitcher({
                             {shortcutNumber}
                           </Kbd>
                         ) : (
-                          <div className="hidden sm:block w-7.5" aria-hidden="true" />
+                          <div className="hidden w-7.5 sm:block" aria-hidden="true" />
                         )}
                       </div>
                     </div>
@@ -384,11 +384,11 @@ export function HeaderRunSwitcher({
                   onSelectRun(latestRun.run_id);
                   setIsOpen(false);
                 }}
-                className="w-full flex items-center justify-between px-2.5 py-2 rounded-md hover:bg-surface-200/80 dark:hover:bg-surface-200 text-text-ink dark:text-text-on-primary transition-colors text-left cursor-pointer group"
+                className="group flex w-full cursor-pointer items-center justify-between rounded-md px-2.5 py-2 text-left text-text-ink transition-colors hover:bg-surface-200/80 dark:text-text-on-primary dark:hover:bg-surface-200"
               >
-                <div className="flex items-center gap-2 min-w-0">
+                <div className="flex min-w-0 items-center gap-2">
                   <svg
-                    className="h-3.5 w-3.5 shrink-0 text-accent-blue"
+                    className="size-3.5 shrink-0 text-accent-blue"
                     fill="none"
                     viewBox="0 0 24 24"
                     stroke="currentColor"
@@ -401,10 +401,10 @@ export function HeaderRunSwitcher({
                     />
                   </svg>
                   <div className="min-w-0">
-                    <span className="font-semibold text-xs text-text-ink dark:text-text-on-primary">
+                    <span className="text-xs font-semibold text-text-ink dark:text-text-on-primary">
                       Jump to Latest Run
                     </span>
-                    <span className="text-[11px] text-text-muted ml-1.5 truncate">
+                    <span className="ml-1.5 truncate text-[11px] text-text-muted">
                       ({latestRun.run_name})
                     </span>
                   </div>
@@ -431,11 +431,11 @@ export function HeaderRunSwitcher({
                 setIsOpen(false);
                 onOpenFullModal();
               }}
-              className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-text-ink dark:text-text-on-primary hover:bg-surface-200/80 dark:hover:bg-surface-200 transition-colors font-medium cursor-pointer group"
+              className="group flex w-full cursor-pointer items-center justify-between rounded-md px-2.5 py-1.5 font-medium text-text-ink transition-colors hover:bg-surface-200/80 dark:text-text-on-primary dark:hover:bg-surface-200"
             >
               <div className="flex items-center gap-2">
                 <svg
-                  className="h-3.5 w-3.5 text-text-muted group-hover:text-text-ink dark:group-hover:text-text-on-primary transition-colors"
+                  className="size-3.5 text-text-muted transition-colors group-hover:text-text-ink dark:group-hover:text-text-on-primary"
                   fill="none"
                   viewBox="0 0 24 24"
                   stroke="currentColor"

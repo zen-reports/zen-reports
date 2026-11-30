@@ -83,16 +83,16 @@ export default function ProjectDetailCards({ projectStats, onOpenGuide }: Projec
   }, [projectStats, searchTerm, sortBy]);
 
   return (
-    <div className="w-full rounded-md bg-surface-50 border border-border-default p-5 shadow-xs space-y-4">
+    <div className="w-full space-y-4 rounded-md border border-border-default bg-surface-50 p-5 shadow-xs">
       {/* Cohesive Section Header & Filter Controls */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border-default pb-4">
+      <div className="flex flex-col gap-3 border-b border-border-default pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
-            <h3 className="text-base font-bold text-text-ink dark:text-text-on-primary shrink-0">
+          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+            <h3 className="shrink-0 text-base font-bold text-text-ink dark:text-text-on-primary">
               Project Health & Breakdown
             </h3>
             {projectStats.length > 0 && (
-              <span className="rounded-full bg-surface-100 dark:bg-surface-100 px-2.5 py-0.5 text-xs font-semibold text-text-body-mid dark:text-text-muted border border-border-default">
+              <span className="rounded-full border border-border-default bg-surface-100 px-2.5 py-0.5 text-xs font-semibold text-text-body-mid dark:bg-surface-100 dark:text-text-muted">
                 {filteredAndSortedProjects.length} Projects
               </span>
             )}
@@ -109,15 +109,15 @@ export default function ProjectDetailCards({ projectStats, onOpenGuide }: Projec
               value={searchTerm}
               onChange={setSearchTerm}
               placeholder="Search projects by project name..."
-              className="w-full sm:w-80 md:w-80 flex-1 sm:flex-initial"
+              className="w-full flex-1 sm:w-80 sm:flex-initial md:w-80"
             />
 
             {/* Sort Dropdown */}
             <div className="flex items-center gap-2">
-              <span className="text-xs text-text-body-mid dark:text-text-muted shrink-0 font-medium">
+              <span className="shrink-0 text-xs font-medium text-text-body-mid dark:text-text-muted">
                 Sort by:
               </span>
-              <div ref={sortContainerRef} className="relative inline-flex items-center shrink-0">
+              <div ref={sortContainerRef} className="relative inline-flex shrink-0 items-center">
                 <button
                   type="button"
                   id="project-sort-button"
@@ -125,17 +125,17 @@ export default function ProjectDetailCards({ projectStats, onOpenGuide }: Projec
                   aria-haspopup="true"
                   aria-expanded={isSortOpen}
                   aria-label="Sort projects"
-                  className={`group inline-flex items-center justify-between gap-2 h-7.5 min-w-37.5 px-2.5 rounded-lg border text-xs font-medium leading-none shadow-2xs transition-all cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue ${
+                  className={`group inline-flex h-7.5 min-w-37.5 cursor-pointer items-center justify-between gap-2 rounded-lg border px-2.5 text-xs leading-none font-medium shadow-2xs transition-all select-none focus-visible:ring-2 focus-visible:ring-accent-blue focus-visible:outline-none ${
                     isSortOpen
                       ? 'border-accent-blue bg-accent-blue/15 text-accent-blue'
-                      : 'border-border-default bg-surface-100 hover:bg-surface-200/80 text-text-ink dark:bg-surface-200 dark:text-text-on-primary hover:border-border-default'
+                      : 'border-border-default bg-surface-100 text-text-ink hover:border-border-default hover:bg-surface-200/80 dark:bg-surface-200 dark:text-text-on-primary'
                   }`}
                 >
                   <span className="truncate">
                     {SORT_OPTIONS.find((opt) => opt.value === sortBy)?.label ?? 'Sort'}
                   </span>
                   <svg
-                    className={`h-3 w-3 shrink-0 text-text-body-mid dark:text-text-muted transition-transform duration-150 ${
+                    className={`size-3 shrink-0 text-text-body-mid transition-transform duration-150 dark:text-text-muted ${
                       isSortOpen ? 'rotate-180 text-accent-blue' : ''
                     }`}
                     fill="none"
@@ -151,7 +151,7 @@ export default function ProjectDetailCards({ projectStats, onOpenGuide }: Projec
                   <div
                     role="menu"
                     aria-label="Project sort options"
-                    className="absolute right-0 top-full mt-1.5 z-50 w-48 rounded-lg border border-border-default bg-surface-50 dark:bg-surface-100 shadow-xl py-1 text-xs animate-in fade-in zoom-in-95 duration-100"
+                    className="absolute top-full right-0 z-50 mt-1.5 w-48 animate-in rounded-lg border border-border-default bg-surface-50 py-1 text-xs shadow-xl duration-100 fade-in zoom-in-95 dark:bg-surface-100"
                   >
                     {SORT_OPTIONS.map((opt) => {
                       const isSelected = sortBy === opt.value;
@@ -164,16 +164,16 @@ export default function ProjectDetailCards({ projectStats, onOpenGuide }: Projec
                             setSortBy(opt.value);
                             setIsSortOpen(false);
                           }}
-                          className={`w-full flex items-center justify-between px-3 py-2 text-left transition-colors cursor-pointer ${
+                          className={`flex w-full cursor-pointer items-center justify-between px-3 py-2 text-left transition-colors ${
                             isSelected
-                              ? 'bg-accent-blue/10 text-accent-blue font-semibold'
-                              : 'text-text-ink dark:text-text-on-primary hover:bg-surface-100 dark:hover:bg-surface-200 font-medium'
+                              ? 'bg-accent-blue/10 font-semibold text-accent-blue'
+                              : 'font-medium text-text-ink hover:bg-surface-100 dark:text-text-on-primary dark:hover:bg-surface-200'
                           }`}
                         >
                           <span>{opt.label}</span>
                           {isSelected && (
                             <svg
-                              className="h-3.5 w-3.5 text-accent-blue shrink-0"
+                              className="size-3.5 shrink-0 text-accent-blue"
                               fill="none"
                               viewBox="0 0 24 24"
                               stroke="currentColor"
@@ -198,10 +198,10 @@ export default function ProjectDetailCards({ projectStats, onOpenGuide }: Projec
       </div>
 
       {projectStats.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-12 text-center rounded-md border border-dashed border-border-default bg-surface-100/50 p-6">
-          <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-surface-200 text-text-muted">
+        <div className="flex flex-col items-center justify-center rounded-md border border-dashed border-border-default bg-surface-100/50 p-6 py-12 text-center">
+          <div className="mx-auto mb-2 flex size-10 items-center justify-center rounded-full bg-surface-200 text-text-muted">
             <svg
-              className="h-5 w-5 text-text-body-mid dark:text-text-muted"
+              className="size-5 text-text-body-mid dark:text-text-muted"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -222,10 +222,10 @@ export default function ProjectDetailCards({ projectStats, onOpenGuide }: Projec
           </p>
         </div>
       ) : filteredAndSortedProjects.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-8 text-center rounded-md border border-dashed border-border-default bg-surface-100/50 p-6">
-          <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-surface-200 text-text-muted">
+        <div className="flex flex-col items-center justify-center rounded-md border border-dashed border-border-default bg-surface-100/50 p-6 py-8 text-center">
+          <div className="mx-auto mb-2 flex size-10 items-center justify-center rounded-full bg-surface-200 text-text-muted">
             <svg
-              className="h-5 w-5 text-text-body-mid dark:text-text-muted"
+              className="size-5 text-text-body-mid dark:text-text-muted"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -291,15 +291,15 @@ export default function ProjectDetailCards({ projectStats, onOpenGuide }: Projec
             return (
               <div
                 key={project.name}
-                className="rounded-md bg-surface-100/60 dark:bg-surface-100/40 border border-border-default shadow-xs transition-all duration-150 overflow-hidden"
+                className="overflow-hidden rounded-md border border-border-default bg-surface-100/60 shadow-xs transition-all duration-150 dark:bg-surface-100/40"
               >
                 {/* Card Main Header */}
                 <div className="p-5">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-surface-100 dark:bg-surface-200 border border-border-default shrink-0">
+                      <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border-default bg-surface-100 dark:bg-surface-200">
                         <svg
-                          className="h-5 w-5 text-accent-blue"
+                          className="size-5 text-accent-blue"
                           fill="none"
                           viewBox="0 0 24 24"
                           stroke="currentColor"
@@ -318,33 +318,33 @@ export default function ProjectDetailCards({ projectStats, onOpenGuide }: Projec
                         </svg>
                       </div>
                       <div>
-                        <h4 className="text-base font-bold text-text-ink dark:text-text-on-primary flex items-center gap-2">
+                        <h4 className="flex items-center gap-2 text-base font-bold text-text-ink dark:text-text-on-primary">
                           <span>{project.name}</span>
                           <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold shrink-0 border ${speedBadge.color}`}
+                            className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${speedBadge.color}`}
                             title={speedBadge.tooltip}
                           >
                             {speedBadge.label}
                           </span>
                         </h4>
-                        <p className="text-xs text-text-body-mid dark:text-text-muted mt-0.5">
+                        <p className="mt-0.5 text-xs text-text-body-mid dark:text-text-muted">
                           {project.total} Tests executed across {project.uniqueFiles} spec files
                         </p>
                       </div>
                     </div>
 
                     {/* Pass Rate Badge */}
-                    <div className="flex items-center gap-3 shrink-0">
-                      <div className="flex flex-col justify-center h-10 text-right">
-                        <span className="text-[11px] font-medium leading-tight text-text-body-mid dark:text-text-muted block">
+                    <div className="flex shrink-0 items-center gap-3">
+                      <div className="flex h-10 flex-col justify-center text-right">
+                        <span className="block text-[11px] leading-tight font-medium text-text-body-mid dark:text-text-muted">
                           Pass Rate
                         </span>
-                        <span className="text-base font-extrabold leading-tight text-text-ink dark:text-text-on-primary block">
+                        <span className="block text-base leading-tight font-extrabold text-text-ink dark:text-text-on-primary">
                           {project.passRate}%
                         </span>
                       </div>
                       <div
-                        className={`flex h-10 min-w-14 items-center justify-center rounded-md px-3 font-bold text-sm ${passRateColor}`}
+                        className={`flex h-10 min-w-14 items-center justify-center rounded-md px-3 text-sm font-bold ${passRateColor}`}
                       >
                         {project.passed + project.flakyCount}/{project.total}
                       </div>
@@ -360,19 +360,19 @@ export default function ProjectDetailCards({ projectStats, onOpenGuide }: Projec
                   </div>
 
                   {/* Status & Performance Metrics Pills Grid */}
-                  <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6 text-xs">
+                  <div className="mt-4 grid grid-cols-2 gap-2 text-xs sm:grid-cols-3 lg:grid-cols-6">
                     {/* Status Breakdown Pills */}
-                    <div className="rounded-md bg-canvas dark:bg-canvas border border-border-default px-3 py-2 shadow-2xs flex flex-col justify-between">
-                      <span className="text-[10px] font-semibold text-text-muted uppercase block">
+                    <div className="flex flex-col justify-between rounded-md border border-border-default bg-canvas px-3 py-2 shadow-2xs dark:bg-canvas">
+                      <span className="block text-[10px] font-semibold text-text-muted uppercase">
                         Status Breakdown
                       </span>
-                      <div className="mt-1 space-y-0.5 font-medium leading-tight">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-success-600 dark:text-success-500 font-bold">
+                      <div className="mt-1 space-y-0.5 leading-tight font-medium">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-bold text-success-600 dark:text-success-500">
                             {project.passed} Passed
                           </span>
                           {project.flakyCount > 0 && (
-                            <span className="text-warning-600 dark:text-warning-500 font-bold">
+                            <span className="font-bold text-warning-600 dark:text-warning-500">
                               • {project.flakyCount} Flaky
                             </span>
                           )}
@@ -380,26 +380,26 @@ export default function ProjectDetailCards({ projectStats, onOpenGuide }: Projec
                             <span className="text-text-muted">• {project.skipped} Skipped</span>
                           )}
                         </div>
-                        <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                           {project.failed === 0 &&
                           project.timedOut === 0 &&
                           project.interrupted === 0 ? (
-                            <span className="text-text-muted text-[11px]">0 Failures</span>
+                            <span className="text-[11px] text-text-muted">0 Failures</span>
                           ) : (
                             <>
                               {project.failed > 0 && (
-                                <span className="text-red-700 dark:text-red-400 font-bold">
+                                <span className="font-bold text-red-700 dark:text-red-400">
                                   {project.failed} Failed
                                 </span>
                               )}
                               {project.timedOut > 0 && (
-                                <span className="text-rose-800 dark:text-rose-300 font-bold">
+                                <span className="font-bold text-rose-800 dark:text-rose-300">
                                   {project.failed > 0 ? '• ' : ''}
                                   {project.timedOut} Timed Out
                                 </span>
                               )}
                               {project.interrupted > 0 && (
-                                <span className="text-orange-800 dark:text-orange-300 font-bold">
+                                <span className="font-bold text-orange-800 dark:text-orange-300">
                                   {project.failed > 0 || project.timedOut > 0 ? '• ' : ''}
                                   {project.interrupted} Interrupted
                                 </span>
@@ -411,56 +411,56 @@ export default function ProjectDetailCards({ projectStats, onOpenGuide }: Projec
                     </div>
 
                     {/* Duration & Latency */}
-                    <div className="rounded-md bg-canvas dark:bg-canvas border border-border-default px-3 py-2 shadow-2xs flex flex-col justify-between">
-                      <span className="text-[10px] font-semibold text-text-muted uppercase block">
+                    <div className="flex flex-col justify-between rounded-md border border-border-default bg-canvas px-3 py-2 shadow-2xs dark:bg-canvas">
+                      <span className="block text-[10px] font-semibold text-text-muted uppercase">
                         Total Duration
                       </span>
                       <div className="mt-1">
-                        <span className="font-bold text-text-ink dark:text-text-on-primary block leading-tight">
+                        <span className="block leading-tight font-bold text-text-ink dark:text-text-on-primary">
                           {formatDuration(project.totalDuration)}
                         </span>
-                        <span className="text-[11px] text-text-muted block leading-tight mt-0.5">
+                        <span className="mt-0.5 block text-[11px] leading-tight text-text-muted">
                           Cumulative
                         </span>
                       </div>
                     </div>
 
-                    <div className="rounded-md bg-canvas dark:bg-canvas border border-border-default px-3 py-2 shadow-2xs flex flex-col justify-between">
-                      <span className="text-[10px] font-semibold text-text-muted uppercase block">
+                    <div className="flex flex-col justify-between rounded-md border border-border-default bg-canvas px-3 py-2 shadow-2xs dark:bg-canvas">
+                      <span className="block text-[10px] font-semibold text-text-muted uppercase">
                         Avg / Test
                       </span>
                       <div className="mt-1">
-                        <span className="font-bold text-text-ink dark:text-text-on-primary block leading-tight">
+                        <span className="block leading-tight font-bold text-text-ink dark:text-text-on-primary">
                           {formatDuration(project.avgDuration)}
                         </span>
-                        <span className="text-[11px] text-text-muted block leading-tight mt-0.5">
+                        <span className="mt-0.5 block text-[11px] leading-tight text-text-muted">
                           Per executed
                         </span>
                       </div>
                     </div>
 
-                    <div className="rounded-md bg-canvas dark:bg-canvas border border-border-default px-3 py-2 shadow-2xs flex flex-col justify-between">
-                      <span className="text-[10px] font-semibold text-text-muted uppercase block">
+                    <div className="flex flex-col justify-between rounded-md border border-border-default bg-canvas px-3 py-2 shadow-2xs dark:bg-canvas">
+                      <span className="block text-[10px] font-semibold text-text-muted uppercase">
                         P95 Latency
                       </span>
                       <div className="mt-1">
-                        <span className="font-bold text-text-ink dark:text-text-on-primary block leading-tight">
+                        <span className="block leading-tight font-bold text-text-ink dark:text-text-on-primary">
                           {formatDuration(project.p95Duration)}
                         </span>
-                        <span className="text-[11px] text-text-muted block leading-tight mt-0.5">
+                        <span className="mt-0.5 block text-[11px] leading-tight text-text-muted">
                           95th percentile
                         </span>
                       </div>
                     </div>
 
                     {/* Flakiness */}
-                    <div className="rounded-md bg-canvas dark:bg-canvas border border-border-default px-3 py-2 shadow-2xs flex flex-col justify-between">
-                      <span className="text-[10px] font-semibold text-text-muted uppercase block">
+                    <div className="flex flex-col justify-between rounded-md border border-border-default bg-canvas px-3 py-2 shadow-2xs dark:bg-canvas">
+                      <span className="block text-[10px] font-semibold text-text-muted uppercase">
                         Flaky / Retries
                       </span>
                       <div className="mt-1">
                         <span
-                          className={`font-bold block leading-tight ${
+                          className={`block leading-tight font-bold ${
                             project.flakyCount > 0
                               ? 'text-warning-600 dark:text-warning-500'
                               : 'text-text-ink dark:text-text-on-primary'
@@ -468,22 +468,22 @@ export default function ProjectDetailCards({ projectStats, onOpenGuide }: Projec
                         >
                           {project.flakyCount} Flaky
                         </span>
-                        <span className="text-[11px] text-text-muted block leading-tight mt-0.5">
+                        <span className="mt-0.5 block text-[11px] leading-tight text-text-muted">
                           {project.flakyRate}% Flaky Rate
                         </span>
                       </div>
                     </div>
 
                     {/* Scope & Tags */}
-                    <div className="rounded-md bg-canvas dark:bg-canvas border border-border-default px-3 py-2 shadow-2xs flex flex-col justify-between">
-                      <span className="text-[10px] font-semibold text-text-muted uppercase block">
+                    <div className="flex flex-col justify-between rounded-md border border-border-default bg-canvas px-3 py-2 shadow-2xs dark:bg-canvas">
+                      <span className="block text-[10px] font-semibold text-text-muted uppercase">
                         Scope & Tags
                       </span>
                       <div className="mt-1">
-                        <span className="font-bold text-text-ink dark:text-text-on-primary block leading-tight">
+                        <span className="block leading-tight font-bold text-text-ink dark:text-text-on-primary">
                           {project.uniqueFiles} {project.uniqueFiles === 1 ? 'File' : 'Files'}
                         </span>
-                        <span className="text-[11px] text-text-muted block leading-tight mt-0.5">
+                        <span className="mt-0.5 block text-[11px] leading-tight text-text-muted">
                           {project.uniqueTagsCount} {project.uniqueTagsCount === 1 ? 'Tag' : 'Tags'}
                         </span>
                       </div>
@@ -496,10 +496,10 @@ export default function ProjectDetailCards({ projectStats, onOpenGuide }: Projec
                       <button
                         type="button"
                         onClick={() => toggleExpand(project.name)}
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent-blue hover:text-accent-blue/80 transition-colors cursor-pointer"
+                        className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-accent-blue transition-colors hover:text-accent-blue/80"
                       >
                         <svg
-                          className={`h-4 w-4 transition-transform duration-200 ${
+                          className={`size-4 transition-transform duration-200 ${
                             isExpanded ? 'rotate-180' : ''
                           }`}
                           fill="none"
@@ -521,8 +521,8 @@ export default function ProjectDetailCards({ projectStats, onOpenGuide }: Projec
 
                 {/* Expandable Failure Cases Container */}
                 {isExpanded && failingOrSlowCases.length > 0 && (
-                  <div className="bg-canvas border-t border-border-default p-4 space-y-3">
-                    <h5 className="text-xs font-bold uppercase tracking-wider text-text-muted mb-2">
+                  <div className="space-y-3 border-t border-border-default bg-canvas p-4">
+                    <h5 className="mb-2 text-xs font-bold tracking-wider text-text-muted uppercase">
                       Failed / Timed Out Cases in {project.name}
                     </h5>
                     <div className="space-y-2">

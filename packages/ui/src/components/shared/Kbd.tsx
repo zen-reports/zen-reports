@@ -146,7 +146,7 @@ export const Kbd: React.FC<KbdProps> = ({
   return (
     <kbd
       title={title}
-      className={`inline-flex items-center justify-center gap-1 rounded font-mono font-medium leading-none select-none shrink-0 ${sizeClasses} ${variantClasses} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center gap-1 rounded font-mono leading-none font-medium select-none ${sizeClasses} ${variantClasses} ${className}`}
       {...rest}
     >
       {showKeyboardIcon && (

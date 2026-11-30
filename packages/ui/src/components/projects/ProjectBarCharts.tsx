@@ -29,7 +29,7 @@ const renderProjectSummaryTooltip = (props: TooltipContentProps) => {
   if (!active || !payload || payload.length === 0) return null;
   return (
     <div className="p-2.5 text-text-ink dark:text-text-on-primary">
-      <div className="font-bold text-xs mb-1.5 border-b border-border-default pb-1">{label}</div>
+      <div className="mb-1.5 border-b border-border-default pb-1 text-xs font-bold">{label}</div>
       <div className="space-y-1 text-xs">
         {payload.map((entry) => {
           const val = Number(entry.value);
@@ -41,10 +41,10 @@ const renderProjectSummaryTooltip = (props: TooltipContentProps) => {
               className="flex items-center justify-between gap-4 font-medium"
             >
               <span className="flex items-center gap-1.5 text-text-ink dark:text-text-on-primary">
-                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: seriesColor }} />
+                <span className="size-2 rounded-full" style={{ backgroundColor: seriesColor }} />
                 {entry.name}:
               </span>
-              <span className="font-bold tabular-nums text-text-ink dark:text-text-on-primary">
+              <span className="font-bold text-text-ink tabular-nums dark:text-text-on-primary">
                 {val}
               </span>
             </div>
@@ -96,22 +96,22 @@ export default function ProjectBarCharts({
   const chartHeight = Math.max(300, projectStats.length * 40 + 80);
 
   return (
-    <div className="rounded-md bg-surface-50 border border-border-default p-5 shadow-xs flex flex-col justify-between">
+    <div className="flex flex-col justify-between rounded-md border border-border-default bg-surface-50 p-5 shadow-xs">
       <div className="mb-3">
         <div className="flex items-center gap-2.5">
           <h3 className="text-lg font-semibold text-text-ink dark:text-text-on-primary">{title}</h3>
           <LearnMoreButton onClick={onOpenGuide} />
         </div>
-        <p className="text-xs text-text-body-mid dark:text-text-muted mt-0.5">
+        <p className="mt-0.5 text-xs text-text-body-mid dark:text-text-muted">
           Stacked status breakdown across project profiles
         </p>
       </div>
 
       {projectStats.length === 0 ? (
-        <div className="flex h-75 flex-col items-center justify-center text-center rounded-md border border-dashed border-border-default bg-surface-100/50 p-6">
-          <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-surface-200 text-text-muted">
+        <div className="flex h-75 flex-col items-center justify-center rounded-md border border-dashed border-border-default bg-surface-100/50 p-6 text-center">
+          <div className="mx-auto mb-2 flex size-10 items-center justify-center rounded-full bg-surface-200 text-text-muted">
             <svg
-              className="h-5 w-5 text-text-body-mid dark:text-text-muted"
+              className="size-5 text-text-body-mid dark:text-text-muted"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"

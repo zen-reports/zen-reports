@@ -126,7 +126,7 @@ export function HistoryFileSection({
         header: 'Spec File',
         cell: (f) => (
           <div
-            className="max-w-xs sm:max-w-md overflow-hidden text-ellipsis whitespace-nowrap font-medium text-text-ink dark:text-text-on-primary"
+            className="max-w-xs truncate font-medium text-text-ink sm:max-w-md dark:text-text-on-primary"
             title={f.file}
           >
             {truncateFileName(f.file)}
@@ -220,7 +220,7 @@ export function HistoryFileSection({
 
   return (
     <section className={sectionClass}>
-      <div className="pb-3 border-b border-border-default">
+      <div className="border-b border-border-default pb-3">
         <div className="flex items-center gap-3">
           <h2 className={headingClass}>File Execution History</h2>
           <LearnMoreButton onClick={onOpenGuide} />
@@ -231,7 +231,7 @@ export function HistoryFileSection({
       </div>
 
       {rawFiles.length > 0 && (
-        <div className="pt-3 pb-3 border-b border-border-default flex flex-col gap-3">
+        <div className="flex flex-col gap-3 border-b border-border-default py-3">
           <DateFilterControl
             onFilterChange={(range) => {
               setFileFilterRange(range);
@@ -239,7 +239,7 @@ export function HistoryFileSection({
             }}
             availableTimestamps={availableTimestamps}
           />
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <SearchInput
               value={fileNameSearchTerm}
               onChange={(val) => {

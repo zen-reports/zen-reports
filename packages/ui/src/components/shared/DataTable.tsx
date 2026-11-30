@@ -66,11 +66,11 @@ export function ExportCsvButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`inline-flex items-center gap-1.5 rounded-md border border-border-default bg-surface-100 px-2.5 py-1.5 text-xs font-semibold text-text-body-mid shadow-xs transition-all hover:border-accent-blue hover:text-accent-blue disabled:opacity-50 disabled:cursor-not-allowed dark:border-border-default dark:bg-surface-100 dark:text-text-body-mid dark:hover:border-accent-blue dark:hover:text-accent-blue cursor-pointer shrink-0 ${className}`}
+      className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-border-default bg-surface-100 px-2.5 py-1.5 text-xs font-semibold text-text-body-mid shadow-xs transition-all hover:border-accent-blue hover:text-accent-blue disabled:cursor-not-allowed disabled:opacity-50 dark:border-border-default dark:bg-surface-100 dark:text-text-body-mid dark:hover:border-accent-blue dark:hover:text-accent-blue ${className}`}
       title={title ?? (count != null ? `Export ${count} record(s) to CSV` : 'Export to CSV')}
     >
       <svg
-        className="h-3.5 w-3.5"
+        className="size-3.5"
         fill="none"
         viewBox="0 0 24 24"
         stroke="currentColor"
@@ -168,7 +168,7 @@ export function DataTable<T>({
                   key={getRowKey(item, index)}
                   onMouseEnter={() => onRowMouseEnter?.(item, index)}
                   onMouseLeave={() => onRowMouseLeave?.(item, index)}
-                  className={`border-b border-border-default hover:bg-surface-100/60 dark:hover:bg-surface-200/40 transition-colors ${rowCustomClass}`}
+                  className={`border-b border-border-default transition-colors hover:bg-surface-100/60 dark:hover:bg-surface-200/40 ${rowCustomClass}`}
                 >
                   {columns.map((col) => {
                     const alignClass =

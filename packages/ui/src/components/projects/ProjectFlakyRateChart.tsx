@@ -35,7 +35,7 @@ const renderTooltip = (props: TooltipContentProps) => {
 
   return (
     <div className="p-3 text-text-ink dark:text-text-on-primary">
-      <div className="font-bold text-xs mb-1 border-b border-border-default pb-1">{label}</div>
+      <div className="mb-1 border-b border-border-default pb-1 text-xs font-bold">{label}</div>
       <div className="space-y-1 text-xs">
         <div className="flex justify-between gap-4">
           <span className="text-text-body-mid dark:text-text-muted">Executed Tests:</span>
@@ -44,18 +44,18 @@ const renderTooltip = (props: TooltipContentProps) => {
         <div className="flex justify-between gap-4">
           <span className="flex items-center gap-1.5 text-warning-600 dark:text-warning-500">
             <span
-              className="h-2 w-2 rounded-full"
+              className="size-2 rounded-full"
               style={{ backgroundColor: 'var(--color-status-chart-flaky)' }}
             />
             Flaky Test Cases:
           </span>
-          <span className="font-bold tabular-nums text-warning-600 dark:text-warning-500">
+          <span className="font-bold text-warning-600 tabular-nums dark:text-warning-500">
             {data['Flaky Tests']}
           </span>
         </div>
-        <div className="flex justify-between gap-4 pt-1 border-t border-border-default font-semibold">
+        <div className="flex justify-between gap-4 border-t border-border-default pt-1 font-semibold">
           <span className="text-warning-600 dark:text-warning-500">Flakiness Rate:</span>
-          <span className="font-bold tabular-nums text-warning-600 dark:text-warning-500">
+          <span className="font-bold text-warning-600 tabular-nums dark:text-warning-500">
             {data['Flaky Rate (%)']}%
           </span>
         </div>
@@ -115,22 +115,22 @@ export default function ProjectFlakyRateChart({
   );
 
   return (
-    <div className="rounded-md bg-surface-50 border border-border-default p-5 shadow-xs flex flex-col justify-between">
+    <div className="flex flex-col justify-between rounded-md border border-border-default bg-surface-50 p-5 shadow-xs">
       <div className="mb-3">
         <div className="flex items-center gap-2">
           <h3 className="text-lg font-bold text-text-ink dark:text-text-on-primary">{title}</h3>
           {onOpenGuide && <LearnMoreButton onClick={onOpenGuide} />}
         </div>
-        <p className="text-xs text-text-body-mid dark:text-text-muted mt-0.5">
+        <p className="mt-0.5 text-xs text-text-body-mid dark:text-text-muted">
           Cross-project comparison of unstable/flaky test occurrences and retry dependency
         </p>
       </div>
 
       {!hasFlakyData ? (
         <div className="flex h-75 flex-col items-center justify-center rounded-md border border-dashed border-border-default bg-surface-100/50 p-6 text-center">
-          <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-surface-200 text-text-muted">
+          <div className="mx-auto mb-2 flex size-10 items-center justify-center rounded-full bg-surface-200 text-text-muted">
             <svg
-              className="h-5 w-5 text-text-body-mid dark:text-text-muted"
+              className="size-5 text-text-body-mid dark:text-text-muted"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"

@@ -37,9 +37,9 @@ export function TestStdOutput({ stdout, stderr, previewItems, onOpenPreview }: T
     return (
       <div className="mb-4">
         {/* Header Strip */}
-        <div className="flex items-center gap-2 mb-2">
-          <h5 className={`text-xs font-bold uppercase tracking-wider ${badgeClasses}`}>{title}</h5>
-          <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-full bg-surface-200 dark:bg-surface-200/50 text-text-body-mid">
+        <div className="mb-2 flex items-center gap-2">
+          <h5 className={`text-xs font-bold tracking-wider uppercase ${badgeClasses}`}>{title}</h5>
+          <span className="rounded-full bg-surface-200 px-2 py-0.5 font-mono text-[11px] font-medium text-text-body-mid dark:bg-surface-200/50">
             {isLong
               ? `showing 2 of ${lines.length} lines`
               : `${lines.length} ${lines.length === 1 ? 'line' : 'lines'}`}
@@ -47,8 +47,8 @@ export function TestStdOutput({ stdout, stderr, previewItems, onOpenPreview }: T
         </div>
 
         {/* Code Snippet Box */}
-        <div className={`rounded-md ${bgClasses} ${borderClasses} border overflow-hidden`}>
-          <pre className={`p-3 text-xs font-mono leading-relaxed ${textClasses} overflow-x-auto`}>
+        <div className={`rounded-md ${bgClasses} ${borderClasses} overflow-hidden border`}>
+          <pre className={`p-3 font-mono text-xs leading-relaxed ${textClasses} overflow-x-auto`}>
             {previewLines.join('\n')}
           </pre>
         </div>
@@ -58,10 +58,10 @@ export function TestStdOutput({ stdout, stderr, previewItems, onOpenPreview }: T
           <button
             type="button"
             onClick={() => handleOpenLog(type)}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-accent-blue hover:text-accent-blue/80 hover:underline cursor-pointer"
+            className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-accent-blue hover:text-accent-blue/80 hover:underline"
           >
             <svg
-              className="h-3.5 w-3.5"
+              className="size-3.5"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"

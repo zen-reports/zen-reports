@@ -60,17 +60,17 @@ const renderCategoryTooltip = (props: TooltipContentProps, viewMode: 'percent' |
 
   return (
     <div className="p-2.5 text-text-ink dark:text-text-on-primary">
-      {runName && <div className="font-bold text-xs">{runName}</div>}
+      {runName && <div className="text-xs font-bold">{runName}</div>}
       <div
-        className={`text-[11px] text-text-body-mid dark:text-text-muted mb-1.5 ${
-          runName ? 'mt-0.5' : 'font-bold text-xs'
+        className={`mb-1.5 text-[11px] text-text-body-mid dark:text-text-muted ${
+          runName ? 'mt-0.5' : 'text-xs font-bold'
         }`}
       >
         {dateLine}
         {timeLine ? ` · ${timeLine}` : ''}
       </div>
       {!hasStepData ? (
-        <div className="text-xs italic text-text-body-mid dark:text-text-muted py-1">
+        <div className="py-1 text-xs text-text-body-mid italic dark:text-text-muted">
           No step category data recorded for this run
         </div>
       ) : (
@@ -86,10 +86,10 @@ const renderCategoryTooltip = (props: TooltipContentProps, viewMode: 'percent' |
                 className="flex items-center justify-between gap-4 font-medium"
               >
                 <span className="flex items-center gap-1.5 text-text-ink dark:text-text-on-primary">
-                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: color }} />
+                  <span className="size-2 rounded-full" style={{ backgroundColor: color }} />
                   {entry.name}:
                 </span>
-                <span className="font-bold tabular-nums text-text-ink dark:text-text-on-primary">
+                <span className="font-bold text-text-ink tabular-nums dark:text-text-on-primary">
                   {formattedVal}
                 </span>
               </div>
@@ -196,11 +196,11 @@ export function StepCategoryChart({
                       key={cat.key}
                       type="button"
                       onClick={() => handleLegendClick(cat.label)}
-                      className="inline-flex items-center gap-1.5 cursor-pointer select-none font-medium transition-opacity"
+                      className="inline-flex cursor-pointer items-center gap-1.5 font-medium transition-opacity select-none"
                       title={isHidden ? `Show ${cat.label}` : `Hide ${cat.label}`}
                     >
                       <span
-                        className={`h-2.5 w-2.5 rounded-xs shrink-0 transition-opacity ${
+                        className={`size-2.5 shrink-0 rounded-xs transition-opacity ${
                           isHidden ? 'opacity-30' : 'opacity-100'
                         }`}
                         style={{ backgroundColor: cat.color }}
@@ -208,8 +208,8 @@ export function StepCategoryChart({
                       <span
                         className={
                           isHidden
-                            ? 'line-through text-text-body-mid/40 dark:text-text-muted/40'
-                            : 'text-text-body-mid dark:text-text-muted hover:text-text-ink dark:hover:text-text-on-primary'
+                            ? 'text-text-body-mid/40 line-through dark:text-text-muted/40'
+                            : 'text-text-body-mid hover:text-text-ink dark:text-text-muted dark:hover:text-text-on-primary'
                         }
                       >
                         {cat.label}

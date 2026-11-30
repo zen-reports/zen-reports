@@ -138,7 +138,7 @@ export default function FlakyTestsTableSection({
         header: 'Failed Runs',
         align: 'right',
         cell: (row) => (
-          <span className={row.failed_runs > 0 ? 'text-red-700 dark:text-red-400 font-bold' : ''}>
+          <span className={row.failed_runs > 0 ? 'font-bold text-red-700 dark:text-red-400' : ''}>
             {row.failed_runs}
           </span>
         ),
@@ -151,7 +151,7 @@ export default function FlakyTestsTableSection({
         cell: (row) => (
           <span
             className={
-              row.passed_runs > 0 ? 'text-success-600 dark:text-success-500 font-bold' : ''
+              row.passed_runs > 0 ? 'font-bold text-success-600 dark:text-success-500' : ''
             }
           >
             {row.passed_runs}
@@ -166,7 +166,7 @@ export default function FlakyTestsTableSection({
         cell: (row) => (
           <span
             className={
-              row.recovered_by_retry > 0 ? 'text-warning-600 dark:text-warning-500 font-bold' : ''
+              row.recovered_by_retry > 0 ? 'font-bold text-warning-600 dark:text-warning-500' : ''
             }
           >
             {row.recovered_by_retry}
@@ -188,7 +188,7 @@ export default function FlakyTestsTableSection({
 
   return (
     <section className={sectionClass}>
-      <div className="pb-3 border-b border-border-default">
+      <div className="border-b border-border-default pb-3">
         <div className="flex items-center gap-2">
           <h2 className={headingClass}>Flaky tests</h2>
           <LearnMoreButton onClick={onOpenGuide} />
@@ -199,7 +199,7 @@ export default function FlakyTestsTableSection({
       </div>
 
       {flaky.length > 0 && (
-        <div className="pt-3 pb-3 border-b border-border-default/50 flex flex-col gap-3">
+        <div className="flex flex-col gap-3 border-b border-border-default/50 py-3">
           <DateFilterControl
             onFilterChange={(range) => {
               setFlakyFilterRange(range);
@@ -207,7 +207,7 @@ export default function FlakyTestsTableSection({
             }}
             availableTimestamps={availableTimestamps}
           />
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <SearchInput
               value={flakySearchTerm}
               onChange={(val) => {

@@ -20,7 +20,7 @@ export function PassRateBadge({ passRate, className = '' }: PassRateBadgeProps) 
         : 'bg-red-50 text-red-700 ring-1 ring-red-600/20 dark:bg-red-500/20 dark:text-red-400 dark:ring-1 dark:ring-red-500/40';
 
   return (
-    <span className={`inline-block px-2 py-0.5 rounded font-bold ${colorClass} ${className}`}>
+    <span className={`inline-block rounded px-2 py-0.5 font-bold ${colorClass} ${className}`}>
       {passRate}%
     </span>
   );

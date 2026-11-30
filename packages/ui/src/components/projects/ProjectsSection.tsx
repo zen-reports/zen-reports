@@ -41,7 +41,7 @@ export default function ProjectsSection({ suites }: ProjectsSectionProps) {
       <ProjectsOverviewCards kpis={executiveKPIs} />
 
       {/* 2. Visual Charts 2x2 Grid */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 items-stretch">
+      <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
         <ProjectBarCharts
           suites={suites}
           title="Status Breakdown by Project"

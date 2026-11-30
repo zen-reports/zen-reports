@@ -122,7 +122,7 @@ export default function BaseModal({
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto"
+      className="fixed inset-0 z-100 flex items-center justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-xs"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           onClose();
@@ -132,14 +132,14 @@ export default function BaseModal({
       <div
         ref={modalBoxRef}
         tabIndex={-1}
-        className={`relative w-full ${maxWidthClass} ${maxHeightClass} flex flex-col rounded-lg border border-border-default bg-canvas p-5 shadow-2xl overflow-hidden focus:outline-hidden`}
+        className={`relative w-full ${maxWidthClass} ${maxHeightClass} flex flex-col overflow-hidden rounded-lg border border-border-default bg-canvas p-5 shadow-2xl focus:outline-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="flex items-center justify-between border-b border-border-default pb-3.5 mb-4 shrink-0">
+        <div className="mb-4 flex shrink-0 items-center justify-between border-b border-border-default pb-3.5">
           <div className="min-w-0 pr-4">
             {typeof title === 'string' ? (
-              <h3 className="text-base font-bold text-text-ink dark:text-text-on-primary truncate">
+              <h3 className="truncate text-base font-bold text-text-ink dark:text-text-on-primary">
                 {title}
               </h3>
             ) : (
@@ -152,16 +152,16 @@ export default function BaseModal({
             )}
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex shrink-0 items-center gap-2">
             {headerActions}
             <button
               type="button"
               onClick={onClose}
-              className="rounded-md p-1.5 text-text-body-mid hover:bg-surface-100 hover:text-text-ink dark:text-text-muted dark:hover:bg-surface-200/50 dark:hover:text-text-on-primary transition-colors cursor-pointer"
+              className="cursor-pointer rounded-md p-1.5 text-text-body-mid transition-colors hover:bg-surface-100 hover:text-text-ink dark:text-text-muted dark:hover:bg-surface-200/50 dark:hover:text-text-on-primary"
               title="Close modal"
             >
               <svg
-                className="h-5 w-5"
+                className="size-5"
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
@@ -174,11 +174,11 @@ export default function BaseModal({
         </div>
 
         {/* Modal Body */}
-        <div className="flex-1 min-h-0 overflow-y-auto p-0.5 -m-0.5">{children}</div>
+        <div className="-m-0.5 min-h-0 flex-1 overflow-y-auto p-0.5">{children}</div>
 
         {/* Modal Footer (if provided) */}
         {footerActions && (
-          <div className="flex items-center justify-end border-t border-border-default pt-3.5 mt-4 shrink-0">
+          <div className="mt-4 flex shrink-0 items-center justify-end border-t border-border-default pt-3.5">
             {footerActions}
           </div>
         )}
@@ -187,7 +187,7 @@ export default function BaseModal({
         {shortcuts && shortcuts.length > 0 && (
           <div
             aria-label="Keyboard shortcuts"
-            className="hidden sm:flex items-center gap-2.5 pt-3 mt-3 border-t border-border-default/60 text-[11px] text-text-muted shrink-0 select-none"
+            className="mt-3 hidden shrink-0 items-center gap-2.5 border-t border-border-default/60 pt-3 text-[11px] text-text-muted select-none sm:flex"
           >
             {effectiveShortcuts.map((sc, index) => {
               const keys = Array.isArray(sc.keyDesc) ? sc.keyDesc : [sc.keyDesc];
@@ -197,12 +197,12 @@ export default function BaseModal({
                   key={`${keys.join('-')}-${sc.label}`}
                   className="inline-flex items-center gap-1.5"
                 >
-                  {index > 0 && <span className="text-text-muted/40 mr-1">·</span>}
+                  {index > 0 && <span className="mr-1 text-text-muted/40">·</span>}
                   <span className="inline-flex items-center gap-1">
                     {keys.map((k, kIdx) => (
                       <React.Fragment key={k}>
                         {kIdx > 0 && (
-                          <span className="text-[10px] text-text-muted/60 mx-0.5">/</span>
+                          <span className="mx-0.5 text-[10px] text-text-muted/60">/</span>
                         )}
                         <Kbd size="sm">{k}</Kbd>
                       </React.Fragment>

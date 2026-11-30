@@ -58,10 +58,10 @@ export default function BackToTopButton({ threshold = 200, activeTab }: BackToTo
       onClick={scrollToTop}
       aria-label="Return to top"
       title="Return to top (r)"
-      className="fixed bottom-3 right-6 z-50 flex h-9 w-9 items-center justify-center rounded-full bg-accent-blue text-text-on-primary dark:text-surface-950 border border-accent-blue/30 shadow-xl ring-2 ring-canvas/50 transition-all duration-200 hover:scale-110 hover:bg-accent-blue/90 hover:shadow-2xl active:scale-95 cursor-pointer"
+      className="fixed right-6 bottom-3 z-50 flex size-9 cursor-pointer items-center justify-center rounded-full border border-accent-blue/30 bg-accent-blue text-text-on-primary shadow-xl ring-2 ring-canvas/50 transition-all duration-200 hover:scale-110 hover:bg-accent-blue/90 hover:shadow-2xl active:scale-95 dark:text-surface-950"
     >
       <svg
-        className="h-4 w-4"
+        className="size-4"
         fill="none"
         viewBox="0 0 24 24"
         stroke="currentColor"

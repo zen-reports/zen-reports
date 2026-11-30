@@ -290,7 +290,7 @@ export default function SuitesSection({ suites }: SuitesSectionProps) {
       <h1 className="sr-only">Test Suites</h1>
 
       {/* Quick Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatCard
           label="Files"
           value={suites.length}
@@ -312,14 +312,14 @@ export default function SuitesSection({ suites }: SuitesSectionProps) {
 
       {/* Filter & Command Bar Container */}
       {suites.length > 0 && (
-        <div className="mt-6 mb-6 rounded-lg border border-border-default bg-surface-50 p-3 shadow-xs">
+        <div className="my-6 rounded-lg border border-border-default bg-surface-50 p-3 shadow-xs">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             {/* Left: Search Bar */}
             <SearchInput
               value={fileSearchTerm}
               onChange={setFileSearchTerm}
               placeholder="Search test suites by test title, file name, or path..."
-              className="w-full sm:w-80 md:w-96 shrink-0"
+              className="w-full shrink-0 sm:w-80 md:w-96"
             />
 
             {/* Right: Dropdown Filters & Reset Button */}
@@ -332,7 +332,7 @@ export default function SuitesSection({ suites }: SuitesSectionProps) {
                 getDisplayValue={() => 'Status'}
                 icon={
                   <svg
-                    className="h-4 w-4"
+                    className="size-4"
                     fill="none"
                     viewBox="0 0 24 24"
                     stroke="currentColor"
@@ -354,7 +354,7 @@ export default function SuitesSection({ suites }: SuitesSectionProps) {
                 getDisplayValue={() => 'Project'}
                 icon={
                   <svg
-                    className="h-4 w-4"
+                    className="size-4"
                     fill="none"
                     viewBox="0 0 24 24"
                     stroke="currentColor"
@@ -379,7 +379,7 @@ export default function SuitesSection({ suites }: SuitesSectionProps) {
                   getDisplayValue={() => 'Tags'}
                   icon={
                     <svg
-                      className="h-4 w-4"
+                      className="size-4"
                       fill="none"
                       viewBox="0 0 24 24"
                       stroke="currentColor"
@@ -397,10 +397,10 @@ export default function SuitesSection({ suites }: SuitesSectionProps) {
                 <button
                   type="button"
                   onClick={() => setIsTagModalOpen(true)}
-                  className="h-9 inline-flex items-center gap-2 rounded-md border border-border-default bg-surface-100 px-3.5 text-xs font-semibold text-text-body-mid shadow-xs transition-all duration-200 hover:border-primary-500 hover:text-text-ink dark:border-border-default dark:bg-surface-100 dark:text-text-body-mid dark:hover:border-primary-400 dark:hover:text-text-on-primary cursor-pointer"
+                  className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border border-border-default bg-surface-100 px-3.5 text-xs font-semibold text-text-body-mid shadow-xs transition-all duration-200 hover:border-border-active hover:text-text-ink dark:border-border-default dark:bg-surface-100 dark:text-text-body-mid dark:hover:text-text-on-primary"
                 >
                   <svg
-                    className="h-4 w-4 shrink-0"
+                    className="size-4 shrink-0"
                     fill="none"
                     viewBox="0 0 24 24"
                     stroke="currentColor"
@@ -420,10 +420,10 @@ export default function SuitesSection({ suites }: SuitesSectionProps) {
                 <button
                   type="button"
                   onClick={handleResetFilters}
-                  className="h-9 inline-flex items-center gap-2 rounded-md border border-border-default bg-surface-100 px-3.5 text-xs font-semibold text-text-body-mid shadow-xs transition-all duration-200 hover:border-primary-500 hover:text-text-ink dark:border-border-default dark:bg-surface-100 dark:text-text-body-mid dark:hover:border-primary-400 dark:hover:text-text-on-primary cursor-pointer"
+                  className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border border-border-default bg-surface-100 px-3.5 text-xs font-semibold text-text-body-mid shadow-xs transition-all duration-200 hover:border-border-active hover:text-text-ink dark:border-border-default dark:bg-surface-100 dark:text-text-body-mid dark:hover:text-text-on-primary"
                 >
                   <svg
-                    className="h-4 w-4 text-text-muted"
+                    className="size-4 text-text-muted"
                     fill="none"
                     viewBox="0 0 24 24"
                     stroke="currentColor"
@@ -458,15 +458,15 @@ export default function SuitesSection({ suites }: SuitesSectionProps) {
                     top-level suite{filteredSuites.length > 1 ? 's' : ''}
                   </span>
 
-                  <div className="inline-flex items-center rounded-lg border border-border-default bg-surface-100 p-0.5 shadow-2xs shrink-0">
+                  <div className="inline-flex shrink-0 items-center rounded-lg border border-border-default bg-surface-100 p-0.5 shadow-2xs">
                     <button
                       type="button"
                       disabled={isAllExpanded}
                       onClick={handleExpandAll}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+                      className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
                         isAllExpanded
-                          ? 'opacity-40 cursor-not-allowed text-text-body-mid'
-                          : 'text-text-body-mid hover:text-text-ink hover:bg-surface-200/50 dark:hover:text-text-on-primary cursor-pointer'
+                          ? 'cursor-not-allowed text-text-body-mid opacity-40'
+                          : 'cursor-pointer text-text-body-mid hover:bg-surface-200/50 hover:text-text-ink dark:hover:text-text-on-primary'
                       }`}
                       title={
                         isAllExpanded
@@ -475,7 +475,7 @@ export default function SuitesSection({ suites }: SuitesSectionProps) {
                       }
                     >
                       <svg
-                        className="h-3.5 w-3.5"
+                        className="size-3.5"
                         fill="none"
                         viewBox="0 0 24 24"
                         stroke="currentColor"
@@ -493,10 +493,10 @@ export default function SuitesSection({ suites }: SuitesSectionProps) {
                       type="button"
                       disabled={!isAnyExpanded}
                       onClick={handleCollapseAll}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+                      className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
                         !isAnyExpanded
-                          ? 'opacity-40 cursor-not-allowed text-text-body-mid'
-                          : 'text-text-body-mid hover:text-text-ink hover:bg-surface-200/50 dark:hover:text-text-on-primary cursor-pointer'
+                          ? 'cursor-not-allowed text-text-body-mid opacity-40'
+                          : 'cursor-pointer text-text-body-mid hover:bg-surface-200/50 hover:text-text-ink dark:hover:text-text-on-primary'
                       }`}
                       title={
                         !isAnyExpanded
@@ -505,7 +505,7 @@ export default function SuitesSection({ suites }: SuitesSectionProps) {
                       }
                     >
                       <svg
-                        className="h-3.5 w-3.5"
+                        className="size-3.5"
                         fill="none"
                         viewBox="0 0 24 24"
                         stroke="currentColor"
@@ -523,7 +523,7 @@ export default function SuitesSection({ suites }: SuitesSectionProps) {
                 </div>
               )}
               {filteredSuites.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-10 px-6 rounded-md border border-dashed border-border-default bg-surface-100/50 text-center space-y-1.5">
+                <div className="flex flex-col items-center justify-center space-y-1.5 rounded-md border border-dashed border-border-default bg-surface-100/50 px-6 py-10 text-center">
                   <p className="text-xs font-semibold text-text-ink dark:text-text-on-primary">
                     No suites available for current run
                   </p>

@@ -23,26 +23,26 @@ function CategoryBadge({ category }: { category: AppNotification['category'] }) 
   switch (category) {
     case 'warning':
       return (
-        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold tracking-wide uppercase bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/30">
+        <span className="inline-flex items-center rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-amber-700 uppercase dark:text-amber-400">
           Warning
         </span>
       );
     case 'error':
       return (
-        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold tracking-wide uppercase bg-red-500/10 text-red-700 dark:text-red-400 border border-red-500/30">
+        <span className="inline-flex items-center rounded border border-red-500/30 bg-red-500/10 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-red-700 uppercase dark:text-red-400">
           Error
         </span>
       );
     case 'success':
       return (
-        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold tracking-wide uppercase bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30">
+        <span className="inline-flex items-center rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-emerald-700 uppercase dark:text-emerald-400">
           Success
         </span>
       );
     case 'info':
     default:
       return (
-        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold tracking-wide uppercase bg-accent-blue/10 text-accent-blue border border-accent-blue/30">
+        <span className="inline-flex items-center rounded border border-accent-blue/30 bg-accent-blue/10 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-accent-blue uppercase">
           Info
         </span>
       );
@@ -58,13 +58,13 @@ function CategoryBadge({ category }: { category: AppNotification['category'] }) 
 function ScopeBadge({ scope }: { scope?: AppNotification['scope'] }) {
   if (scope === 'system') {
     return (
-      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold tracking-wide uppercase bg-purple-500/10 text-purple-700 dark:text-purple-400 border border-purple-500/30">
+      <span className="inline-flex items-center rounded border border-purple-500/30 bg-purple-500/10 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-purple-700 uppercase dark:text-purple-400">
         System
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold tracking-wide uppercase bg-surface-200/60 dark:bg-surface-200 text-text-body-mid dark:text-text-muted border border-border-default/60">
+    <span className="inline-flex items-center rounded border border-border-default/60 bg-surface-200/60 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-text-body-mid uppercase dark:bg-surface-200 dark:text-text-muted">
       Run
     </span>
   );
@@ -86,7 +86,7 @@ function NotificationMessageBody({ title, message }: { title?: string; message?:
   return (
     <>
       {!isGenericTitle && (
-        <h5 className="mt-2 text-xs font-bold text-text-ink dark:text-text-on-primary leading-snug">
+        <h5 className="mt-2 text-xs leading-snug font-bold text-text-ink dark:text-text-on-primary">
           {title}
         </h5>
       )}
@@ -95,7 +95,7 @@ function NotificationMessageBody({ title, message }: { title?: string; message?:
         <p
           className={`${
             !isGenericTitle ? 'mt-1' : 'mt-2'
-          } text-xs text-text-body-mid dark:text-text-muted leading-relaxed font-mono wrap-break-word select-text`}
+          } font-mono text-xs leading-relaxed wrap-break-word text-text-body-mid select-text dark:text-text-muted`}
         >
           {message}
         </p>
@@ -114,9 +114,9 @@ function CategoryIcon({ category }: { category: AppNotification['category'] }) {
   switch (category) {
     case 'warning':
       return (
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 ring-1 ring-amber-500/20">
+        <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-amber-500/10 text-amber-600 ring-1 ring-amber-500/20 dark:text-amber-400">
           <svg
-            className="h-4.5 w-4.5"
+            className="size-4.5"
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -132,9 +132,9 @@ function CategoryIcon({ category }: { category: AppNotification['category'] }) {
       );
     case 'error':
       return (
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-500/10 text-red-600 dark:text-red-400 ring-1 ring-red-500/20">
+        <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-red-500/10 text-red-600 ring-1 ring-red-500/20 dark:text-red-400">
           <svg
-            className="h-4.5 w-4.5"
+            className="size-4.5"
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -150,9 +150,9 @@ function CategoryIcon({ category }: { category: AppNotification['category'] }) {
       );
     case 'success':
       return (
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 ring-1 ring-emerald-500/20">
+        <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 ring-1 ring-emerald-500/20 dark:text-emerald-400">
           <svg
-            className="h-4.5 w-4.5"
+            className="size-4.5"
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -165,9 +165,9 @@ function CategoryIcon({ category }: { category: AppNotification['category'] }) {
     case 'info':
     default:
       return (
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-blue/10 text-accent-blue ring-1 ring-accent-blue/20">
+        <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-blue/10 text-accent-blue ring-1 ring-accent-blue/20">
           <svg
-            className="h-4.5 w-4.5"
+            className="size-4.5"
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -291,9 +291,9 @@ export default function NotificationCenterModal({
 
   const titleNode = (
     <div className="flex items-center gap-2.5">
-      <div className="flex h-7 w-7 items-center justify-center rounded-md bg-accent-blue/10 text-accent-blue dark:bg-accent-blue/20">
+      <div className="flex size-7 items-center justify-center rounded-md bg-accent-blue/10 text-accent-blue dark:bg-accent-blue/20">
         <svg
-          className="h-4 w-4"
+          className="size-4"
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -318,8 +318,8 @@ export default function NotificationCenterModal({
             }
             className={`rounded-full px-2 py-0.5 text-xs font-semibold shadow-2xs transition-colors ${
               unreadCount > 0
-                ? 'bg-amber-500 text-white dark:text-surface-950 font-bold'
-                : 'bg-surface-200 dark:bg-surface-100 text-text-body-mid dark:text-text-muted border border-border-default/60'
+                ? 'bg-amber-500 font-bold text-white dark:text-surface-950'
+                : 'border border-border-default/60 bg-surface-200 text-text-body-mid dark:bg-surface-100 dark:text-text-muted'
             }`}
           >
             {unreadCount > 0 && unreadCount < notifications.length
@@ -339,11 +339,11 @@ export default function NotificationCenterModal({
         <button
           type="button"
           onClick={onMarkAllAsRead}
-          className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold text-text-body-mid hover:text-accent-blue hover:bg-accent-blue/10 dark:text-text-muted dark:hover:text-accent-blue dark:hover:bg-accent-blue/10 transition-colors cursor-pointer"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold text-text-body-mid transition-colors hover:bg-accent-blue/10 hover:text-accent-blue dark:text-text-muted dark:hover:bg-accent-blue/10 dark:hover:text-accent-blue"
           title="Mark all notifications as read (R)"
         >
           <svg
-            className="h-3.5 w-3.5"
+            className="size-3.5"
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -367,12 +367,12 @@ export default function NotificationCenterModal({
       maxHeightClass="max-h-[85vh]"
       shortcuts={modalShortcuts}
     >
-      <div className="flex-1 overflow-y-auto px-1 py-1">
+      <div className="flex-1 overflow-y-auto p-1">
         {!hasNotifications ? (
-          <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 ring-1 ring-emerald-500/20 mb-3">
+          <div className="flex flex-col items-center justify-center px-4 py-16 text-center">
+            <div className="mb-3 flex size-12 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 ring-1 ring-emerald-500/20 dark:text-emerald-400">
               <svg
-                className="h-6 w-6"
+                className="size-6"
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
@@ -388,7 +388,7 @@ export default function NotificationCenterModal({
             <h4 className="text-sm font-bold text-text-ink dark:text-text-on-primary">
               All caught up!
             </h4>
-            <p className="mt-1 text-xs text-text-body-mid dark:text-text-muted max-w-xs leading-relaxed">
+            <p className="mt-1 max-w-xs text-xs leading-relaxed text-text-body-mid dark:text-text-muted">
               No active warnings or notices for this test execution run.
             </p>
           </div>
@@ -401,14 +401,14 @@ export default function NotificationCenterModal({
                   key={item.id}
                   className={`group relative flex items-start gap-3.5 rounded-lg border p-3.5 transition-all ${
                     read
-                      ? 'border-border-default/60 bg-surface-50/40 dark:bg-surface-200/20 opacity-80'
-                      : 'border-amber-500/30 bg-amber-500/3 dark:border-amber-500/20 dark:bg-amber-500/5 shadow-xs'
+                      ? 'border-border-default/60 bg-surface-50/40 opacity-80 dark:bg-surface-200/20'
+                      : 'border-amber-500/30 bg-amber-500/3 shadow-xs dark:border-amber-500/20 dark:bg-amber-500/5'
                   }`}
                 >
                   <CategoryIcon category={item.category} />
 
-                  <div className="flex-1 min-w-0 pr-6">
-                    <div className="flex items-center gap-2 mb-1 flex-wrap">
+                  <div className="min-w-0 flex-1 pr-6">
+                    <div className="mb-1 flex flex-wrap items-center gap-2">
                       <CategoryBadge category={item.category} />
                       <ScopeBadge scope={item.scope} />
                       <span className="text-[11px] font-medium text-text-muted">
@@ -416,16 +416,16 @@ export default function NotificationCenterModal({
                       </span>
                       {!read && (
                         <span
-                          className="h-1.5 w-1.5 rounded-full bg-amber-500"
+                          className="size-1.5 rounded-full bg-amber-500"
                           title="Unread notice"
                         />
                       )}
                     </div>
 
                     {item.runName && (
-                      <div className="flex items-center gap-1.5 mb-1 text-[11px] font-medium text-text-muted/90 dark:text-text-muted/80">
+                      <div className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-text-muted/90 dark:text-text-muted/80">
                         <span className="text-text-muted/60 select-none">Run:</span>
-                        <span className="font-semibold text-text-ink dark:text-text-on-primary break-all">
+                        <span className="font-semibold break-all text-text-ink dark:text-text-on-primary">
                           {item.runName}
                         </span>
                       </div>
@@ -440,10 +440,10 @@ export default function NotificationCenterModal({
                     <button
                       type="button"
                       onClick={() => onToggleRead(item.id)}
-                      className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold transition-colors cursor-pointer select-none ${
+                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold transition-colors select-none ${
                         read
-                          ? 'text-text-muted hover:text-accent-blue hover:bg-surface-200/60 dark:hover:bg-surface-100'
-                          : 'text-amber-600 hover:text-amber-700 hover:bg-amber-500/10 dark:text-amber-400'
+                          ? 'text-text-muted hover:bg-surface-200/60 hover:text-accent-blue dark:hover:bg-surface-100'
+                          : 'text-amber-600 hover:bg-amber-500/10 hover:text-amber-700 dark:text-amber-400'
                       }`}
                       title={
                         idx < 9
@@ -461,7 +461,7 @@ export default function NotificationCenterModal({
                       }
                     >
                       <svg
-                        className="h-3.5 w-3.5"
+                        className="size-3.5"
                         fill="none"
                         viewBox="0 0 24 24"
                         stroke="currentColor"

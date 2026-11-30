@@ -38,7 +38,7 @@ export default function TestResultsHero({ summary, suites }: TestResultsHeroProp
       barColor: 'var(--color-status-chart-passed)',
       icon: (
         <svg
-          className="h-4 w-4"
+          className="size-4"
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -56,7 +56,7 @@ export default function TestResultsHero({ summary, suites }: TestResultsHeroProp
       barColor: 'var(--color-status-chart-flaky)',
       icon: (
         <svg
-          className="h-4 w-4"
+          className="size-4"
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -77,7 +77,7 @@ export default function TestResultsHero({ summary, suites }: TestResultsHeroProp
       barColor: 'var(--color-status-chart-failed)',
       icon: (
         <svg
-          className="h-4 w-4"
+          className="size-4"
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -94,7 +94,7 @@ export default function TestResultsHero({ summary, suites }: TestResultsHeroProp
       barColor: 'var(--color-status-chart-timed-out)',
       icon: (
         <svg
-          className="h-4 w-4"
+          className="size-4"
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -115,7 +115,7 @@ export default function TestResultsHero({ summary, suites }: TestResultsHeroProp
       barColor: 'var(--color-status-chart-interrupted)',
       icon: (
         <svg
-          className="h-4 w-4"
+          className="size-4"
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -136,7 +136,7 @@ export default function TestResultsHero({ summary, suites }: TestResultsHeroProp
       barColor: 'var(--color-status-chart-skipped)',
       icon: (
         <svg
-          className="h-4 w-4"
+          className="size-4"
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -152,7 +152,7 @@ export default function TestResultsHero({ summary, suites }: TestResultsHeroProp
     <div className="w-full rounded-md border border-border-default bg-surface-50 p-5 shadow-xs">
       <div className="flex flex-col gap-6 lg:flex-row lg:items-stretch">
         {/* Left Side: Pass Rate Gauge */}
-        <div className="flex flex-col items-center justify-between border-b border-border-default pb-5 lg:w-64 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-6 dark:border-white/15">
+        <div className="flex flex-col items-center justify-between border-b border-border-default pb-5 lg:w-64 lg:border-r lg:border-b-0 lg:pr-6 lg:pb-0 dark:border-white/15">
           <PassRateRing
             passRate={statusPercents.passRate}
             cleanPassed={summary.passed}
@@ -162,9 +162,9 @@ export default function TestResultsHero({ summary, suites }: TestResultsHeroProp
         </div>
 
         {/* Right Side: Integrated Unbordered Metadata Strip + Execution Breakdown */}
-        <div className="flex-1 flex flex-col justify-between">
+        <div className="flex flex-1 flex-col justify-between">
           {/* Integrated Test Run Info Header */}
-          <div className="border-b border-border-default pb-2.5 mb-2 space-y-1.5 dark:border-white/15">
+          <div className="mb-2 space-y-1.5 border-b border-border-default pb-2.5 dark:border-white/15">
             <div className="flex items-center">
               <h3 className="text-base font-semibold text-text-ink dark:text-text-on-primary">
                 Test Run Info
@@ -173,7 +173,7 @@ export default function TestResultsHero({ summary, suites }: TestResultsHeroProp
 
             <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs">
               <div className="flex items-center gap-1.5">
-                <span className="text-text-body-mid dark:text-text-muted font-semibold">
+                <span className="font-semibold text-text-body-mid dark:text-text-muted">
                   Duration:
                 </span>
                 <span className="text-sm font-extrabold text-text-ink dark:text-text-on-primary">
@@ -184,7 +184,7 @@ export default function TestResultsHero({ summary, suites }: TestResultsHeroProp
               <div className="h-3.5 w-px bg-border-default dark:bg-white/20" />
 
               <div className="flex items-center gap-1.5">
-                <span className="text-text-body-mid dark:text-text-muted font-semibold">
+                <span className="font-semibold text-text-body-mid dark:text-text-muted">
                   Projects:
                 </span>
                 <span className="text-sm font-extrabold text-text-ink dark:text-text-on-primary">
@@ -195,7 +195,7 @@ export default function TestResultsHero({ summary, suites }: TestResultsHeroProp
               <div className="h-3.5 w-px bg-border-default dark:bg-white/20" />
 
               <div className="flex items-center gap-1.5">
-                <span className="text-text-body-mid dark:text-text-muted font-semibold">
+                <span className="font-semibold text-text-body-mid dark:text-text-muted">
                   Files:
                 </span>
                 <span className="text-sm font-extrabold text-text-ink dark:text-text-on-primary">
@@ -206,7 +206,7 @@ export default function TestResultsHero({ summary, suites }: TestResultsHeroProp
               <div className="h-3.5 w-px bg-border-default dark:bg-white/20" />
 
               <div className="flex items-center gap-1.5">
-                <span className="text-text-body-mid dark:text-text-muted font-semibold">
+                <span className="font-semibold text-text-body-mid dark:text-text-muted">
                   Tests:
                 </span>
                 <span className="text-sm font-extrabold text-text-ink dark:text-text-on-primary">
@@ -217,7 +217,7 @@ export default function TestResultsHero({ summary, suites }: TestResultsHeroProp
               <div className="h-3.5 w-px bg-border-default dark:bg-white/20" />
 
               <div className="flex items-center gap-1.5">
-                <span className="text-text-body-mid dark:text-text-muted font-semibold">
+                <span className="font-semibold text-text-body-mid dark:text-text-muted">
                   Workers:
                 </span>
                 <span className="text-sm font-extrabold text-text-ink dark:text-text-on-primary">
@@ -229,7 +229,7 @@ export default function TestResultsHero({ summary, suites }: TestResultsHeroProp
                 <>
                   <div className="h-3.5 w-px bg-border-default dark:bg-white/20" />
                   <div className="flex items-center gap-1.5">
-                    <span className="text-text-body-mid dark:text-text-muted font-semibold">
+                    <span className="font-semibold text-text-body-mid dark:text-text-muted">
                       Playwright:
                     </span>
                     <span className="text-sm font-extrabold text-text-ink dark:text-text-on-primary">
@@ -243,7 +243,7 @@ export default function TestResultsHero({ summary, suites }: TestResultsHeroProp
                 <>
                   <div className="h-3.5 w-px bg-border-default dark:bg-white/20" />
                   <div className="flex items-center gap-1.5">
-                    <span className="text-text-body-mid dark:text-text-muted font-semibold">
+                    <span className="font-semibold text-text-body-mid dark:text-text-muted">
                       OS:
                     </span>
                     <span className="text-sm font-extrabold text-text-ink dark:text-text-on-primary">
@@ -256,7 +256,7 @@ export default function TestResultsHero({ summary, suites }: TestResultsHeroProp
           </div>
 
           {/* Bottom Section: Breakdown Header + Progress Bar + 5 Status Cards Grid */}
-          <div className="space-y-3.5 mt-auto">
+          <div className="mt-auto space-y-3.5">
             {/* Header row */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -270,7 +270,7 @@ export default function TestResultsHero({ summary, suites }: TestResultsHeroProp
             </div>
 
             {/* Multi-segmented Progress Bar */}
-            <div className="h-6 w-full overflow-hidden rounded-full bg-surface-200 dark:bg-surface-200 flex">
+            <div className="flex h-6 w-full overflow-hidden rounded-full bg-surface-200 dark:bg-surface-200">
               {items.map((item) =>
                 item.pct > 0 ? (
                   <div
@@ -291,36 +291,36 @@ export default function TestResultsHero({ summary, suites }: TestResultsHeroProp
               {items.map((item) => (
                 <div
                   key={item.label}
-                  className="flex flex-col justify-between rounded-md border p-2 sm:p-2.5 shadow-2xs bg-surface-50/50 dark:bg-surface-100/40"
+                  className="flex flex-col justify-between rounded-md border bg-surface-50/50 p-2 shadow-2xs sm:p-2.5 dark:bg-surface-100/40"
                   style={{
                     borderColor: `color-mix(in srgb, ${item.barColor} 30%, transparent)`,
                   }}
                 >
-                  <div className="flex items-start justify-between gap-1 text-xs font-semibold uppercase tracking-wider text-text-body-mid dark:text-text-muted">
-                    <div className="flex flex-col min-w-0">
+                  <div className="flex items-start justify-between gap-1 text-xs font-semibold tracking-wider text-text-body-mid uppercase dark:text-text-muted">
+                    <div className="flex min-w-0 flex-col">
                       <span className="truncate">{item.label}</span>
                       {item.subTitle ? (
-                        <span className="text-[10px] font-normal lowercase tracking-normal opacity-70 leading-tight truncate">
+                        <span className="truncate text-[10px] leading-tight font-normal tracking-normal lowercase opacity-70">
                           ({item.subTitle})
                         </span>
                       ) : (
-                        <span className="text-[10px] leading-tight invisible select-none">
+                        <span className="invisible text-[10px] leading-tight select-none">
                           &nbsp;
                         </span>
                       )}
                     </div>
-                    <span className="shrink-0 mt-0.5" style={{ color: item.barColor }}>
+                    <span className="mt-0.5 shrink-0" style={{ color: item.barColor }}>
                       {item.icon}
                     </span>
                   </div>
                   <div className="mt-2 flex items-baseline justify-between gap-1">
                     <span
-                      className="text-xl sm:text-2xl font-bold truncate"
+                      className="truncate text-xl font-bold sm:text-2xl"
                       style={{ color: item.barColor }}
                     >
                       {item.value}
                     </span>
-                    <span className="text-xs font-medium text-text-body-mid dark:text-text-muted shrink-0">
+                    <span className="shrink-0 text-xs font-medium text-text-body-mid dark:text-text-muted">
                       {item.pct}%
                     </span>
                   </div>

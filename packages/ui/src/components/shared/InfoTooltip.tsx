@@ -33,7 +33,7 @@ export function InfoTooltip({
   return (
     <div className={`group relative inline-flex items-center ${className}`}>
       <svg
-        className="h-3.5 w-3.5 cursor-help text-accent-blue shrink-0"
+        className="size-3.5 shrink-0 cursor-help text-accent-blue"
         fill="none"
         viewBox="0 0 24 24"
         stroke="currentColor"
@@ -46,7 +46,7 @@ export function InfoTooltip({
         />
       </svg>
       <div
-        className={`pointer-events-none absolute hidden group-hover:block z-50 w-64 rounded-md bg-(--color-tooltip-bg) text-(--color-tooltip-text) p-2.5 text-left text-xs leading-relaxed whitespace-normal break-words shadow-lg border border-(--color-tooltip-border) ${
+        className={`pointer-events-none absolute z-50 hidden w-64 rounded-md border border-(--color-tooltip-border) bg-(--color-tooltip-bg) p-2.5 text-left text-xs leading-relaxed wrap-break-word whitespace-normal text-(--color-tooltip-text) shadow-lg group-hover:block ${
           isTop ? 'bottom-full mb-2' : 'top-full mt-2'
         } ${tooltipPosClass}`}
       >

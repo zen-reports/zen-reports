@@ -252,7 +252,7 @@ export default function RunSwitcherModal({
       title={
         <div className="flex items-center gap-2">
           <span>Switch Execution Run</span>
-          <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-surface-200 text-text-body-mid border border-border-default">
+          <span className="rounded-full border border-border-default bg-surface-200 px-2 py-0.5 text-xs font-semibold text-text-body-mid">
             {runs.length} runs
           </span>
         </div>
@@ -277,9 +277,9 @@ export default function RunSwitcherModal({
 
         {/* Runs List Table */}
         <div className="overflow-hidden rounded-md border border-border-default bg-canvas shadow-xs">
-          <div className="max-h-[50vh] overflow-y-auto divide-y divide-border-default">
+          <div className="max-h-[50vh] divide-y divide-border-default overflow-y-auto">
             {pagedRuns.length === 0 ? (
-              <div className="p-8 text-center text-sm text-text-body-mid dark:text-text-muted italic">
+              <div className="p-8 text-center text-sm text-text-body-mid italic dark:text-text-muted">
                 No runs match &quot;{searchTerm}&quot;
               </div>
             ) : (
@@ -311,19 +311,19 @@ export default function RunSwitcherModal({
                       }}
                       className={`group flex items-center justify-between gap-4 p-3.5 transition-colors ${
                         isCurrent
-                          ? 'bg-accent-blue/5 border-l-4 border-l-accent-blue'
-                          : 'hover:bg-surface-100 cursor-pointer'
+                          ? 'border-l-4 border-l-accent-blue bg-accent-blue/5'
+                          : 'cursor-pointer hover:bg-surface-100'
                       }`}
                     >
                       <div className="min-w-0 flex-1">
                         {/* Row 1: Dedicated Run Title */}
                         <div className="flex items-center gap-2">
-                          <span className="font-bold text-sm text-text-ink dark:text-text-on-primary truncate">
+                          <span className="truncate text-sm font-bold text-text-ink dark:text-text-on-primary">
                             {run.run_name}
                           </span>
                           {run.run_id === latestRunId && (
                             <>
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-surface-200 dark:bg-surface-300 text-text-muted shrink-0 leading-tight">
+                              <span className="inline-flex shrink-0 items-center gap-1 rounded bg-surface-200 px-1.5 py-0.5 text-[10px] leading-tight font-semibold text-text-muted dark:bg-surface-200">
                                 Latest
                               </span>
                               <Kbd
@@ -340,14 +340,14 @@ export default function RunSwitcherModal({
                         </div>
 
                         {/* Row 2: Git Metadata (Plain text with icons, no badges) */}
-                        <div className="mt-1 flex items-center gap-3 text-xs text-text-body-mid dark:text-text-muted flex-wrap">
+                        <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-text-body-mid dark:text-text-muted">
                           {run.git_branch ? (
                             <div
-                              className="inline-flex items-center gap-1.5 max-w-xs truncate"
+                              className="inline-flex max-w-xs items-center gap-1.5 truncate"
                               title={`Branch: ${run.git_branch}`}
                             >
                               <svg
-                                className="h-3.5 w-3.5 text-accent-blue shrink-0"
+                                className="size-3.5 shrink-0 text-accent-blue"
                                 fill="none"
                                 viewBox="0 0 24 24"
                                 stroke="currentColor"
@@ -372,7 +372,7 @@ export default function RunSwitcherModal({
                               title={`Commit SHA: ${run.git_commit_full || run.git_commit}`}
                             >
                               <svg
-                                className="h-3.5 w-3.5 text-accent-blue shrink-0"
+                                className="size-3.5 shrink-0 text-accent-blue"
                                 fill="none"
                                 viewBox="0 0 24 24"
                                 stroke="currentColor"
@@ -398,7 +398,7 @@ export default function RunSwitcherModal({
                         </div>
 
                         {/* Row 3: Execution Telemetry (Timestamp, Duration, Test & Worker Counts) */}
-                        <div className="mt-1 flex items-center gap-2 text-xs text-text-body-mid dark:text-text-muted flex-wrap">
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-text-body-mid dark:text-text-muted">
                           <span>{formatDate(run.started_at)}</span>
                           <span>·</span>
                           <span>{formatDuration(run.run_duration_ms)}</span>
@@ -414,18 +414,18 @@ export default function RunSwitcherModal({
                       </div>
 
                       {/* Pass Rate & Action Button with Keyboard Shortcut Keycap */}
-                      <div className="flex items-center gap-3 shrink-0">
-                        <div className="w-14 flex justify-end">
+                      <div className="flex shrink-0 items-center gap-3">
+                        <div className="flex w-14 justify-end">
                           <PassRateBadge passRate={passRate} />
                         </div>
 
                         <button
                           type="button"
                           disabled={isCurrent}
-                          className={`text-xs font-semibold w-20 py-1 rounded-md inline-flex items-center justify-center gap-1.5 transition-colors select-none ${
+                          className={`inline-flex w-20 items-center justify-center gap-1.5 rounded-md py-1 text-xs font-semibold transition-colors select-none ${
                             isCurrent
-                              ? 'border border-border-default bg-surface-100 text-text-ink dark:bg-surface-200 dark:text-text-on-primary opacity-40 cursor-not-allowed'
-                              : 'bg-surface-100 hover:bg-surface-200 text-accent-blue border border-border-default shadow-2xs cursor-pointer'
+                              ? 'cursor-not-allowed border border-border-default bg-surface-100 text-text-ink opacity-40 dark:bg-surface-200 dark:text-text-on-primary'
+                              : 'cursor-pointer border border-border-default bg-surface-100 text-accent-blue shadow-2xs hover:bg-surface-200'
                           }`}
                         >
                           {isCurrent ? 'Viewing' : 'Switch'}

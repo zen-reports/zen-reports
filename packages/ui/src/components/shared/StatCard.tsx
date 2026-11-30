@@ -33,17 +33,17 @@ export default function StatCard({
 
   return (
     <div
-      className={`h-full flex flex-col justify-between rounded-md bg-canvas border border-border-default p-4 shadow-xs ${className}`}
+      className={`flex h-full flex-col justify-between rounded-md border border-border-default bg-canvas p-4 shadow-xs ${className}`}
     >
       <div>
         <div className="flex items-center justify-between gap-1.5">
-          <span className="text-[12px] font-semibold uppercase tracking-wider text-text-body-mid dark:text-text-muted">
+          <span className="text-[12px] font-semibold tracking-wider text-text-body-mid uppercase dark:text-text-muted">
             {label}
           </span>
           {description && <InfoTooltip text={description} isFirst={isFirst} isLast={isLast} />}
         </div>
         <p
-          className={`mt-2 text-xl font-bold text-text-ink dark:text-text-on-primary truncate ${valueClassName}`}
+          className={`mt-2 truncate text-xl font-bold text-text-ink dark:text-text-on-primary ${valueClassName}`}
           title={valueTitle}
         >
           {value}
@@ -53,7 +53,7 @@ export default function StatCard({
       {subtext && (
         <div className="mt-3">
           <span
-            className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-medium truncate max-w-full ${badgeClass || ''}`}
+            className={`inline-block max-w-full truncate rounded-full px-2.5 py-0.5 text-[11px] font-medium ${badgeClass || ''}`}
             title={subTitle}
           >
             {subtext}

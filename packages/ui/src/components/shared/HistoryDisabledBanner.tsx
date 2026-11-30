@@ -9,7 +9,7 @@ export default function HistoryDisabledBanner({ className = '' }: HistoryDisable
       role="alert"
     >
       <svg
-        className="h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400"
+        className="size-5 shrink-0 text-amber-600 dark:text-amber-400"
         fill="none"
         viewBox="0 0 24 24"
         stroke="currentColor"

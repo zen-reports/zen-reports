@@ -153,7 +153,7 @@ export default function RegressionsTableSection({
 
   return (
     <section className={sectionClass}>
-      <div className="pb-3 border-b border-border-default">
+      <div className="border-b border-border-default pb-3">
         <div className="flex items-center gap-2">
           <h2 className={headingClass}>Regressions</h2>
           <LearnMoreButton onClick={onOpenGuide} />
@@ -164,7 +164,7 @@ export default function RegressionsTableSection({
       </div>
 
       {regressions.length > 0 && (
-        <div className="pt-3 pb-3 border-b border-border-default/50 flex flex-col gap-3">
+        <div className="flex flex-col gap-3 border-b border-border-default/50 py-3">
           <DateFilterControl
             onFilterChange={(range) => {
               setRegressionFilterRange(range);
@@ -172,7 +172,7 @@ export default function RegressionsTableSection({
             }}
             availableTimestamps={availableTimestamps}
           />
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <SearchInput
               value={regressionSearchTerm}
               onChange={(val) => {

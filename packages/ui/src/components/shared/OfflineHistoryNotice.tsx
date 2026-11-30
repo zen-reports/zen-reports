@@ -15,9 +15,9 @@ export default function OfflineHistoryNotice({
     <div
       className={`rounded-lg border border-border-default bg-surface-50 p-8 text-center shadow-xs ${className}`}
     >
-      <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-accent-blue/10 border border-accent-blue/20 text-accent-blue">
+      <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-full border border-accent-blue/20 bg-accent-blue/10 text-accent-blue">
         <svg
-          className="h-7 w-7"
+          className="size-7"
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -36,11 +36,11 @@ export default function OfflineHistoryNotice({
         {description}
       </p>
 
-      <div className="mx-auto mt-6 inline-flex flex-col sm:flex-row items-center gap-3 rounded-md border border-border-default bg-surface-100/70 dark:bg-surface-200/50 px-4 py-3">
+      <div className="mx-auto mt-6 inline-flex flex-col items-center gap-3 rounded-md border border-border-default bg-surface-100/70 px-4 py-3 sm:flex-row dark:bg-surface-200/50">
         <span className="text-xs font-medium text-text-body-mid dark:text-text-muted">
           {isFileProtocol ? 'To view history & trends, run:' : 'To view local history, run:'}
         </span>
-        <code className="select-all rounded bg-canvas px-2.5 py-1 font-mono text-xs font-semibold text-accent-blue border border-border-default shadow-2xs">
+        <code className="rounded border border-border-default bg-canvas px-2.5 py-1 font-mono text-xs font-semibold text-accent-blue shadow-2xs select-all">
           npx zr show
         </code>
       </div>

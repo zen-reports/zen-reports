@@ -294,17 +294,17 @@ export default function DatePicker({
         onChange={handleTextChange}
         placeholder={placeholder}
         title={title}
-        className="w-32 rounded-md border border-border-default bg-surface-100 py-1.5 pl-2.5 pr-8 text-xs font-medium text-text-ink placeholder-text-muted-soft outline-none focus:border-accent-blue focus:ring-1 focus:ring-accent-blue dark:bg-surface-100 dark:text-text-on-primary shadow-xs"
+        className="w-32 rounded-md border border-border-default bg-surface-100 py-1.5 pr-8 pl-2.5 text-xs font-medium text-text-ink placeholder-text-muted-soft shadow-xs outline-none focus:border-accent-blue focus:ring-1 focus:ring-accent-blue dark:bg-surface-100 dark:text-text-on-primary"
       />
       <button
         type="button"
         disabled={disabled}
         onClick={handleToggleOpen}
-        className="absolute right-2 p-0.5 text-text-body-mid hover:text-text-ink dark:text-text-muted dark:hover:text-text-on-primary transition-colors cursor-pointer disabled:opacity-40"
+        className="absolute right-2 cursor-pointer p-0.5 text-text-body-mid transition-colors hover:text-text-ink disabled:opacity-40 dark:text-text-muted dark:hover:text-text-on-primary"
         title="Open calendar picker"
       >
         <svg
-          className="h-3.5 w-3.5"
+          className="size-3.5"
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -322,7 +322,7 @@ export default function DatePicker({
       {isOpen && (
         <div className="absolute top-full left-0 z-50 mt-1.5 w-64 rounded-md border border-border-default bg-canvas p-3 shadow-lg dark:bg-surface-100">
           {/* Header Month / Year controls */}
-          <div className="flex items-center justify-between pb-2 mb-2 border-b border-border-default">
+          <div className="mb-2 flex items-center justify-between border-b border-border-default pb-2">
             <span className="text-xs font-bold text-text-ink dark:text-text-on-primary">
               {MONTH_NAMES[viewMonth]} {viewYear}
             </span>
@@ -331,11 +331,11 @@ export default function DatePicker({
                 type="button"
                 disabled={!canPrevMonth}
                 onClick={handlePrevMonth}
-                className="rounded p-1 text-text-ink hover:bg-surface-200 dark:text-text-on-primary dark:hover:bg-surface-200 disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                className="cursor-pointer rounded p-1 text-text-ink transition-colors hover:bg-surface-200 disabled:cursor-not-allowed disabled:opacity-25 dark:text-text-on-primary dark:hover:bg-surface-200"
                 title="Previous month"
               >
                 <svg
-                  className="h-3.5 w-3.5"
+                  className="size-3.5"
                   fill="none"
                   viewBox="0 0 24 24"
                   stroke="currentColor"
@@ -348,11 +348,11 @@ export default function DatePicker({
                 type="button"
                 disabled={!canNextMonth}
                 onClick={handleNextMonth}
-                className="rounded p-1 text-text-ink hover:bg-surface-200 dark:text-text-on-primary dark:hover:bg-surface-200 disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                className="cursor-pointer rounded p-1 text-text-ink transition-colors hover:bg-surface-200 disabled:cursor-not-allowed disabled:opacity-25 dark:text-text-on-primary dark:hover:bg-surface-200"
                 title="Next month"
               >
                 <svg
-                  className="h-3.5 w-3.5"
+                  className="size-3.5"
                   fill="none"
                   viewBox="0 0 24 24"
                   stroke="currentColor"
@@ -365,11 +365,11 @@ export default function DatePicker({
           </div>
 
           {/* Weekday headers */}
-          <div className="grid grid-cols-7 text-center mb-1">
+          <div className="mb-1 grid grid-cols-7 text-center">
             {WEEKDAY_NAMES.map((wd) => (
               <span
                 key={wd}
-                className="text-[11px] font-bold text-text-muted dark:text-text-muted py-0.5"
+                className="py-0.5 text-[11px] font-bold text-text-muted dark:text-text-muted"
               >
                 {wd}
               </span>
@@ -415,18 +415,18 @@ export default function DatePicker({
           </div>
 
           {/* Footer Quick Actions */}
-          <div className="mt-2.5 pt-2 border-t border-border-default flex items-center justify-between text-xs">
+          <div className="mt-2.5 flex items-center justify-between border-t border-border-default pt-2 text-xs">
             <button
               type="button"
               onClick={handleClear}
-              className="text-text-muted hover:text-danger-600 dark:text-text-muted dark:hover:text-danger-500 font-medium cursor-pointer"
+              className="cursor-pointer font-medium text-text-muted hover:text-danger-600 dark:text-text-muted dark:hover:text-danger-500"
             >
               Clear
             </button>
             <button
               type="button"
               onClick={handleSelectToday}
-              className="text-accent-blue font-semibold hover:underline cursor-pointer"
+              className="cursor-pointer font-semibold text-accent-blue hover:underline"
             >
               Today
             </button>

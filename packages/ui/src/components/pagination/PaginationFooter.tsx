@@ -173,9 +173,9 @@ export function PaginationFooter({
         <div
           role="status"
           aria-live="polite"
-          className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 flex items-center gap-2 rounded-full border border-border-default bg-surface-100/95 dark:bg-surface-200/95 backdrop-blur-md px-3.5 py-1 text-xs font-semibold text-text-ink dark:text-text-on-primary shadow-md transition-all animate-in fade-in zoom-in-95 duration-150"
+          className="pointer-events-none absolute top-1/2 left-1/2 z-20 flex -translate-1/2 animate-in items-center gap-2 rounded-full border border-border-default bg-surface-100/95 px-3.5 py-1 text-xs font-semibold text-text-ink shadow-md backdrop-blur-md transition-all duration-150 fade-in zoom-in-95 dark:bg-surface-200/95 dark:text-text-on-primary"
         >
-          <span className="inline-block h-2 w-2 rounded-full bg-accent-blue animate-pulse" />
+          <span className="inline-block size-2 animate-pulse rounded-full bg-accent-blue" />
           <span>
             Page {currentPage} of {totalPages}
           </span>
@@ -198,7 +198,7 @@ export function PaginationFooter({
         {pageSize !== undefined && onPageSizeChange && (
           <>
             <span
-              className="hidden sm:inline-block text-border-default dark:text-border-chart select-none"
+              className="hidden text-border-default select-none sm:inline-block dark:text-border-chart"
               aria-hidden="true"
             >
               •
@@ -238,7 +238,7 @@ export function PaginationFooter({
             onKeyDown={handleKeyDown}
             aria-label="Page number"
             title={`Enter page number (1 to ${totalPages})`}
-            className="h-7 w-12 text-center rounded-md border border-border-default bg-canvas dark:bg-canvas px-1 text-xs font-semibold text-text-ink dark:text-text-on-primary cursor-text hover:border-border-chart focus:border-accent-blue focus:outline-hidden focus:ring-2 focus:ring-accent-blue/30 shadow-xs tabular-nums transition-colors"
+            className="h-7 w-12 cursor-text rounded-md border border-border-default bg-canvas px-1 text-center text-xs font-semibold text-text-ink tabular-nums shadow-xs transition-colors hover:border-border-chart focus:border-accent-blue focus:ring-2 focus:ring-accent-blue/30 focus:outline-hidden dark:bg-canvas dark:text-text-on-primary"
           />
           <span className="text-text-body-mid dark:text-text-muted">
             of{' '}

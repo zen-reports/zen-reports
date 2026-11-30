@@ -47,7 +47,7 @@ const renderTooltip = (props: TooltipContentProps) => {
 
   return (
     <div className="p-3 text-text-ink dark:text-text-on-primary">
-      <div className="font-bold text-xs mb-1 border-b border-border-default pb-1">{label}</div>
+      <div className="mb-1 border-b border-border-default pb-1 text-xs font-bold">{label}</div>
       <div className="space-y-1 text-xs">
         <div className="flex justify-between gap-4">
           <span className="text-text-body-mid dark:text-text-muted">Total Tests:</span>
@@ -56,7 +56,7 @@ const renderTooltip = (props: TooltipContentProps) => {
         <div className="flex justify-between gap-4">
           <span className="flex items-center gap-1.5 text-success-600 dark:text-success-500">
             <span
-              className="h-2 w-2 rounded-full"
+              className="size-2 rounded-full"
               style={{ backgroundColor: colorMap['Executed'] }}
             />
             Executed Tests:
@@ -66,16 +66,16 @@ const renderTooltip = (props: TooltipContentProps) => {
         <div className="flex justify-between gap-4">
           <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
             <span
-              className="h-2 w-2 rounded-full"
+              className="size-2 rounded-full"
               style={{ backgroundColor: colorMap['Skipped'] }}
             />
             Skipped Tests:
           </span>
           <span className="font-bold tabular-nums">{data.Skipped}</span>
         </div>
-        <div className="flex justify-between gap-4 pt-1 border-t border-border-default font-semibold">
+        <div className="flex justify-between gap-4 border-t border-border-default pt-1 font-semibold">
           <span className="text-warning-600 dark:text-warning-500">Coverage Density:</span>
-          <span className="font-bold tabular-nums text-warning-600 dark:text-warning-500">
+          <span className="font-bold text-warning-600 tabular-nums dark:text-warning-500">
             {data['Coverage Density (%)']}%
           </span>
         </div>
@@ -107,22 +107,22 @@ export default function ProjectVolumeCoverageChart({
   const chartHeight = Math.max(300, projectStats.length * 40 + 80);
 
   return (
-    <div className="rounded-md bg-surface-50 border border-border-default p-5 shadow-xs flex flex-col justify-between">
+    <div className="flex flex-col justify-between rounded-md border border-border-default bg-surface-50 p-5 shadow-xs">
       <div className="mb-3">
         <div className="flex items-center gap-2.5">
           <h3 className="text-lg font-semibold text-text-ink dark:text-text-on-primary">{title}</h3>
           <LearnMoreButton onClick={onOpenGuide} />
         </div>
-        <p className="text-xs text-text-body-mid dark:text-text-muted mt-0.5">
+        <p className="mt-0.5 text-xs text-text-body-mid dark:text-text-muted">
           Executed vs skipped test load and active test coverage density across projects
         </p>
       </div>
 
       {projectStats.length === 0 ? (
-        <div className="flex h-75 flex-col items-center justify-center text-center rounded-md border border-dashed border-border-default bg-surface-100/50 p-6">
-          <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-surface-200 text-text-muted">
+        <div className="flex h-75 flex-col items-center justify-center rounded-md border border-dashed border-border-default bg-surface-100/50 p-6 text-center">
+          <div className="mx-auto mb-2 flex size-10 items-center justify-center rounded-full bg-surface-200 text-text-muted">
             <svg
-              className="h-5 w-5 text-text-body-mid dark:text-text-muted"
+              className="size-5 text-text-body-mid dark:text-text-muted"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"

@@ -27,13 +27,13 @@ export default function GuideModal({
         <button
           type="button"
           onClick={onClose}
-          className="rounded-full bg-accent-blue px-4 py-2 text-xs font-bold text-text-on-primary dark:text-surface-950 hover:bg-accent-blue/90 transition-colors cursor-pointer shadow-xs"
+          className="cursor-pointer rounded-full bg-accent-blue px-4 py-2 text-xs font-bold text-text-on-primary shadow-xs transition-colors hover:bg-accent-blue/90 dark:text-surface-950"
         >
           Close Guide
         </button>
       }
     >
-      <div className="space-y-4 text-xs text-text-body-mid dark:text-text-muted leading-relaxed">
+      <div className="space-y-4 text-xs leading-relaxed text-text-body-mid dark:text-text-muted">
         {children}
       </div>
     </BaseModal>

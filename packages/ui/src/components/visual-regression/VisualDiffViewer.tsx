@@ -48,13 +48,13 @@ export const VisualDiffViewer: React.FC<VisualDiffViewerProps> = ({ pair, onClos
   }, [pair.diffUrl, onClose]);
 
   return (
-    <div className="flex flex-col gap-3 w-full bg-canvas p-4 rounded-lg border border-border-default shadow-lg">
+    <div className="flex w-full flex-col gap-3 rounded-lg border border-border-default bg-canvas p-4 shadow-lg">
       {/* Header Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-border-default">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-default pb-2">
         <div className="flex items-center gap-2">
-          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-accent-blue/10 text-accent-blue">
+          <div className="flex size-7 items-center justify-center rounded-md bg-accent-blue/10 text-accent-blue">
             <svg
-              className="w-4 h-4"
+              className="size-4"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -72,7 +72,7 @@ export const VisualDiffViewer: React.FC<VisualDiffViewerProps> = ({ pair, onClos
               Visual Regression Diff
             </h4>
             {pair.name && (
-              <p className="text-xs text-text-body-mid dark:text-text-muted truncate max-w-xs">
+              <p className="max-w-xs truncate text-xs text-text-body-mid dark:text-text-muted">
                 {pair.name}
               </p>
             )}
@@ -85,11 +85,11 @@ export const VisualDiffViewer: React.FC<VisualDiffViewerProps> = ({ pair, onClos
             <button
               type="button"
               onClick={onClose}
-              className="rounded-md p-1.5 text-text-body-mid hover:bg-surface-100 hover:text-text-ink dark:text-text-muted dark:hover:bg-surface-200/50 dark:hover:text-text-on-primary transition-colors cursor-pointer"
+              className="cursor-pointer rounded-md p-1.5 text-text-body-mid transition-colors hover:bg-surface-100 hover:text-text-ink dark:text-text-muted dark:hover:bg-surface-200/50 dark:hover:text-text-on-primary"
               title="Close viewer"
             >
               <svg
-                className="h-4 w-4"
+                className="size-4"
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"

@@ -87,7 +87,7 @@ export default function WorkerUtilizationCard({ summary, allCases }: WorkerUtili
   }
 
   return (
-    <div className="flex flex-col justify-between w-full h-full rounded-md bg-surface-50 border border-border-default p-5 shadow-xs">
+    <div className="flex size-full flex-col justify-between rounded-md border border-border-default bg-surface-50 p-5 shadow-xs">
       {/* Header */}
       <div>
         <div className="flex items-start justify-between gap-2">
@@ -95,11 +95,11 @@ export default function WorkerUtilizationCard({ summary, allCases }: WorkerUtili
             Worker Utilization{' '}
             <InfoTooltip
               text="Shows whether tests were balanced evenly across parallel workers. A high idle wait means other workers finished early and had to sit idle waiting for a single slow test to complete. Single-worker serial runs show 100% utilization by definition."
-              className="z-30 inline-flex align-middle ml-1"
+              className="z-30 ml-1 inline-flex align-middle"
             />
           </h3>
           <span
-            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold border whitespace-nowrap shrink-0 ${badgeClass}`}
+            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${badgeClass}`}
           >
             {badgeLabel}
           </span>
@@ -110,11 +110,11 @@ export default function WorkerUtilizationCard({ summary, allCases }: WorkerUtili
       </div>
 
       {/* Main KPI */}
-      <div className="my-3 flex items-baseline gap-2 min-h-9">
+      <div className="my-3 flex min-h-9 items-baseline gap-2">
         <span className="text-3xl font-bold tracking-tight text-text-ink dark:text-text-on-primary">
           {noTests ? '—' : isParallel ? `${activePct}%` : '100%'}
         </span>
-        <span className="text-xs font-medium uppercase tracking-wider text-text-body-mid dark:text-text-muted">
+        <span className="text-xs font-medium tracking-wider text-text-body-mid uppercase dark:text-text-muted">
           {noTests
             ? 'No Executed Tests'
             : isParallel
@@ -124,12 +124,12 @@ export default function WorkerUtilizationCard({ summary, allCases }: WorkerUtili
       </div>
 
       {/* Visual Workload Distribution & Bottleneck Horizon Bar */}
-      <div className="space-y-1.5 mb-4">
+      <div className="mb-4 space-y-1.5">
         {/* Top Labels */}
-        <div className="flex items-center justify-between text-xs font-medium text-text-body-mid dark:text-text-muted h-4">
+        <div className="flex h-4 items-center justify-between text-xs font-medium text-text-body-mid dark:text-text-muted">
           <span className="flex items-center gap-1">
             <span
-              className={`inline-block w-2 h-2 rounded-full ${
+              className={`inline-block size-2 rounded-full ${
                 noTests
                   ? 'bg-text-muted/40'
                   : activePct >= 70
@@ -155,7 +155,7 @@ export default function WorkerUtilizationCard({ summary, allCases }: WorkerUtili
         </div>
 
         {/* Stacked Horizon Bar: Active vs Idle Waiting */}
-        <div className="h-3 w-full rounded-full bg-surface-200 dark:bg-surface-200 border border-border-default overflow-hidden relative flex">
+        <div className="relative flex h-3 w-full overflow-hidden rounded-full border border-border-default bg-surface-200 dark:bg-surface-200">
           {/* Active Work Portion */}
           <div
             className={`h-full transition-all duration-500 ${
@@ -176,7 +176,7 @@ export default function WorkerUtilizationCard({ summary, allCases }: WorkerUtili
             <div
               className={`h-full transition-all duration-500 ${
                 isImbalanced
-                  ? 'bg-linear-to-r from-amber-500 via-danger-500 to-danger-600 animate-pulse'
+                  ? 'animate-pulse bg-linear-to-r from-amber-500 via-danger-500 to-danger-600'
                   : 'bg-slate-300 dark:bg-slate-600'
               }`}
               style={{ width: `${idlePct}%` }}
@@ -186,18 +186,18 @@ export default function WorkerUtilizationCard({ summary, allCases }: WorkerUtili
         </div>
 
         {/* Bottom Context Explanation */}
-        <div className="flex items-center justify-between text-[11px] text-text-muted h-4 gap-2">
+        <div className="flex h-4 items-center justify-between gap-2 text-[11px] text-text-muted">
           <span className="truncate">
             {workers === 1 ? 'Single worker' : `${workers} parallel workers`}
           </span>
           {!isParallel || noTests ? (
             <span className="truncate text-right">—</span>
           ) : isBottlenecked ? (
-            <span className="text-danger-600 dark:text-danger-400 font-medium truncate text-right">
+            <span className="truncate text-right font-medium text-danger-600 dark:text-danger-400">
               Slowest test took {bottleneckPct}% of the run!
             </span>
           ) : isImbalanced ? (
-            <span className="text-amber-600 dark:text-amber-400 font-medium truncate text-right">
+            <span className="truncate text-right font-medium text-amber-600 dark:text-amber-400">
               Workers finished early — {idlePct}% of capacity sat idle
             </span>
           ) : (
@@ -207,35 +207,35 @@ export default function WorkerUtilizationCard({ summary, allCases }: WorkerUtili
       </div>
 
       {/* 3 Metrics Grid */}
-      <div className="grid grid-cols-3 gap-2.5 pt-3 border-t border-border-default dark:border-white/15">
-        <div className="flex flex-col justify-between rounded-md border border-border-default bg-surface-100 dark:bg-surface-100 p-2 sm:p-2.5 shadow-2xs">
-          <div className="flex items-center justify-between text-[11px] font-semibold text-text-body-mid dark:text-text-muted uppercase tracking-wider">
+      <div className="grid grid-cols-3 gap-2.5 border-t border-border-default pt-3 dark:border-white/15">
+        <div className="flex flex-col justify-between rounded-md border border-border-default bg-surface-100 p-2 shadow-2xs sm:p-2.5 dark:bg-surface-100">
+          <div className="flex items-center justify-between text-[11px] font-semibold tracking-wider text-text-body-mid uppercase dark:text-text-muted">
             <span className="truncate">Workload</span>
-            <span className="text-accent-blue font-bold shrink-0">📄</span>
+            <span className="shrink-0 font-bold text-accent-blue">📄</span>
           </div>
-          <span className="mt-1.5 font-mono font-bold text-sm text-text-ink dark:text-text-on-primary truncate">
+          <span className="mt-1.5 truncate font-mono text-sm font-bold text-text-ink dark:text-text-on-primary">
             {specCount} {specCount === 1 ? 'Spec' : 'Specs'}
           </span>
         </div>
 
-        <div className="flex flex-col justify-between rounded-md border border-border-default bg-surface-100 dark:bg-surface-100 p-2 sm:p-2.5 shadow-2xs">
-          <div className="flex items-center justify-between text-[11px] font-semibold text-text-body-mid dark:text-text-muted uppercase tracking-wider">
+        <div className="flex flex-col justify-between rounded-md border border-border-default bg-surface-100 p-2 shadow-2xs sm:p-2.5 dark:bg-surface-100">
+          <div className="flex items-center justify-between text-[11px] font-semibold tracking-wider text-text-body-mid uppercase dark:text-text-muted">
             <span className="truncate">Density</span>
-            <span className="text-accent-blue font-bold shrink-0">∑</span>
+            <span className="shrink-0 font-bold text-accent-blue">∑</span>
           </div>
-          <span className="mt-1.5 font-mono font-bold text-sm text-text-ink dark:text-text-on-primary truncate">
+          <span className="mt-1.5 truncate font-mono text-sm font-bold text-text-ink dark:text-text-on-primary">
             {testDensity} tests/spec
           </span>
         </div>
 
         <div
-          className={`flex flex-col justify-between rounded-md border p-2 sm:p-2.5 shadow-2xs transition-all ${
+          className={`flex flex-col justify-between rounded-md border p-2 shadow-2xs transition-all sm:p-2.5 ${
             isBottlenecked
               ? 'border-danger-500/30 bg-danger-500/5 dark:bg-danger-500/10'
               : 'border-border-default bg-surface-100 dark:bg-surface-100'
           }`}
         >
-          <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider">
+          <div className="flex items-center justify-between text-[11px] font-semibold tracking-wider uppercase">
             <span
               className={`truncate ${
                 isBottlenecked
@@ -248,15 +248,15 @@ export default function WorkerUtilizationCard({ summary, allCases }: WorkerUtili
             <span
               className={`shrink-0 ${
                 isBottlenecked
-                  ? 'text-danger-600 dark:text-danger-400 font-bold'
-                  : 'text-amber-500 font-bold'
+                  ? 'font-bold text-danger-600 dark:text-danger-400'
+                  : 'font-bold text-amber-500'
               }`}
             >
               ⚠️
             </span>
           </div>
           <span
-            className={`mt-1.5 font-mono font-bold text-sm truncate ${
+            className={`mt-1.5 truncate font-mono text-sm font-bold ${
               isBottlenecked
                 ? 'text-danger-700 dark:text-danger-400'
                 : 'text-text-ink dark:text-text-on-primary'

@@ -59,11 +59,11 @@ export const ImageSliderViewer: React.FC<ImageSliderViewerProps> = ({
   };
 
   return (
-    <div className="flex flex-col gap-2 w-full">
+    <div className="flex w-full flex-col gap-2">
       {/* Container */}
       <div
         ref={containerRef}
-        className="relative w-full max-h-[70vh] overflow-hidden select-none cursor-ew-resize rounded-lg border border-border-default dark:border-border-default/50 bg-surface-950 flex justify-center items-center"
+        className="relative flex max-h-[70vh] w-full cursor-ew-resize items-center justify-center overflow-hidden rounded-lg border border-border-default bg-surface-950 select-none dark:border-border-default/50"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -73,19 +73,19 @@ export const ImageSliderViewer: React.FC<ImageSliderViewerProps> = ({
           src={actualUrl}
           alt={actualLabel}
           onLoad={updateContainerWidth}
-          className="w-full h-auto max-h-[70vh] object-contain block pointer-events-none"
+          className="pointer-events-none block h-auto max-h-[70vh] w-full object-contain"
         />
 
         {/* Top Layer: Expected (Baseline) Image with Clipping */}
         <div
-          className="absolute top-0 left-0 bottom-0 overflow-hidden pointer-events-none"
+          className="pointer-events-none absolute inset-y-0 left-0 overflow-hidden"
           style={{ width: `${sliderPos}%` }}
         >
           <img
             src={expectedUrl}
             alt={expectedLabel}
             onLoad={updateContainerWidth}
-            className="h-auto max-h-[70vh] object-contain block pointer-events-none"
+            className="pointer-events-none block h-auto max-h-[70vh] object-contain"
             style={{
               width: containerWidth > 0 ? `${containerWidth}px` : '100%',
               maxWidth: 'none',
@@ -95,12 +95,12 @@ export const ImageSliderViewer: React.FC<ImageSliderViewerProps> = ({
 
         {/* Slider Divider Line & Handle */}
         <div
-          className="absolute top-0 bottom-0 w-0.5 bg-white shadow-[0_0_8px_rgba(0,0,0,0.6)] pointer-events-none z-10 flex items-center justify-center"
+          className="pointer-events-none absolute inset-y-0 z-10 flex w-0.5 items-center justify-center bg-white shadow-[0_0_8px_rgba(0,0,0,0.6)]"
           style={{ left: `${sliderPos}%` }}
         >
-          <div className="w-8 h-8 rounded-full bg-white dark:bg-surface-100 text-text-ink dark:text-text-on-primary shadow-lg border border-border-default flex items-center justify-center text-xs font-bold shrink-0">
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border-default bg-white text-xs font-bold text-text-ink shadow-lg dark:bg-surface-100 dark:text-text-on-primary">
             <svg
-              className="w-4 h-4 text-text-body-mid"
+              className="size-4 text-text-body-mid"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -123,10 +123,10 @@ export const ImageSliderViewer: React.FC<ImageSliderViewerProps> = ({
         />
 
         {/* Top Labels */}
-        <div className="absolute top-3 left-3 bg-black/60 backdrop-blur-xs text-white px-2.5 py-1 rounded text-xs font-semibold z-20 pointer-events-none">
+        <div className="pointer-events-none absolute top-3 left-3 z-20 rounded bg-black/60 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-xs">
           {expectedLabel}
         </div>
-        <div className="absolute top-3 right-3 bg-black/60 backdrop-blur-xs text-white px-2.5 py-1 rounded text-xs font-semibold z-20 pointer-events-none">
+        <div className="pointer-events-none absolute top-3 right-3 z-20 rounded bg-black/60 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-xs">
           {actualLabel}
         </div>
       </div>
