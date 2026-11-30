@@ -7,13 +7,37 @@ export default defineConfig({
       {
         test: {
           name: 'unit',
-          include: ['tests/sample.test.ts'],
+          include: ['tests/sample.test.ts', 'tests/reporter.test.ts'],
         },
       },
       {
         test: {
           name: 'insights',
-          include: ['tests/insights.test.ts'],
+          include: ['tests/insights.test.ts', 'tests/flaky.test.ts'],
+        },
+      },
+      {
+        test: {
+          name: 'failures',
+          include: ['tests/failures.test.ts'],
+        },
+      },
+      {
+        test: {
+          name: 'std-output',
+          include: ['tests/std-output.test.ts'],
+        },
+      },
+      {
+        test: {
+          name: 'retry',
+          include: ['tests/retry.test.ts'],
+        },
+      },
+      {
+        test: {
+          name: 'annotations',
+          include: ['tests/annotations.test.ts'],
         },
       },
     ],
