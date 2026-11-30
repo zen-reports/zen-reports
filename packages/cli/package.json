@@ -32,7 +32,8 @@
   },
   "scripts": {
     "build:cli": "vite build --config vite.cli.config.ts && tsc -p tsconfig.json",
-    "build": "mkdir -p dist && npm run build:cli"
+    "build": "mkdir -p dist && npm run build:cli",
+    "test": "vitest run"
   },
   "dependencies": {
     "@zen-reports/zen-core": "^1.0.0-dev",
@@ -50,6 +51,7 @@
   "devDependencies": {
     "@types/node": "^26.6.6",
     "typescript": "^6.0.3",
-    "vite": "^8.3.8"
+    "vite": "^8.3.8",
+    "vitest": "^5.1.2"
   }
 }
