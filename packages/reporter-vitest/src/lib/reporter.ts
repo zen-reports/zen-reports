@@ -129,7 +129,8 @@ function mapVitestErrors(errors?: readonly VitestErrorLike[]): TestError[] {
  * Vitest reporter for Zen Reports.
  */
 export class ZenVitestReporter {
-  private readonly options: ZenVitestReporterOptions;
+  /** Configuration options resolved from the Vitest reporter config. */
+  readonly options: ZenVitestReporterOptions;
   private startTime = '';
   private startMs = 0;
   private workers: number | undefined;

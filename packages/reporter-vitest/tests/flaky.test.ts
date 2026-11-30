@@ -17,8 +17,20 @@ import { DatabaseSync } from 'node:sqlite';
 import { existsSync } from 'fs';
 import * as path from 'path';
 import { expect, it } from 'vitest';
+import vitestConfig from '../vitest.config.ts';
+import { ZenVitestReporter } from '../src/lib/reporter';
 
-const dbPath = path.resolve(process.cwd(), 'zen-report', 'history.db');
+// Derives the history database path from the ZenVitestReporter options
+// declared in vitest.config.ts — the same resolution the reporter itself
+// performs (`outputDir ?? 'zen-report')` — instead of hardcoding the
+// directory name.
+const rawReporters = vitestConfig.test?.reporters;
+const reporterList = Array.isArray(rawReporters) ? rawReporters : [];
+const zenReporter = reporterList.find(
+  (r): r is ZenVitestReporter => r instanceof ZenVitestReporter
+);
+const outputDir = zenReporter?.options.outputDir ?? 'zen-report';
+const dbPath = path.resolve(process.cwd(), outputDir, 'history.db');
 
 /**
  * Counts completed test runs stored in the local history database.
