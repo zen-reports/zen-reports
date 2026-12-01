@@ -33,7 +33,6 @@
     "preview": "npm run preview -w @zen-reports/zen-ui",
     "test": "npm test -w @zen-reports/zen-reporter-playwright",
     "test:vitest": "npm exec -w @zen-reports/zen-reporter-vitest -- vitest run",
-    "test:vitest:browser": "npm run test:browser:validation -w @zen-reports/zen-reporter-vitest",
     "test:vitest:core": "npm exec -w @zen-reports/zen-core -- vitest run",
     "test:vitest:cli": "npm exec -w @zen-reports/zen-cli -- vitest run",
     "show": "npm run build:cli && node packages/cli/bin/zen-reporter.js show",
