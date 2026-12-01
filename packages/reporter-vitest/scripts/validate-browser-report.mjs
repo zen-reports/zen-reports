@@ -36,22 +36,29 @@ const { testRun } = JSON.parse(readFileSync(reportPath, 'utf8'));
 const { summary } = testRun;
 
 assert(testRun.runner === 'vitest', `unexpected runner "${testRun.runner}"`);
-assert(summary.total === 2, `expected 2 total cases, got ${summary.total}`);
-assert(summary.passed === 2, `expected 2 passed cases, got ${summary.passed}`);
+assert(summary.total === 5, `expected 5 total cases, got ${summary.total}`);
+assert(summary.passed === 5, `expected 5 passed cases, got ${summary.passed}`);
 assert(summary.failed === 0, `expected 0 failed cases, got ${summary.failed}`);
 assert(summary.timedOut === 0, `expected 0 timed out cases, got ${summary.timedOut}`);
 assert(summary.interrupted === 0, `expected 0 interrupted cases, got ${summary.interrupted}`);
 
-assert(testRun.suites.length === 1, `expected 1 suite, got ${testRun.suites.length}`);
-const suite = testRun.suites[0];
-assert(suite.title === 'tests/browser-mode.spec.ts', `unexpected suite title "${suite.title}"`);
-assert(suite.cases.length === 2, `expected 2 cases in the suite, got ${suite.cases.length}`);
+assert(testRun.suites.length === 2, `expected 2 suites, got ${testRun.suites.length}`);
+const suiteTitles = testRun.suites.map((s) => s.title);
 assert(
-  suite.cases.every((c) => c.status === 'passed'),
-  `expected all cases passed, got ${suite.cases.map((c) => c.status).join(', ')}`
+  suiteTitles.includes('tests/browser-mode.spec.ts') &&
+    suiteTitles.includes('tests/browser-interaction.spec.ts'),
+  `unexpected suite titles: ${suiteTitles.join(', ')}`
+);
+assert(
+  testRun.suites.flatMap((s) => s.cases).every((c) => c.status === 'passed'),
+  `expected all cases passed, got ${testRun.suites
+    .flatMap((s) => s.cases)
+    .map((c) => c.status)
+    .join(', ')}`
 );
 
-const withLogs = suite.cases.find((c) => c.stdout && c.stderr);
+const modeSuite = testRun.suites.find((s) => s.title === 'tests/browser-mode.spec.ts');
+const withLogs = modeSuite?.cases.find((c) => c.stdout && c.stderr);
 assert(Boolean(withLogs), 'no case has both stdout and stderr captured');
 assert(
   withLogs?.stdout?.includes('browser-mode stdout marker'),

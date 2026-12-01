@@ -1,7 +1,8 @@
 /**
  * Vitest browser-mode configuration for validating the ZenVitestReporter.
  *
- * Runs only `tests/browser-mode.spec.ts` inside a real browser (Playwright
+ * Runs only the browser fixtures (`tests/browser-mode.spec.ts` and
+ * `tests/browser-interaction.spec.ts`) inside a real browser (Playwright
  * Chromium provider) with the reporter pointed at an isolated
  * `zen-report-browser` output directory so the main `zen-report` history is
  * never touched.
@@ -12,7 +13,7 @@ import { ZenVitestReporter } from './src/lib/reporter.ts';
 
 export default defineConfig({
   test: {
-    include: ['tests/browser-mode.spec.ts'],
+    include: ['tests/browser-mode.spec.ts', 'tests/browser-interaction.spec.ts'],
     browser: {
       enabled: true,
       provider: playwright(),
