@@ -1,6 +1,6 @@
 # Summary (Standalone `summary.html`)
 
-An executive, single-file view of one test run. When `singleSummaryFile: true` is configured, Zen Reporter writes an independent, self-contained `summary.html` (and `summary.json`) into the output directory — a lightweight page that embeds the run's key results without historical runs or full suite-trace attachments.
+An executive, single-file view of one test run. When `singleSummaryFile: true` is configured, Zen Reports writes an independent, self-contained `summary.html` (and `summary.json`) into the output directory — a lightweight page that embeds the run's key results without historical runs or full suite-trace attachments.
 
 ---
 

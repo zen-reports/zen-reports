@@ -8,7 +8,7 @@
 
 ```mermaid
 flowchart LR
-    Reporter["@zen-reports/zen-reporter-playwright"] -->|records runs| CLI["@zen-reports/zen-cli<br/>(History Engine + Server)"]
+    Reporter["zen-reporter-playwright<br/>& zen-reporter-vitest"] -->|records runs| CLI["@zen-reports/zen-cli<br/>(History Engine + Server)"]
     CLI -->|reads / updates| DB[("history.db<br/>(DuckDB / SQLite)")]
     CLI -->|serves| Report["zen-report/<br/>(HTML Report)"]
 ```
@@ -24,7 +24,7 @@ flowchart LR
 
 ## Installation
 
-Typically installed as a direct dependency of reporter packages (such as `@zen-reports/zen-reporter-playwright`), or installed explicitly for standalone report viewing:
+Typically installed as a direct dependency of the reporter packages (`@zen-reports/zen-reporter-playwright` and `@zen-reports/zen-reporter-vitest`), or installed explicitly for standalone report viewing:
 
 ```bash
 npm install @zen-reports/zen-cli

@@ -1,6 +1,6 @@
 # Overview Tab
 
-The default landing tab of the Zen Reporter dashboard. It gives a high-level snapshot of the currently selected test run: overall pass rate, outcome breakdown, execution metadata, and three executive diagnostic cards. Use the other tabs to drill down into individual suites, files, failures, and historical trends.
+The default landing tab of the Zen Reports dashboard. It gives a high-level snapshot of the currently selected test run: overall pass rate, outcome breakdown, execution metadata, and three executive diagnostic cards. Use the other tabs to drill down into individual suites, files, failures, and historical trends.
 
 ---
 

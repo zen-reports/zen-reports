@@ -6,7 +6,7 @@ The left navigation rail of the dashboard. It contains the app branding, the eig
 
 ## Branding
 
-At the top of the expanded sidebar: **Zen Reporter** with the package version, and the tagline "Beautiful Playwright Reports".
+At the top of the expanded sidebar: **Zen Reports** with the package version, and a runner-aware tagline — "Beautiful Playwright Reports" for Playwright reports, "Beautiful Vitest Reports" for Vitest reports (driven by the run's `runner` field).
 
 ---
 

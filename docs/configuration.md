@@ -236,6 +236,37 @@ export default defineConfig({
 });
 ```
 
+#### Failure, Fallback & Re-upload Behavior
+
+Zen Reports guarantees that history writing never breaks report or HTML generation. The failure paths below are all best-effort and surface as warnings plus report system notices.
+
+**Remote mode fallback (`fallbackToLocal`, default `true`)**
+
+When `mode: 'remote'`, the reporter uploads attachments to object storage via presigned URLs and streams the run payload to the ingestion endpoint. If ingestion fails (server unreachable, timeout, or rejected upload):
+
+1. A console warning is emitted: `Remote history ingestion failed; falling back to local SQLite store.`
+2. The full run is saved to the local SQLite `history.db` instead.
+3. A system notice is added to the report: `Remote history ingestion server unreachable or rejected upload. Execution history was preserved in local SQLite storage.`
+
+With `fallbackToLocal: false`, no local copy is kept and the failure is logged instead. In both cases the run itself still completes and the report is generated normally.
+
+**Local SQLite write failure (pending-runs sidecar)**
+
+Local writes retry up to 3 times with linear backoff to absorb transient database locks. If all attempts fail:
+
+1. The run payload is preserved as a pending-runs sidecar file: `<outputDir>/pending-runs/<runId>.json`.
+2. A system notice is added: the run was not saved to execution history yet and will be re-added on the next successful history write.
+
+On the next successful local write, every pending sidecar file is re-hydrated into `history.db`, the file is deleted, and a `Rehydrated pending run "..." into execution history.` notice is recorded in the next run's history record.
+
+**Re-uploading fallback runs to the remote server**
+
+Runs preserved in the local fallback remain fully queryable in `history.db` and in `history.json` (rebuildable via `npx zr history report`). To catch them up with the remote server once it is reachable again:
+
+- `npx zr history upload` (or the `npx zr` wizard → History → **Upload**) lists local runs in a table; you select serial numbers, ranges, or `all`, and the selected runs are re-ingested to the configured remote server.
+- You are asked whether to delete the uploaded runs from the local SQLite after a successful upload (default: keep them).
+- Server URL, API key, and project ID are resolved from flags → `ZEN_REMOTE_*` env vars → `zen.config.json` history config, with interactive prompts as a last resort (see [CLI reference](cli.md)).
+
 ---
 
 ### 4. Standalone Executive Summary (`summary.html`)
@@ -290,6 +321,24 @@ export default defineConfig({
 
 - **Scope & Badge**: Emitted with a distinct purple `SYSTEM` badge to differentiate from run-scoped configuration warnings.
 - **Persistence**: Persisted to SQLite (`history.db`) alongside the test run, so teams can review environmental caveats when inspecting past runs.
+
+---
+
+### 6. Executor Tracking (automatic)
+
+Every recorded run captures _who_ (or which CI actor) executed it. The executor name and email are resolved automatically — no configuration key is required — in the following order:
+
+1. `ZEN_EXECUTOR_NAME` / `ZEN_EXECUTOR_EMAIL` — portable env vars you can export in any CI.
+2. Common CI env vars: `GITHUB_ACTOR`, `GITLAB_USER_NAME`, `BUILD_REQUESTEDFOR` (name) and `GITLAB_USER_EMAIL`, `BUILD_REQUESTEDFOREMAIL` (email).
+3. `git config user.name` / `git config user.email` from the repository.
+4. The OS username (name only; email stays unset when not resolvable).
+
+The resolved executor is:
+
+- stored in `history.db` (`executor_name` / `executor_email` columns on `history_runs`),
+- shown in the dashboard header as an **Executed by** chip (next to the run metadata strip),
+- included in the terminal summary title (`Test Summary: … (Executed by Jane <jane@example.com>)`), and
+- surfaced in `zr history` runs tables, `zr history clean` selection, and `zr history upload` listings.
 
 ---
 

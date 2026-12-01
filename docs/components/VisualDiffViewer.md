@@ -1,6 +1,6 @@
 # Visual Diff Viewer
 
-A specialized modal component for inspecting visual regression test failures. When a test includes visual comparison artifacts (snapshots comparing expected vs actual screen captures), Zen Reporter embeds the **Visual Diff Viewer** inside the [test case detail](./Suites.md#test-case-detail).
+A specialized modal component for inspecting visual regression test failures. When a test includes visual comparison artifacts (snapshots comparing expected vs actual screen captures), Zen Reports embeds the **Visual Diff Viewer** inside the [test case detail](./Suites.md#test-case-detail).
 
 ---
 

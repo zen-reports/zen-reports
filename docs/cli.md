@@ -16,8 +16,9 @@ npx zr
 
 - **Interactive Selection**: Navigate commands, subcommands, and options using your arrow keys and press `Enter` to select.
 - **Source Switching (History Menu)**: When both remote history configuration and a local `history.db` exist, a **Switch Source** option appears in the History menu to toggle between Local (default) and Remote.
+- **History Upload (Fallback Catch-up)**: The History menu includes an **Upload** entry that interactively lists local runs in `history.db`, lets you select serial numbers, ranges, or `all`, and re-uploads the chosen fallback runs to the remote server. See `npx zr history upload` below and [configuration.md](configuration.md#failure--fallback--re-upload-behavior).
 - **Escape Key Handling**: Press `Esc` at any sub-prompt or confirmation dialog to step back to the previous menu level or safely cancel the operation.
-- **Integrated Pagination**: Commands producing tabular output support interactive paging (`Next 25`, `Show All Remaining`, `Export All to CSV`, `Finish & Back`).
+- **Integrated Pagination**: Commands producing tabular output support interactive paging (`Next <N>`, `Show All Remaining (<N>)`, `Export to CSV`, `Finish & Back`).
 
 ### 2. Direct Command Execution (Non-Interactive / CI Pipelines)
 
@@ -31,13 +32,13 @@ When run with specific command-line arguments or in non-TTY environments (such a
 
 ## Test Execution Terminal Summary
 
-When tests are executed with Zen Reports configured in Playwright (`npx playwright test`), Zen Reports streams test status in real-time and prints an ASCII summary table on completion:
+When tests are executed with Zen Reports configured as the Playwright or Vitest reporter, Zen Reports streams test status in real-time and prints an ASCII summary table on completion:
 
 - **Live TTY Stream**: Differentiates between initial failure retry attempts (`🔁 [RETRYING] ... (attempt 1/2)`), tests recovered on retry (`🔄 [FLAKY] ... (passed on attempt 2/2)`), and fatal failures (`❌ [FAILED] ...`).
 - **Terminal Summary Table**: Provides complete visibility into all outcomes, ensuring column counts sum to the total:
 
   ```text
-  Test Summary: My E2E Project — Test Run #1
+  Test Summary: My E2E Project — Test Run #1 (Executed by Jane <jane@example.com>)
   +--------+----------+-----------+-------+--------+-------+--------+-----------+-------------+---------+
   | Status | Duration | Pass Rate | Total | Passed | Flaky | Failed | Timed Out | Interrupted | Skipped |
   +--------+----------+-----------+-------+--------+-------+--------+-----------+-------------+---------+
@@ -45,7 +46,7 @@ When tests are executed with Zen Reports configured in Playwright (`npx playwrig
   +--------+----------+-----------+-------+--------+-------+--------+-----------+-------------+---------+
   ```
 
-  _(Note: `Passed` represents first-run clean passes, while `Flaky` tracks tests that failed initially but passed on retry)._
+  _(Note: `Passed` represents first-run clean passes, while `Flaky` tracks tests that failed initially but passed on retry. The `Executed by` suffix appears when the run's executor could be resolved — see [Executor Tracking](configuration.md#6-executor-tracking-automatic).)_
 
 ---
 
@@ -53,15 +54,19 @@ When tests are executed with Zen Reports configured in Playwright (`npx playwrig
 
 ### Report & Environment
 
-| Command                             | Description                                                                                                                                            |
-| :---------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npx zr show`                       | Launch the local HTTP report server (127.0.0.1) and open `index.html` in your default browser.                                                         |
-| `npx zr summary`                    | Generate a concise Markdown summary snippet of the latest test run with environment info (ideal for CI PR comments or job steps).                      |
-| `npx zr summary --projects`         | Print a per-project breakdown table (pass rate, status counts, durations) for the current run. Supports `--limit <N>` and `-e, --export [filename]`.   |
-| `npx zr summary --files`            | Print a per-spec-file breakdown table (pass rate, status counts, durations) for the current run. Supports `--limit <N>` and `-e, --export [filename]`. |
-| `npx zr env`                        | Print diagnostic system information (Node.js, OS, the detected test runner version (`@playwright/test` or `vitest`), and the `zen-reporter` version).  |
-| `npx zr version`, `-v`, `--version` | Print the `@zen-reports/zen-cli` package version.                                                                                                      |
-| `npx zr help`, `-h`, `--help`       | Print standard CLI help and subcommand descriptions.                                                                                                   |
+| Command                     | Description                                                                                                                                            |
+| :-------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npx zr show`               | Launch the local HTTP report server (127.0.0.1) and open `index.html` in your default browser.                                                         |
+| `npx zr show --remote`      | Refresh `history.json` from the configured remote server before serving, then launch the local report server as above.                                 |
+| `npx zr summary`            | Generate a concise Markdown summary snippet of the latest test run with environment info (ideal for CI PR comments or job steps).                      |
+| `npx zr summary --projects` | Print a per-project breakdown table (pass rate, status counts, durations) for the current run. Supports `--limit <N>` and `-e, --export [filename]`.   |
+| `npx zr summary --files`    | Print a per-spec-file breakdown table (pass rate, status counts, durations) for the current run. Supports `--limit <N>` and `-e, --export [filename]`. |
+
+> **Note:** `--projects` and `--files` are mutually exclusive — passing both aborts with an error.
+
+| `npx zr env` | Print diagnostic system information (Node.js, OS, the detected test runner version (`@playwright/test` or `vitest`), and the `zen-reporter` version). |
+| `npx zr version`, `-v`, `--version` | Print the `@zen-reports/zen-cli` package version. |
+| `npx zr help`, `-h`, `--help` | Print standard CLI help and subcommand descriptions. |
 
 ---
 
@@ -75,21 +80,21 @@ When tests are executed with Zen Reports configured in Playwright (`npx playwrig
 
 ### Subcommands
 
-| Command                            | Description                                                                                                                                                |
-| :--------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npx zr history`                   | List historical test runs with start time, duration, tests count, and pass/fail metrics.                                                                   |
-| `npx zr history runs`              | Alias for `npx zr history`.                                                                                                                                |
-| `npx zr history files`             | Group and summarize historical execution metrics by spec file. Filter with `--project <NAME>`, `--file <FILE>`, or `--run-id <ID>`.                        |
-| `npx zr history tests`             | Aggregate granular execution counts, pass rates, and average durations per test case. Filter with `--project <NAME>`, `--file <FILE>`, or `--run-id <ID>`. |
-| `npx zr history flaky`             | Identify flaky tests that failed in some runs and passed in others or recovered on retry.                                                                  |
-| `npx zr history regressions`       | List tests that passed in a previous run but failed or timed out in the latest run.                                                                        |
-| `npx zr history slow [--limit N]`  | Rank slowest test cases across runs by average duration (default limit: 10).                                                                               |
-| `npx zr history trends [passrate]` | Display historical pass rate percentages per run over time with delta changes.                                                                             |
-| `npx zr history trends duration`   | Display execution duration progression per run over time with delta changes.                                                                               |
-| `npx zr history report`            | Build or update `history.json` for report dashboard inspection without running tests.                                                                      |
-| `npx zr history upload`            | Interactively select and upload local SQLite fallback runs to the remote server.                                                                           |
-| `npx zr history --remote`          | Query historical runs from the configured remote server instead of local `history.db`.                                                                     |
-| `npx zr history query "<SQL>"`     | Execute arbitrary SQL queries over recorded test runs.                                                                                                     |
+| Command                            | Description                                                                                                                                                                                                                                                                                                                                                                       |
+| :--------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npx zr history`                   | List historical test runs with start time, executor, duration, tests count, and pass/fail metrics.                                                                                                                                                                                                                                                                                |
+| `npx zr history runs`              | Alias for `npx zr history`.                                                                                                                                                                                                                                                                                                                                                       |
+| `npx zr history files`             | Group and summarize historical execution metrics by spec file. Filter with `--project <NAME>`, `--file <FILE>`, or `--run-id <ID>`.                                                                                                                                                                                                                                               |
+| `npx zr history tests`             | Aggregate granular execution counts, pass rates, and average durations per test case. Filter with `--project <NAME>`, `--file <FILE>`, or `--run-id <ID>`.                                                                                                                                                                                                                        |
+| `npx zr history flaky`             | Identify flaky tests that failed in some runs and passed in others or recovered on retry.                                                                                                                                                                                                                                                                                         |
+| `npx zr history regressions`       | List tests that passed in a previous run but failed or timed out in the latest run.                                                                                                                                                                                                                                                                                               |
+| `npx zr history slow [--limit N]`  | Rank slowest test cases across runs by average duration (default limit: 10).                                                                                                                                                                                                                                                                                                      |
+| `npx zr history trends [passrate]` | Display historical pass rate percentages per run over time with delta changes.                                                                                                                                                                                                                                                                                                    |
+| `npx zr history trends duration`   | Display execution duration progression per run over time with delta changes.                                                                                                                                                                                                                                                                                                      |
+| `npx zr history report`            | Build or update `history.json` for report dashboard inspection without running tests.                                                                                                                                                                                                                                                                                             |
+| `npx zr history upload`            | Interactively select and upload local SQLite fallback runs to the remote server. Server URL, API key, and project ID come from `zen.config.json`/`.zen-config.json` or the `--server-url`, `--api-key`, and `--project-id` flags (falling back to `ZEN_REMOTE_SERVER_URL`, `ZEN_REMOTE_API_KEY`, and `ZEN_REMOTE_PROJECT_ID` env vars); if unset, you are prompted interactively. |
+| `npx zr history --remote`          | Query historical runs from the configured remote server instead of local `history.db`.                                                                                                                                                                                                                                                                                            |
+| `npx zr history query "<SQL>"`     | Execute arbitrary SQL queries over recorded test runs.                                                                                                                                                                                                                                                                                                                            |
 
 ### Global Table & Display Options
 
@@ -209,8 +214,9 @@ npx zr history query "WHERE status = 'failed' ORDER BY started_at DESC LIMIT 5"
 
 ## Environment Variables
 
-| Variable             | Description                                                                     |
-| :------------------- | :------------------------------------------------------------------------------ |
-| `ZEN_REPORT_OUTPUT`  | Override default output folder path (defaults to `zen-report`).                 |
-| `PW_REPORTER_OUTPUT` | Legacy alias of `ZEN_REPORT_OUTPUT`; still honored for backwards compatibility. |
-| `DEBUG_PLAYWRIGHT`   | Enable verbose diagnostic logging for reporter debugging.                       |
+| Variable             | Description                                                                                                                                                                                |
+| :------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ZEN_REPORT_OUTPUT`  | Override default output folder path (defaults to `zen-report`).                                                                                                                            |
+| `PW_REPORTER_OUTPUT` | Legacy alias of `ZEN_REPORT_OUTPUT`; still honored for backwards compatibility.                                                                                                            |
+| `ZEN_EXECUTOR_NAME`  | Explicit executor name recorded on the run (auto-resolved from CI env vars, git config, and OS user when unset — see [Executor Tracking](configuration.md#6-executor-tracking-automatic)). |
+| `ZEN_EXECUTOR_EMAIL` | Explicit executor email recorded on the run (auto-resolved from CI env vars and git config when unset).                                                                                    |
