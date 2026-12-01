@@ -304,6 +304,27 @@ export function resolveRunNumber(cwd: string, outputDir: string, history?: Histo
       }
     }
 
+    // Probe the human-readable history.json export (plain file, no SQLite locking).
+    // This is a fallback for the rare case where the SQLite database is locked or
+    // otherwise unreadable while the export exists.
+    const historyJsonPath = path.resolve(cwd, outputDir, 'history.json');
+    if (fs.existsSync(historyJsonPath)) {
+      try {
+        const data = JSON.parse(fs.readFileSync(historyJsonPath, 'utf8')) as {
+          runs?: { run_name?: string }[];
+        };
+        const maxNumber = (data.runs ?? []).reduce((current, run) => {
+          const match = (run.run_name ?? '').match(/#(\d+)\b/);
+          return match ? Math.max(current, parseInt(match[1], 10)) : current;
+        }, 0);
+        if (maxNumber > 0) {
+          return maxNumber + 1;
+        }
+      } catch {
+        /* corrupt history.json — continue to legacy probe */
+      }
+    }
+
     const legacyCount = countLegacyJsonlRuns(path.resolve(cwd, outputDir, 'runs'));
     if (legacyCount > 0) {
       return legacyCount + 1;

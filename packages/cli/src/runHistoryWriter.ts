@@ -1,11 +1,9 @@
+import * as fs from 'fs';
 import * as path from 'path';
 import { SqliteHistoryStore } from './history/SqliteHistoryStore';
 import { RemoteHistoryStore } from './history/RemoteHistoryStore';
-import type {
-  HistoryConfig,
-  ResultSummary,
-  TestCase as TestCaseModel,
-} from '@zen-reports/zen-core';
+import { buildRunId } from './runHistory';
+import type { HistoryConfig, ResultSummary, TestCase } from '@zen-reports/zen-core';
 
 export interface ShardConfig {
   current: number;
@@ -28,50 +26,205 @@ export interface WriteRunHistoryOptions {
   outputDir: string;
   summary: ResultSummary;
   endedAt: string;
-  testCases: TestCaseModel[];
+  testCases: TestCase[];
   stepCategories?: Record<string, number>;
   historyConfig?: HistoryConfig;
   maxRuns?: number;
   windowSize?: number;
   configWarnings?: string[];
   systemNotices?: string[];
-  /** Optional callback invoked with the server-assigned run name in remote mode. */
-  onResolvedTestRunName?: (name: string) => void;
+  onResolvedTestRunName?: (resolvedName: string) => void;
+}
+
+/** Directory name (relative to the report output directory) for pending run sidecars. */
+export const PENDING_RUNS_DIRNAME = 'pending-runs';
+
+const MAX_SAVE_ATTEMPTS = 3;
+
+/**
+ * Persists a run payload to the pending-runs sidecar directory so it can be
+ * re-hydrated into the history database on a later successful write.
+ *
+ * @param outputDir - Absolute report output directory.
+ * @param options - Full run payload for the failed write.
+ * @returns {void}
+ */
+function persistPendingRun(outputDir: string, options: WriteRunHistoryOptions): void {
+  try {
+    const runId = buildRunId(options.startTime, options.testRunName, options.shard ?? null);
+    const pendingDir = path.join(outputDir, PENDING_RUNS_DIRNAME);
+    fs.mkdirSync(pendingDir, { recursive: true });
+    let fileName = `${runId}.json`;
+    let suffix = 2;
+    while (fs.existsSync(path.join(pendingDir, fileName))) {
+      fileName = `${runId}-${suffix}.json`;
+      suffix += 1;
+    }
+    fs.writeFileSync(path.join(pendingDir, fileName), JSON.stringify(options, null, 2));
+  } catch {
+    /* Sidecar persistence is best-effort; never break report generation */
+  }
+}
+
+interface SaveResult {
+  ok: boolean;
+  error?: unknown;
 }
 
 /**
- * Resolves the absolute path of the history database from the history configuration.
- * `dbFilename` is treated as a plain filename inside `outputDir` (any directory
- * components are stripped via `path.basename`); the deprecated `dbPath` is resolved
- * against `cwd`.
+ * Saves a run to the local SQLite history store, retrying on transient database
+ * locks with linear backoff.
  *
- * @param cwd - Current working directory.
- * @param outputDir - Absolute path of the report output directory.
- * @param history - User history configuration, if any.
- * @returns Absolute path of the SQLite history database file.
+ * @param dbPath - Absolute history database path.
+ * @param options - Run payload to persist.
+ * @param maxRuns - Maximum number of runs to keep in the store.
+ * @param windowSize - History window size.
+ * @returns {Promise<SaveResult>} Success flag plus the final error when all attempts failed.
  */
-export function resolveHistoryDbPath(
-  cwd: string,
-  outputDir: string,
-  history?: HistoryConfig
-): string {
-  if (typeof history === 'object' && history !== null) {
-    if ('dbFilename' in history && history.dbFilename) {
-      return path.join(outputDir, path.basename(String(history.dbFilename)));
-    }
-    if ('dbPath' in history && history.dbPath) {
-      return path.resolve(cwd, String(history.dbPath));
+async function saveRunWithRetry(
+  dbPath: string,
+  options: WriteRunHistoryOptions,
+  maxRuns?: number,
+  windowSize?: number
+): Promise<SaveResult> {
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= MAX_SAVE_ATTEMPTS; attempt++) {
+    try {
+      const store = new SqliteHistoryStore({ dbPath, maxRuns, windowSize });
+      try {
+        await store.saveRun(options);
+        return { ok: true };
+      } finally {
+        await store.close();
+      }
+    } catch (error) {
+      lastError = error;
+      if (attempt < MAX_SAVE_ATTEMPTS) {
+        await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
+      }
     }
   }
-  return path.join(outputDir, 'history.db');
+  return { ok: false, error: lastError };
+}
+
+interface RehydratedRun {
+  /** Final run ID assigned by the history store. */
+  runId: string;
+  /** Run name of the re-hydrated run. */
+  testRunName: string;
 }
 
 /**
- * Persists test run data to the centralized SQLite database (`history.db`) or remote server.
- * Failure policy: catch-and-log only — history writing must never break report/HTML generation.
+ * Re-hydrates pending sidecar run payloads into the history database and
+ * removes each file after a successful save.
  *
- * @param options - Configuration options containing run metrics, metadata, and test cases.
- * @returns Array of system notice strings if any were added during write (e.g. fallback to local).
+ * @param dbPath - Absolute history database path.
+ * @param outputDir - Absolute report output directory.
+ * @param maxRuns - Maximum number of runs to keep in the store.
+ * @param windowSize - History window size.
+ * @returns {Promise<RehydratedRun[]>} Runs that were re-hydrated, with their final run IDs.
+ */
+async function rehydratePendingRuns(
+  dbPath: string,
+  outputDir: string,
+  maxRuns?: number,
+  windowSize?: number
+): Promise<RehydratedRun[]> {
+  const pendingDir = path.join(outputDir, PENDING_RUNS_DIRNAME);
+  if (!fs.existsSync(pendingDir)) {
+    return [];
+  }
+
+  let files: string[];
+  try {
+    files = fs
+      .readdirSync(pendingDir)
+      .filter((f) => f.endsWith('.json'))
+      .sort();
+  } catch {
+    return [];
+  }
+
+  const rehydrated: RehydratedRun[] = [];
+  for (const file of files) {
+    try {
+      const pending = JSON.parse(
+        fs.readFileSync(path.join(pendingDir, file), 'utf8')
+      ) as WriteRunHistoryOptions;
+      const store = new SqliteHistoryStore({ dbPath, maxRuns, windowSize });
+      let runId: string;
+      try {
+        runId = await store.saveRun(pending);
+      } finally {
+        await store.close();
+      }
+      fs.rmSync(path.join(pendingDir, file), { force: true });
+      rehydrated.push({ runId, testRunName: pending.testRunName });
+      console.log(
+        `\n\x1b[36mℹ\x1b[0m Zen Reports: Rehydrated pending run "${pending.testRunName}" into execution history.`
+      );
+    } catch (error) {
+      console.warn(`Failed to rehydrate pending run ${file}:`, error);
+    }
+  }
+  return rehydrated;
+}
+
+/**
+ * Writes a run to the local SQLite history store. On failure, preserves the
+ * run in the pending-runs sidecar and appends a system notice; on success,
+ * re-hydrates any previously pending runs and appends a system notice for
+ * each re-hydrated run (name + run ID) so the recovery is tracked in the
+ * next run's history record.
+ *
+ * @param dbPath - Absolute history database path.
+ * @param outputDir - Absolute report output directory.
+ * @param options - Run payload and notices to persist.
+ * @param maxRuns - Maximum number of runs to keep in the store.
+ * @param windowSize - History window size.
+ * @returns Updated system notices when failure or re-hydration notices were
+ * added, otherwise undefined.
+ */
+async function writeLocalHistory(
+  dbPath: string,
+  outputDir: string,
+  options: WriteRunHistoryOptions,
+  maxRuns?: number,
+  windowSize?: number
+): Promise<string[] | undefined> {
+  const saveResult = await saveRunWithRetry(dbPath, options, maxRuns, windowSize);
+  if (!saveResult.ok) {
+    persistPendingRun(outputDir, options);
+    const reason =
+      saveResult.error instanceof Error ? saveResult.error.message : String(saveResult.error);
+    console.warn(
+      `History write failed after ${MAX_SAVE_ATTEMPTS} attempts; run preserved in pending-runs sidecar: ${reason}`
+    );
+    const notice = `History write failed (${reason}). This run was not saved to execution history yet; it is preserved in the pending-runs sidecar and will be re-added on the next successful history write.`;
+    return options.systemNotices ? [...options.systemNotices, notice] : [notice];
+  }
+  const rehydrated = await rehydratePendingRuns(dbPath, outputDir, maxRuns, windowSize);
+  if (rehydrated.length === 0) {
+    return undefined;
+  }
+  const rehydrationNotices = rehydrated.map(
+    (run) =>
+      `Rehydrated pending run "${run.testRunName}" (run ID: ${run.runId}) into execution history.`
+  );
+  return options.systemNotices
+    ? [...options.systemNotices, ...rehydrationNotices]
+    : rehydrationNotices;
+}
+
+/**
+ * Writes the execution history for a completed test run to SQLite (local or remote).
+ * Failure policy: catch-and-log only — history writing must never break report/HTML
+ * generation. If the local write ultimately fails, the run is preserved in the
+ * pending-runs sidecar and a system notice is added to the report.
+ *
+ * @param options - Execution results and summary details.
+ * @returns Array of system notice strings if any were added during the write (e.g.,
+ * fallback to local or failed persistence), otherwise undefined.
  */
 export async function writeRunHistory(
   options: WriteRunHistoryOptions
@@ -107,7 +260,6 @@ export async function writeRunHistory(
         const isTTY =
           typeof process !== 'undefined' && process.stderr && Boolean(process.stderr.isTTY);
         const prefix = isTTY ? '\x1b[33m[Zen Reports Warning]\x1b[0m' : '[Zen Reports Warning]';
-
         console.warn(
           `${prefix} Remote history ingestion failed; falling back to local SQLite store.`,
           remoteError
@@ -118,20 +270,14 @@ export async function writeRunHistory(
         const systemNotices = options.systemNotices ? [...options.systemNotices, notice] : [notice];
 
         const dbPath = resolveHistoryDbPath(normalizedCwd, outputDir, options.historyConfig);
-        const store = new SqliteHistoryStore({
+        const result = await writeLocalHistory(
           dbPath,
-          maxRuns: options.maxRuns,
-          windowSize: options.windowSize,
-        });
-        try {
-          await store.saveRun({
-            ...options,
-            systemNotices,
-          });
-        } finally {
-          await store.close();
-        }
-        return systemNotices;
+          outputDir,
+          { ...options, systemNotices },
+          options.maxRuns,
+          options.windowSize
+        );
+        return result ?? systemNotices;
       } finally {
         if (remoteStore) {
           await remoteStore.close();
@@ -140,19 +286,40 @@ export async function writeRunHistory(
     }
 
     const dbPath = resolveHistoryDbPath(normalizedCwd, outputDir, options.historyConfig);
-    const store = new SqliteHistoryStore({
+    const result = await writeLocalHistory(
       dbPath,
-      maxRuns: options.maxRuns,
-      windowSize: options.windowSize,
-    });
-    try {
-      await store.saveRun(options);
-    } finally {
-      await store.close();
-    }
-    return options.systemNotices;
+      outputDir,
+      options,
+      options.maxRuns,
+      options.windowSize
+    );
+    return result ?? options.systemNotices;
   } catch (e) {
     console.warn('History write failed:', e);
     return options.systemNotices;
   }
+}
+
+/**
+ * Resolves the absolute path to the SQLite history database.
+ *
+ * @param cwd - Current working directory.
+ * @param outputDir - Absolute report output directory.
+ * @param history - User history configuration, if any.
+ * @returns Absolute path to the history database file.
+ */
+export function resolveHistoryDbPath(
+  cwd: string,
+  outputDir: string,
+  history?: HistoryConfig
+): string {
+  if (typeof history === 'object' && history !== null) {
+    if ('dbFilename' in history && history.dbFilename) {
+      return path.join(outputDir, path.basename(String(history.dbFilename)));
+    }
+    if ('dbPath' in history && history.dbPath) {
+      return path.resolve(cwd, String(history.dbPath));
+    }
+  }
+  return path.join(outputDir, 'history.db');
 }

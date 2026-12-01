@@ -97,6 +97,8 @@ export interface SqliteHistoryStoreOptions {
   windowSize?: number;
   /** Maximum runs to retain in SQLite (0 = unlimited). */
   maxRuns?: number;
+  /** Milliseconds SQLite waits on a locked database before erroring. Defaults to 5000. */
+  busyTimeoutMs?: number;
   /** Automatically migrate adjacent runs/*.jsonl on initialization. Defaults to true. */
   autoMigrate?: boolean;
 }
@@ -154,6 +156,7 @@ export class SqliteHistoryStore implements HistoryStore {
   readonly dbPath: string;
   readonly windowSize: number;
   readonly maxRuns: number;
+  readonly busyTimeoutMs: number;
   readonly autoMigrate: boolean;
   private db: SqliteDatabase | null = null;
 
@@ -161,6 +164,7 @@ export class SqliteHistoryStore implements HistoryStore {
     this.dbPath = options.dbPath;
     this.windowSize = options.windowSize ?? 50;
     this.maxRuns = options.maxRuns ?? 1000;
+    this.busyTimeoutMs = options.busyTimeoutMs ?? 5000;
     this.autoMigrate = options.autoMigrate ?? true;
   }
 
@@ -196,6 +200,9 @@ export class SqliteHistoryStore implements HistoryStore {
     this.db.exec('PRAGMA synchronous = NORMAL;');
     this.db.exec('PRAGMA cache_size = -64000;');
     this.db.exec('PRAGMA foreign_keys = ON;');
+    // Wait on locked databases (e.g., a concurrent dev server or reporter) instead of
+    // failing immediately with "database is locked".
+    this.db.exec(`PRAGMA busy_timeout = ${this.busyTimeoutMs};`);
 
     // 1. Create base tables
     for (const statement of CREATE_TABLES_SQL) {

@@ -532,13 +532,24 @@ export default function App() {
   }, [suites, historyData]);
 
   const effectiveRunId = useMemo(() => {
-    return (
-      selectedRunId ||
-      (historyData?.runs && historyData.runs.length > 0
-        ? historyData.runs[historyData.runs.length - 1].run_id
-        : null)
-    );
-  }, [selectedRunId, historyData]);
+    if (selectedRunId) {
+      return selectedRunId;
+    }
+    const runs = historyData?.runs;
+    if (!runs || runs.length === 0) {
+      return null;
+    }
+    // Viewing the latest run: the loaded data is the report.json snapshot. Match it
+    // against the history by start time so the "Viewing" badge reflects the data
+    // actually displayed — even when that run is missing from history (e.g., its
+    // history write failed).
+    const startedAt = reportData?.testRun?.summary?.startTime;
+    if (startedAt) {
+      const matched = runs.find((run) => run.started_at === startedAt);
+      return matched ? matched.run_id : null;
+    }
+    return runs[runs.length - 1].run_id;
+  }, [selectedRunId, historyData, reportData]);
 
   const failedCount = summary ? summary.failed : 0;
   const timedOutCount = summary ? summary.timedOut : 0;
