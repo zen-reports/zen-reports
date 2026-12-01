@@ -39,3 +39,6 @@ Thumbs.db
 
 # Log files
 logs/*.log
+
+# CodeGraph knowledge graph index (local runtime state)
+.codegraph/
