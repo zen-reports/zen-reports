@@ -11,8 +11,13 @@ import { detectPackageManager } from './packageManager.js';
  * @returns Absolute path to `bin/zen-reporter.js`, or `null` if not found.
  */
 export function findBinPath(): string | null {
-  const moduleFile =
-    typeof __filename !== 'undefined' ? __filename : fileURLToPath(import.meta.url);
+  // In CJS eval contexts (`node -e`), `__filename` is the placeholder
+  // string "[eval]" rather than a path; validate before relying on it.
+  const cjsFileName =
+    typeof __filename === 'string' && __filename.length > 0 && fs.existsSync(__filename)
+      ? __filename
+      : undefined;
+  const moduleFile = cjsFileName ?? fileURLToPath(import.meta.url);
 
   // 1. Resolve through @zen-reports/zen-cli package resolution
   try {
@@ -66,11 +71,42 @@ export function getShowReportCommand(pm?: string, cwd: string = process.cwd()): 
 }
 
 /**
+ * Environment variables set by test runners inside their worker processes
+ * (the processes that execute test files). Custom reporters run in the
+ * runner's main process, where none of these are set.
+ *
+ * - Vitest sets `VITEST_WORKER_ID` in each worker.
+ * - Playwright sets `TEST_WORKER_INDEX` in each worker.
+ * - Jest sets `JEST_WORKER_ID` in each worker.
+ */
+const TEST_WORKER_ENV_VARS = ['VITEST_WORKER_ID', 'TEST_WORKER_INDEX', 'JEST_WORKER_ID'];
+
+/**
+ * Checks whether the current process is a test-runner worker process.
+ *
+ * @returns Boolean indicating whether a test-runner worker environment variable is set.
+ */
+function isTestWorker(): boolean {
+  return TEST_WORKER_ENV_VARS.some((envVar) => process.env[envVar] != null);
+}
+
+/**
  * Automatically opens the generated report using `zr show` if the configured
  * mode allows it.
  *
+ * Never spawns the report server or launches a browser when running inside a
+ * test-runner worker (Vitest, Playwright, or Jest): unit tests drive the
+ * reporter directly and must not open the user's browser or leave detached
+ * servers behind. Real runs invoke the reporter from the runner's main
+ * process, where none of the worker variables are set.
+ *
+ * The spawn is fire-and-forget (detached, stdio ignored), so no failure signal
+ * comes back from the server process. The report's `index.html` is therefore
+ * verified before spawning so that `true` only means a server can actually be
+ * served.
+ *
  * @param mode - Open automatically mode ('always', 'never', or 'on-failure-only').
- * @param outputDir - Report output directory path.
+ * @param outputDir - Report output directory path (relative or absolute).
  * @param hasFailure - Whether the run contained failed, timed out, or interrupted tests.
  * @returns Boolean indicating whether the report was opened automatically.
  */
@@ -79,9 +115,15 @@ export function maybeOpenReport(
   outputDir: string,
   hasFailure: boolean
 ): boolean {
+  if (isTestWorker()) return false;
+
   if (mode === 'never') return false;
 
   if (mode === 'on-failure-only' && !hasFailure) {
+    return false;
+  }
+
+  if (!fs.existsSync(path.resolve(outputDir, 'index.html'))) {
     return false;
   }
 
