@@ -1,6 +1,3 @@
-import * as fs from 'fs';
-import * as path from 'path';
-import { fileURLToPath } from 'url';
 import {
   getGitBranch,
   getGitCommit,
@@ -13,12 +10,8 @@ import {
   updateReportHtmlFiles,
   writeRunHistory,
 } from '@zen-reports/zen-cli';
-import {
-  countStepCategories,
-  generateTerminalSummaryTable,
-  ProgressPrinter,
-} from '@zen-reports/zen-core';
 import type {
+  Annotation,
   HistoryConfig,
   ProgressMode,
   ReportData,
@@ -26,9 +19,17 @@ import type {
   TestCase,
   TestError,
   TestRun,
-  TestSuite,
   TestStatus,
+  TestSuite,
 } from '@zen-reports/zen-core';
+import {
+  countStepCategories,
+  generateTerminalSummaryTable,
+  ProgressPrinter,
+} from '@zen-reports/zen-core';
+import * as fs from 'fs';
+import * as path from 'path';
+import { fileURLToPath } from 'url';
 
 /**
  * Options accepted by the Vitest reporter.
@@ -75,12 +76,21 @@ export interface VitestTestCaseResult {
   errors?: readonly VitestErrorLike[];
 }
 
+export interface VitestTestAnnotation {
+  type: string;
+  message: string;
+  attachment?: unknown;
+}
+
 export interface VitestTestCase {
   id?: string;
   name: string;
   fullName?: string;
   module?: { moduleId: string };
   project?: { name?: string };
+  tags?: string[];
+  /** Getter returning annotations recorded via `context.annotate` during the run. */
+  annotations?: () => readonly VitestTestAnnotation[];
   diagnostic?: () => { duration?: number; retryCount?: number } | undefined;
   result: () => VitestTestCaseResult;
 }
@@ -142,6 +152,21 @@ function mapVitestErrors(errors?: readonly VitestErrorLike[]): TestError[] {
     location: null,
     snippet: '',
     cause: null,
+  }));
+}
+
+/**
+ * Maps Vitest annotation objects (from `context.annotate`) to Zen Reports Annotation entries.
+ *
+ * @param annotations - Optional array of Vitest annotation objects.
+ * @returns An array of normalized Annotation objects.
+ */
+function mapVitestAnnotations(annotations?: readonly VitestTestAnnotation[]): Annotation[] {
+  if (!annotations || annotations.length === 0) return [];
+  return annotations.map((anno) => ({
+    type: anno.type ?? 'notice',
+    description: anno.message ?? '',
+    location: null,
   }));
 }
 
@@ -311,6 +336,7 @@ export class ZenVitestReporter {
     const retryCount = diagnostic?.retryCount ?? 0;
     const mappedErrors = mapVitestErrors(result.errors);
     const logs = testCase.id ? this.logsByTaskId.get(testCase.id) : undefined;
+    const mappedAnnotations = mapVitestAnnotations(testCase.annotations?.());
     const isFlakyPass = baseStatus === 'passed' && (retryCount > 0 || mappedErrors.length > 0);
     const attempts = retryCount > 0 ? retryCount + 1 : isFlakyPass ? 2 : 1;
 
@@ -339,6 +365,8 @@ export class ZenVitestReporter {
       steps: [],
       attachments: [],
       errors: isFlakyPass ? [] : mappedErrors,
+      ...(testCase.tags && testCase.tags.length > 0 ? { tags: testCase.tags } : {}),
+      ...(mappedAnnotations.length > 0 ? { annotations: mappedAnnotations } : {}),
       ...(logs && logs.stdout.length > 0 ? { stdout: logs.stdout } : {}),
       ...(logs && logs.stderr.length > 0 ? { stderr: logs.stderr } : {}),
       ...(attempts > 1 ? { attempts } : {}),

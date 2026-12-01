@@ -10,7 +10,7 @@
  */
 import { it } from 'vitest';
 
-it('should be interrupted', () => {
+it('should be interrupted', { tags: ['interrupted'] }, () => {
   console.log('Simulating test interruption via an abort-style error');
   throw new Error('Test execution was interrupted');
 });

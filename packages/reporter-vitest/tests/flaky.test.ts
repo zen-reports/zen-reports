@@ -50,7 +50,7 @@ function countCompletedRuns(): number {
   }
 }
 
-it('alternates pass/fail across runs (deterministic cross-run flaky)', () => {
+it('alternates pass/fail across runs (deterministic cross-run flaky)', { tags: ['flaky'] }, () => {
   const completed = countCompletedRuns();
   const shouldFail = completed % 2 === 1;
   expect(

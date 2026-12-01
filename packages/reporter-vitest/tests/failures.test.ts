@@ -22,22 +22,26 @@ function sleep(ms: number): Promise<void> {
   return new Promise<void>((resolve) => setTimeout(resolve, ms));
 }
 
-it('fails with an assertion error', () => {
+it('fails with an assertion error', { tags: ['failures'] }, () => {
   console.log('Intentionally failing test for the report fixture');
   console.error('Expected 2 to equal 3');
   expect(1 + 1).toBe(3);
 });
 
-it.fails('it.fails passes when the body throws', () => {
+it.fails('it.fails passes when the body throws', { tags: ['failures'] }, () => {
   expect(1).toBe(2);
 });
 
-it.todo('to be fixed (todo mirrors test.fixme)');
+it.todo('to be fixed (todo mirrors test.fixme)', { tags: ['failures'] });
 
-it.skip('skipped test', () => {
+it.skip('skipped test', { tags: ['failures'] }, () => {
   expect(true).toBe(true);
 });
 
-it('times out (rendered as a plain failure by the reporter)', { timeout: 1200 }, async () => {
-  await sleep(5000);
-});
+it(
+  'times out (rendered as a plain failure by the reporter)',
+  { timeout: 1200, tags: ['failures'] },
+  async () => {
+    await sleep(5000);
+  }
+);

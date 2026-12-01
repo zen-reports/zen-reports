@@ -15,6 +15,7 @@ import {
   type VitestErrorLike,
   type VitestTestCase,
   type VitestTestCaseResult,
+  type VitestTestAnnotation,
 } from '../src/lib/reporter.ts';
 
 /**
@@ -33,6 +34,10 @@ interface MockTestCaseOptions {
   moduleId?: string;
   /** Project name attached to the test case. */
   projectName?: string;
+  /** Vitest tags applied to the test case. */
+  tags?: string[];
+  /** Annotations recorded via `context.annotate` in the test case. */
+  annotations?: VitestTestAnnotation[];
   /** Duration in milliseconds reported by the diagnostics. */
   duration?: number;
   /** Number of retries reported by the diagnostics. */
@@ -47,12 +52,15 @@ interface MockTestCaseOptions {
  */
 function makeTestCase(options: MockTestCaseOptions): VitestTestCase {
   const errors = options.errors ?? [];
+  const annotations = options.annotations;
   return {
     id: options.id,
     name: options.name,
     fullName: options.name,
     module: { moduleId: options.moduleId ?? 'unknown' },
     project: { name: options.projectName },
+    tags: options.tags,
+    annotations: annotations ? () => annotations : undefined,
     diagnostic: () => ({ duration: options.duration ?? 0, retryCount: options.retryCount ?? 0 }),
     result: () => ({ state: options.state, errors }),
   };
@@ -124,7 +132,7 @@ afterAll(() => {
   rmSync(outputDir, { recursive: true, force: true });
 });
 
-describe('ZenVitestReporter status mapping', () => {
+describe('ZenVitestReporter status mapping', { tags: ['reporter'] }, () => {
   it('maps passed/failed/skipped/pending states to report statuses', async () => {
     const data = await driveReporter({
       outputDir,
@@ -168,7 +176,7 @@ describe('ZenVitestReporter status mapping', () => {
   });
 });
 
-describe('ZenVitestReporter error mapping', () => {
+describe('ZenVitestReporter error mapping', { tags: ['reporter'] }, () => {
   it('maps Vitest errors to Zen Reports TestError entries', async () => {
     const data = await driveReporter({
       outputDir,
@@ -201,7 +209,7 @@ describe('ZenVitestReporter error mapping', () => {
   });
 });
 
-describe('ZenVitestReporter retry synthesis', () => {
+describe('ZenVitestReporter retry synthesis', { tags: ['reporter'] }, () => {
   it('synthesizes attempts and failedAttempts for a passed-after-retry case', async () => {
     const data = await driveReporter({
       outputDir,
@@ -226,7 +234,7 @@ describe('ZenVitestReporter retry synthesis', () => {
   });
 });
 
-describe('ZenVitestReporter console capture', () => {
+describe('ZenVitestReporter console capture', { tags: ['reporter'] }, () => {
   it('attaches captured stdout/stderr logs to the matching case', async () => {
     const data = await driveReporter({
       outputDir,
@@ -248,7 +256,7 @@ describe('ZenVitestReporter console capture', () => {
   });
 });
 
-describe('ZenVitestReporter diagnostics and projects', () => {
+describe('ZenVitestReporter diagnostics and projects', { tags: ['reporter'] }, () => {
   it('maps duration and project from diagnostics and case metadata', async () => {
     const data = await driveReporter({
       outputDir,
@@ -272,7 +280,49 @@ describe('ZenVitestReporter diagnostics and projects', () => {
   });
 });
 
-describe('ZenVitestReporter run output', () => {
+describe('ZenVitestReporter tag mapping', { tags: ['reporter'] }, () => {
+  it('carries Vitest tags onto the report TestCase entries', async () => {
+    const data = await driveReporter({
+      outputDir,
+      cases: [
+        makeTestCase({
+          name: 'tagged',
+          state: 'passed',
+          moduleId: 'tests/j.test.ts',
+          tags: ['flaky', 'insights'],
+        }),
+        makeTestCase({ name: 'untagged', state: 'passed', moduleId: 'tests/j.test.ts' }),
+      ],
+    });
+    const [tagged, untagged] = data.testRun.suites[0].cases;
+    expect(tagged.tags).toEqual(['flaky', 'insights']);
+    expect(untagged.tags).toBeUndefined();
+  });
+});
+
+describe('ZenVitestReporter annotation mapping', { tags: ['reporter'] }, () => {
+  it('carries context.annotate annotations onto the report TestCase entries', async () => {
+    const data = await driveReporter({
+      outputDir,
+      cases: [
+        makeTestCase({
+          name: 'annotated',
+          state: 'passed',
+          moduleId: 'tests/a.test.ts',
+          annotations: [{ type: 'info', message: 'Vitest 5.x test annotation fixture' }],
+        }),
+        makeTestCase({ name: 'plain', state: 'passed', moduleId: 'tests/a.test.ts' }),
+      ],
+    });
+    const [annotated, plain] = data.testRun.suites[0].cases;
+    expect(annotated.annotations).toEqual([
+      { type: 'info', description: 'Vitest 5.x test annotation fixture', location: null },
+    ]);
+    expect(plain.annotations).toBeUndefined();
+  });
+});
+
+describe('ZenVitestReporter run output', { tags: ['reporter'] }, () => {
   it('writes report data into index.html with run metadata', async () => {
     const data = await driveReporter({
       outputDir,

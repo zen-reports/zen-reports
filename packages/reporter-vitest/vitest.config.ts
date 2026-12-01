@@ -7,8 +7,15 @@ export default defineConfig({
       {
         test: {
           name: 'unit',
+          tags: [
+            { name: 'reporter', description: 'Unit tests for the ZenVitestReporter itself' },
+            { name: 'config', description: 'Reporter configuration resolution tests' },
+            { name: 'annotations', description: 'Annotation, skip and todo fixtures' },
+            { name: 'retry', description: 'Retry behavior fixtures' },
+            { name: 'nested-suite', description: 'Nested describe block fixtures' },
+            { name: 'std-output', description: 'Console output capture fixtures' },
+          ],
           include: [
-            'tests/sample.test.ts',
             'tests/reporter.test.ts',
             'tests/config.spec.ts',
             'tests/annotations.test.ts',
@@ -21,22 +28,24 @@ export default defineConfig({
       {
         test: {
           name: 'insights',
+          tags: [
+            { name: 'insights', description: 'Insights dashboard fixtures' },
+            { name: 'flaky', description: 'Tests that intentionally flap across runs' },
+          ],
           include: ['tests/insights.test.ts', 'tests/flaky.test.ts'],
         },
       },
       {
         test: {
           name: 'failures',
+          tags: [
+            { name: 'failures', description: 'Intentionally failing fixtures' },
+            { name: 'interrupted', description: 'Interruption fixtures' },
+          ],
           include: ['tests/failures.test.ts', 'tests/interrupted.test.ts'],
         },
       },
     ],
-    reporters: [
-      'default',
-      new ZenVitestReporter({
-        outputDir: 'zen-report',
-        projectName: 'zen-reporter-vitest',
-      }),
-    ],
+    reporters: [new ZenVitestReporter()],
   },
 });

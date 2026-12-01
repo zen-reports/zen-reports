@@ -11,7 +11,7 @@
  */
 import { it } from 'vitest';
 
-it('logs multi-line stdout and stderr output', () => {
+it('logs multi-line stdout and stderr output', { tags: ['std-output'] }, () => {
   console.log('Starting SWAPI fetch demo');
   console.log('Endpoint: https://swapi.dev/api/people/1');
   console.log('Requesting data...');
@@ -35,7 +35,7 @@ it('logs multi-line stdout and stderr output', () => {
   console.error('Tenth stderr line: done with stderr demo');
 });
 
-it('logs pretty-printed JSON payload to stdout', () => {
+it('logs pretty-printed JSON payload to stdout', { tags: ['std-output'] }, () => {
   const payload = {
     name: 'Luke Skywalker',
     height: 172,

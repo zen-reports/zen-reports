@@ -10,7 +10,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-describe('Tests in nested suite', () => {
+describe('Tests in nested suite', { tags: ['nested-suite'] }, () => {
   it('top-level case', () => {
     expect(1 + 1).toBe(2);
   });

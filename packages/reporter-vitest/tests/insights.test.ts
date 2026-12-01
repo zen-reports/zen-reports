@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-describe('ZenVitestReporter insights fixtures', () => {
+describe('ZenVitestReporter insights fixtures', { tags: ['insights'] }, () => {
   it('exhibits flaky behavior across runs', () => {
     expect(Math.random()).toBeGreaterThan(0.5);
   });

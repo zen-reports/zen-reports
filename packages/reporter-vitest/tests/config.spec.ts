@@ -6,12 +6,12 @@
  * honoring inline options over a discovered `zen.config.json` and probing
  * monotonic run numbers.
  */
+import { resolveConfig } from '@zen-reports/zen-cli';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { DatabaseSync } from 'node:sqlite';
 import * as os from 'os';
 import * as path from 'path';
-import { DatabaseSync } from 'node:sqlite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { resolveConfig } from '@zen-reports/zen-cli';
 import { ZenVitestReporter } from '../src/lib/reporter.ts';
 
 /**
@@ -107,7 +107,7 @@ afterAll(() => {
   rmSync(outputDir, { recursive: true, force: true });
 });
 
-describe('ZenVitestReporter config resolution', () => {
+describe('ZenVitestReporter config resolution', { tags: ['config'] }, () => {
   it('resolves defaults when no options or config file are provided', async () => {
     const run = await driveReporter({
       outputDir,
@@ -116,6 +116,22 @@ describe('ZenVitestReporter config resolution', () => {
     expect(run.projectName).toBe('Test Automation Project');
     expect(run.testRunName).toBe('Test Run #1');
     expect(run.enableHistory).toBe('auto');
+  });
+
+  it('resolves the openAutomatically option to its three allowed modes', () => {
+    const anchor = cleanAnchorDir();
+    try {
+      expect(resolveConfig(undefined, process.cwd(), anchor).openAutomatically).toBe('never');
+      expect(
+        resolveConfig({ openAutomatically: 'always' }, process.cwd(), anchor).openAutomatically
+      ).toBe('always');
+      expect(
+        resolveConfig({ openAutomatically: 'on-failure-only' }, process.cwd(), anchor)
+          .openAutomatically
+      ).toBe('on-failure-only');
+    } finally {
+      rmSync(anchor, { recursive: true, force: true });
+    }
   });
 
   it('resolves inline options passed in the reporter configuration', async () => {
@@ -253,7 +269,7 @@ describe('ZenVitestReporter config resolution', () => {
   });
 });
 
-describe('zen.config.json discovery edge cases (parity with Playwright config-file spec)', () => {
+describe('zen.config.json discovery edge cases', { tags: ['config'] }, () => {
   it('throws a clear error when zen.config.json is malformed', () => {
     const configDir = cleanAnchorDir();
     writeFileSync(path.join(configDir, 'zen.config.json'), '{ "projectName": ');
@@ -277,7 +293,7 @@ describe('zen.config.json discovery edge cases (parity with Playwright config-fi
   });
 });
 
-describe('ZenVitestReporter report artifacts', () => {
+describe('ZenVitestReporter report artifacts', { tags: ['config'] }, () => {
   it('writes report.json with full TestRun metadata', async () => {
     const dir = path.join(outputDir, 'meta');
     await driveReporter({
@@ -286,7 +302,7 @@ describe('ZenVitestReporter report artifacts', () => {
         theme: 'Oasis',
         darkMode: 'dark',
         singleSummaryFile: true,
-        openAutomatically: 'always',
+        openAutomatically: 'never',
         testRunName: 'Meta Run #1',
       },
     });
@@ -298,7 +314,7 @@ describe('ZenVitestReporter report artifacts', () => {
     expect(reportJson.testRun.darkMode).toBe('dark');
     expect(reportJson.testRun.isCustomDarkMode).toBe(true);
     expect(reportJson.testRun.singleSummaryFile).toBe(true);
-    expect(reportJson.testRun.openAutomatically).toBe('always');
+    expect(reportJson.testRun.openAutomatically).toBe('never');
   });
 
   it('writes .zen-config.json metadata to the output directory', async () => {

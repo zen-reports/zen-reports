@@ -17,7 +17,7 @@ import { expect, it } from 'vitest';
 const counterDir = path.resolve(process.cwd(), 'zen-report');
 const counterFile = path.join(counterDir, '_retry_counter');
 
-it('passes after one failed attempt (retry: 1)', { retry: 1 }, () => {
+it('passes after one failed attempt (retry: 1)', { retry: 1, tags: ['retry'] }, () => {
   const attempts = existsSync(counterFile) ? Number(readFileSync(counterFile, 'utf8')) : 0;
   if (attempts === 0) {
     if (!existsSync(counterDir)) {
