@@ -28,7 +28,8 @@
   "scripts": {
     "build:reporter": "vite build --config vite.reporter.config.ts && tsc -p tsconfig.lib.json",
     "build:template": "node scripts/copy-template.mjs",
-    "build": "mkdir -p dist && npm run build:template && npm run build:reporter"
+    "build": "mkdir -p dist && npm run build:template && npm run build:reporter",
+    "test:browser:validation": "vitest --config vitest.browser.config.ts && node scripts/validate-browser-report.mjs"
   },
   "dependencies": {
     "@zen-reports/zen-cli": "^1.0.0-dev",
@@ -49,6 +50,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
+    "@vitest/browser-playwright": "^5.1.2",
     "@vitest/ui": "^5.1.2",
     "@zen-reports/zen-ui": "^1.0.0-dev",
     "typescript": "^6.0.3",
