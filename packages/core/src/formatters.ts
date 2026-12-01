@@ -1,3 +1,6 @@
+import { computePassRate } from './statsUtils.js';
+import type { ResultSummary } from './types/report.js';
+
 /**
  * Calculates integer pass rate percentage safely without false 100% when failures exist or false 0% when passes exist.
  *
@@ -244,4 +247,70 @@ export function truncateMiddlePath(filePath: string): string {
   }
 
   return `${parts[0]}${sep}...${sep}${fileName}`;
+}
+
+/**
+ * Generates an ASCII terminal summary table string summarizing run counts, status, duration, and pass rate.
+ *
+ * @param summary - ResultSummary object.
+ * @param projectName - Optional project name for title line.
+ * @param testRunName - Optional test run name for title line.
+ * @param executor - Optional executor name or email for title line.
+ * @returns ASCII formatted table string for terminal display.
+ */
+export function generateTerminalSummaryTable(
+  summary: ResultSummary,
+  projectName?: string,
+  testRunName?: string,
+  executor?: string
+): string {
+  const total = summary.total || 0;
+  const passed = summary.passed || 0;
+  const flaky = summary.flaky || 0;
+  const failed = summary.failed || 0;
+  const timedOut = summary.timedOut || 0;
+  const skipped = summary.skipped || 0;
+  const interrupted = summary.interrupted || 0;
+  const hasFailures = failed > 0 || timedOut > 0 || interrupted > 0;
+  const statusStr = hasFailures ? 'FAILED' : 'PASSED';
+  const passRate = `${computePassRate(summary)}%`;
+  const durationStr = formatDuration(summary.duration || 0);
+
+  const headers = [
+    'Status',
+    'Duration',
+    'Pass Rate',
+    'Total',
+    'Passed',
+    'Flaky',
+    'Failed',
+    'Timed Out',
+    'Interrupted',
+    'Skipped',
+  ];
+  const values = [
+    statusStr,
+    durationStr,
+    passRate,
+    String(total),
+    String(passed),
+    String(flaky),
+    String(failed),
+    String(timedOut),
+    String(interrupted),
+    String(skipped),
+  ];
+
+  const widths = headers.map((h, i) => Math.max(h.length, values[i].length));
+
+  const border = `+${widths.map((w) => '-'.repeat(w + 2)).join('+')}+`;
+  const formatRow = (cells: string[]) =>
+    `| ${cells.map((c, i) => c.padEnd(widths[i])).join(' | ')} |`;
+
+  const titleProject = projectName || 'Test Automation Project';
+  const titleRun = testRunName || 'Test Run';
+  const executorSuffix = executor ? ` (Executed by ${executor})` : '';
+  const titleLine = `Test Summary: ${titleProject} — ${titleRun}${executorSuffix}`;
+
+  return `${titleLine}\n${border}\n${formatRow(headers)}\n${border}\n${formatRow(values)}\n${border}`;
 }

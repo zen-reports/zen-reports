@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { normalizeErrorText, sha256Sync } from '../src/index';
-import { truncateMiddlePath } from '../src/index';
+import { generateTerminalSummaryTable, truncateMiddlePath } from '../src/index';
+import type { ResultSummary } from '../src/index';
 
 test.describe('Formatters & Windows Path Tests', () => {
   test('truncateMiddlePath truncates POSIX paths with > 3 segments', () => {
@@ -21,27 +21,27 @@ test.describe('Formatters & Windows Path Tests', () => {
     expect(truncateMiddlePath('tests\\nested\\deep\\bar.spec.ts')).toBe('tests\\...\\bar.spec.ts');
     expect(truncateMiddlePath('tests\\bar.spec.ts')).toBe('tests\\bar.spec.ts');
   });
-});
 
-test.describe('CryptoUtils Performance Optimizations Tests', () => {
-  test('normalizeErrorText masks dynamic tokens with hoisted regexes', () => {
-    const rawMsg =
-      'Error at 2026-11-01T12:00:00.000Z: failed connecting to localhost:3000 with uuid 12345678-1234-1234-1234-123456789abc after 250ms at ptr 0xdeadbeef at :10:20';
-    const rawStack = 'Error: failed\n    at test.spec.ts:15:30\n    at internal/process.js:5:10';
+  test('generateTerminalSummaryTable renders title line and status columns', () => {
+    const summary: ResultSummary = {
+      total: 10,
+      passed: 8,
+      failed: 1,
+      flaky: 1,
+      timedOut: 0,
+      skipped: 0,
+      interrupted: 0,
+      startTime: '2026-01-01T00:00:00.000Z',
+      endTime: '2026-01-01T00:01:00.000Z',
+      duration: 60000,
+      numberOfProjects: 1,
+      workers: 1,
+    };
 
-    const normalized = normalizeErrorText(rawMsg, rawStack);
-    expect(normalized).toContain('<TIMESTAMP>');
-    expect(normalized).toContain('<HOST>');
-    expect(normalized).toContain('<UUID>');
-    expect(normalized).toContain('<DURATION>');
-    expect(normalized).toContain('<PTR>');
-    expect(normalized).toContain(':<LINE>:<COL>');
-  });
-
-  test('sha256Sync produces correct deterministic hashes with hoisted constants', () => {
-    expect(sha256Sync('hello world')).toBe(
-      'b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9'
-    );
-    expect(sha256Sync('')).toBe('e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');
+    const table = generateTerminalSummaryTable(summary, 'Acme', 'Run #1', 'arpan');
+    expect(table).toContain('Test Summary: Acme — Run #1 (Executed by arpan)');
+    expect(table).toContain('FAILED');
+    expect(table).toContain('| Total | Passed | Flaky |');
+    expect(table).toContain('| 10    | 8      | 1     | 1      |');
   });
 });

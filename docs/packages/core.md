@@ -23,14 +23,16 @@ packages/core/
     │   ├── history.ts       # Historical analytics & run row schemas
     │   └── notifications.ts # Structured notification schemas (AppNotification, preferences, extractor)
     ├── codeHighlighting.ts  # Syntax highlighting for step code snippets & error stack traces
-    ├── cryptoUtils.ts       # MD5/SHA-256 hashing & error signature clustering
+    ├── cryptoUtils.ts       # Pure JavaScript SHA-256 hashing (no native crypto dependency)
     ├── exportFilename.ts    # Sanitized export filename builder
     ├── exportToCsv.ts       # Zero-dependency RFC 4180 CSV exporter with UTF-8 BOM
-    ├── formatters.ts        # Duration, timestamp, text & cross-platform file path formatting
+    ├── errorSignature.ts    # Error text normalization & deterministic error signatures
+    ├── formatters.ts        # Duration, timestamp, text & cross-platform file path formatting + terminal summary table
     ├── statsUtils.ts        # Single-pass O(N) project stats calculator & executive KPI generator
     ├── stepCategoryClassifier.ts # Title-based step category classification & counters
     ├── tagColors.ts         # Deterministic HSL color generator for tags
-    └── theme.ts             # Unified UI theme tokens, project identity color palette & status color palettes
+    ├── theme.ts             # Unified UI theme tokens, project identity color palette & status color palettes
+    └── visualDiff.ts        # Actual/expected/diff image attachment pairing for visual regression
 ```
 
 ---
@@ -46,8 +48,10 @@ packages/core/
 | `theme.ts`                  | Theme tokens (Bamboo, Lotus, Oasis), project identity color palette & status color palettes consumed by the UI                                    |
 | `exportToCsv.ts`            | RFC 4180 CSV export with UTF-8 BOM (used by UI exports and `zr summary`)                                                                          |
 | `codeHighlighting.ts`       | Syntax highlighting for step snippets and error stack traces rendered in the UI                                                                   |
-| `cryptoUtils.ts`            | Hashing (MD5/SHA-256) and error signature clustering for flaky/regression detection                                                               |
-| `formatters.ts`             | Duration, timestamp, and file path formatting shared across UI and CLI                                                                            |
+| `cryptoUtils.ts`            | Pure JavaScript SHA-256 hashing (no native crypto dependency) used for error signature computation                                                |
+| `errorSignature.ts`         | Error text normalization and deterministic SHA-256 error signatures for flaky/regression clustering                                               |
+| `formatters.ts`             | Duration, timestamp, file path formatting shared across UI and CLI, plus the ASCII terminal summary table                                         |
+| `visualDiff.ts`             | Pairs actual/expected/diff image attachments for visual regression display in test case detail                                                    |
 | `stepCategoryClassifier.ts` | Classifies step titles into categories for the Trends tab                                                                                         |
 | `tagColors.ts`              | Deterministic tag colors for tag clouds and filters                                                                                               |
 | `exportFilename.ts`         | Builds safe, sanitized export filenames                                                                                                           |

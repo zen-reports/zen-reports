@@ -10,4 +10,6 @@ export * from './exportFilename.js';
 export * from './exportToCsv.js';
 export * from './codeHighlighting.js';
 export * from './cryptoUtils.js';
+export * from './errorSignature.js';
+export * from './visualDiff.js';
 export * from './progressPrinter.js';
