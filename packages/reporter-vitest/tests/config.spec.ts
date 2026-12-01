@@ -39,6 +39,18 @@ function cleanAnchorDir(): string {
 }
 
 /**
+ * Creates a bare consumer directory with an unfriendly basename and no package.json,
+ * so project name derivation falls through to the runner/default fallbacks.
+ *
+ * @returns The path of the newly created directory.
+ */
+function bareConsumerDir(): string {
+  const dir = path.join(os.tmpdir(), 'zen-vitest-bare-test', 'test');
+  mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+/**
  * Creates a SQLite history database preloaded with the given run names.
  *
  * @param dbPath - Absolute path where the database file is created.
@@ -105,17 +117,24 @@ beforeAll(() => {
 
 afterAll(() => {
   rmSync(outputDir, { recursive: true, force: true });
+  rmSync(path.join(os.tmpdir(), 'zen-vitest-bare-test'), { recursive: true, force: true });
 });
 
 describe('ZenVitestReporter config resolution', { tags: ['config'] }, () => {
   it('resolves defaults when no options or config file are provided', async () => {
-    const run = await driveReporter({
-      outputDir,
-      viteConfigFile: path.join(cleanAnchorDir(), 'vitest.config.ts'),
-    });
-    expect(run.projectName).toBe('Test Automation Project');
-    expect(run.testRunName).toBe('Test Run #1');
-    expect(run.enableHistory).toBe('auto');
+    const prevCwd = process.cwd();
+    process.chdir(bareConsumerDir());
+    try {
+      const run = await driveReporter({
+        outputDir,
+        viteConfigFile: path.join(cleanAnchorDir(), 'vitest.config.ts'),
+      });
+      expect(run.projectName).toBe('Test Automation Project');
+      expect(run.testRunName).toBe('Test Run #1');
+      expect(run.enableHistory).toBe('auto');
+    } finally {
+      process.chdir(prevCwd);
+    }
   });
 
   it('resolves the openAutomatically option to its three allowed modes', () => {
@@ -179,14 +198,20 @@ describe('ZenVitestReporter config resolution', { tags: ['config'] }, () => {
     rmSync(configDir, { recursive: true, force: true });
   });
 
-  it('uses the Vitest project name when no project name is configured anywhere', async () => {
-    const dir = path.join(outputDir, 'vt-name');
-    const run = await driveReporter({
-      outputDir: dir,
-      viteConfigFile: path.join(cleanAnchorDir(), 'vitest.config.ts'),
-      vitestConfigName: 'Unit Project',
-    });
-    expect(run.projectName).toBe('Unit Project');
+  it('uses the Vitest project name when nothing is configured and derivation fails', async () => {
+    const prevCwd = process.cwd();
+    process.chdir(bareConsumerDir());
+    try {
+      const dir = path.join(outputDir, 'vt-name');
+      const run = await driveReporter({
+        outputDir: dir,
+        viteConfigFile: path.join(cleanAnchorDir(), 'vitest.config.ts'),
+        vitestConfigName: 'Unit Project',
+      });
+      expect(run.projectName).toBe('Unit Project');
+    } finally {
+      process.chdir(prevCwd);
+    }
   });
 
   it('warns on unknown configuration keys with a Levenshtein suggestion', async () => {

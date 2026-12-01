@@ -1,13 +1,48 @@
+import { mkdirSync, rmSync, writeFileSync } from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 import { expect, test } from '@playwright/test';
 import { resolveConfig } from '../src/lib/reporter';
 
+/**
+ * Creates a temporary directory with a fixed basename used as the consumer cwd.
+ * @param name - Directory basename created under a shared temp root
+ * @returns The absolute path of the created directory
+ */
+function makeNamedTempDir(name: string): string {
+  const dir = path.join(os.tmpdir(), 'zen-pw-config-test', name);
+  mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+test.afterAll(() => {
+  rmSync(path.join(os.tmpdir(), 'zen-pw-config-test'), { recursive: true, force: true });
+});
+
 test.describe('Zen Reports Configuration Tests', () => {
-  test('resolves default config values when options are omitted', () => {
-    const config = resolveConfig();
+  test('resolves default config values when options are omitted and nothing is derivable', () => {
+    const cwd = makeNamedTempDir('test');
+    const config = resolveConfig(undefined, cwd);
     expect(config.outputDir).toBe('zen-report');
     expect(config.projectName).toBe('Test Automation Project');
     expect(config.theme).toBe('Bamboo');
     expect(config.darkMode).toBe('system');
+  });
+
+  test('derives the project name from the consumer package.json when unset', () => {
+    const cwd = makeNamedTempDir('derived');
+    writeFileSync(path.join(cwd, 'package.json'), JSON.stringify({ name: 'acme-store' }));
+    const config = resolveConfig(undefined, cwd);
+    expect(config.projectName).toBe('acme-store');
+    expect(config.configWarnings).toContain(
+      'Info: Derived project name "acme-store" from the consumer project (set projectName to override).'
+    );
+  });
+
+  test('prefers the directory name over a scoped package name', () => {
+    const cwd = makeNamedTempDir('scoped');
+    writeFileSync(path.join(cwd, 'package.json'), JSON.stringify({ name: '@acme/store' }));
+    expect(resolveConfig(undefined, cwd).projectName).toBe('scoped');
   });
 
   test('resolves custom projectName and testRunName configuration options', () => {
@@ -46,9 +81,7 @@ test.describe('Zen Reports Configuration Tests', () => {
     expect(lightConfig.darkMode).toBe('light');
 
     // Legacy or invalid theme names fall back to default Bamboo theme and record configWarnings
-    const legacyConfig = resolveConfig({
-      theme: 'Streak',
-    });
+    const legacyConfig = resolveConfig({ theme: 'Streak' }, makeNamedTempDir('test'));
     expect(legacyConfig.theme).toBe('Bamboo');
     expect(legacyConfig.configWarnings).toEqual([
       'Unknown theme "Streak". Falling back to default "Bamboo" theme.',

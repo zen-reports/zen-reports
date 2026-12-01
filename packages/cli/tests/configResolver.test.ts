@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { SqliteHistoryStore } from '../src/history/SqliteHistoryStore';
-import { resolveRunNumber } from '../src/configResolver';
+import { deriveProjectName, resolveConfig, resolveRunNumber } from '../src/configResolver';
 import type { ResultSummary, TestCase } from '@zen-reports/zen-core';
 
 const tempDirs: string[] = [];
@@ -75,6 +75,92 @@ async function seedRun(dbPath: string, testRunName: string, startTime: string): 
     await store.close();
   }
 }
+
+/**
+ * Creates a temporary directory with a fixed basename for derivation tests.
+ * @param name - Directory basename to create under the OS temp directory
+ * @returns {string} The path of the created directory
+ */
+function makeNamedTempDir(name: string): string {
+  const dir = path.join(os.tmpdir(), `zen-resolve-test`, name);
+  fs.mkdirSync(dir, { recursive: true });
+  tempDirs.push(dir);
+  return dir;
+}
+
+test.describe('deriveProjectName', () => {
+  test('returns a friendly package.json name as-is', () => {
+    const dir = makeNamedTempDir('friendly-pkg');
+    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'acme-store' }));
+    expect(deriveProjectName(dir)).toBe('acme-store');
+  });
+
+  test('falls back to the directory basename for a scoped package name', () => {
+    const dir = makeNamedTempDir('scoped-pkg');
+    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: '@acme/store' }));
+    expect(deriveProjectName(dir)).toBe('scoped-pkg');
+  });
+
+  test('falls back to the directory basename for a placeholder package name', () => {
+    const dir = makeNamedTempDir('placeholder-pkg');
+    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'test' }));
+    expect(deriveProjectName(dir)).toBe('placeholder-pkg');
+  });
+
+  test('returns undefined when both the package name and directory name are unusable', () => {
+    const dir = makeNamedTempDir('test');
+    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'untitled' }));
+    expect(deriveProjectName(dir)).toBeUndefined();
+  });
+
+  test('returns undefined for a version-like package name and unusable directory name', () => {
+    const dir = makeNamedTempDir('test');
+    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: '1.0.0' }));
+    expect(deriveProjectName(dir)).toBeUndefined();
+  });
+
+  test('falls back to the directory basename when no package.json exists', () => {
+    const dir = makeNamedTempDir('no-pkg');
+    expect(deriveProjectName(dir)).toBe('no-pkg');
+  });
+});
+
+test.describe('resolveConfig projectName derivation', () => {
+  test('derives the project name from the consumer package.json when unset', () => {
+    const dir = makeNamedTempDir('derived-pkg');
+    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'acme-store' }));
+    const config = resolveConfig(undefined, dir);
+    expect(config.projectName).toBe('acme-store');
+    expect(config.configWarnings).toContain(
+      'Info: Derived project name "acme-store" from the consumer project (set projectName to override).'
+    );
+  });
+
+  test('keeps the built-in default when nothing usable can be derived', () => {
+    const dir = makeNamedTempDir('test');
+    const config = resolveConfig(undefined, dir);
+    expect(config.projectName).toBe('Test Automation Project');
+    expect(config.configWarnings).toBeUndefined();
+  });
+
+  test('lets an explicit projectName win over the derived name without an info notice', () => {
+    const dir = makeNamedTempDir('explicit-pkg');
+    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'acme-store' }));
+    const config = resolveConfig({ projectName: 'Explicit Project' }, dir);
+    expect(config.projectName).toBe('Explicit Project');
+    expect(config.configWarnings).toBeUndefined();
+  });
+
+  test('uses the built-in default for an invalid explicit projectName even when a derived name exists', () => {
+    const dir = makeNamedTempDir('invalid-pkg');
+    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'acme-store' }));
+    const config = resolveConfig({ projectName: '  ' }, dir);
+    expect(config.projectName).toBe('Test Automation Project');
+    expect(config.configWarnings).toContain(
+      'Invalid projectName "  ". Falling back to default "Test Automation Project".'
+    );
+  });
+});
 
 test.describe('resolveRunNumber', () => {
   test('returns 1 for a fresh output directory', () => {

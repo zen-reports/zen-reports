@@ -310,8 +310,9 @@ export class ZenVitestReporter {
     const configFile = vitest?.viteConfig?.configFile;
     const configDir = configFile ? path.dirname(path.resolve(configFile)) : process.cwd();
     this.reportConfig = resolveConfig({ ...this.options }, process.cwd(), configDir);
-    // Fall back to the Vitest project name only when neither inline options nor a
-    // zen.config.json define a project name (the built-in default is still in place).
+    // Fall back to the Vitest project name only when no project name was resolved:
+    // no inline option, no zen.config.json entry, and no usable name derivable
+    // from the consumer package.json or directory name (built-in default in place).
     if (
       this.reportConfig.projectName === 'Test Automation Project' &&
       !this.options.projectName &&
