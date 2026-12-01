@@ -11,6 +11,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { resolveConfig } from '@zen-reports/zen-cli';
 import { ZenVitestReporter } from '../src/lib/reporter.ts';
 
 /**
@@ -249,6 +250,30 @@ describe('ZenVitestReporter config resolution', () => {
       options: { testRunName: 'Execution #{N}' },
     });
     expect(run.testRunName).toBe('Execution #136');
+  });
+});
+
+describe('zen.config.json discovery edge cases (parity with Playwright config-file spec)', () => {
+  it('throws a clear error when zen.config.json is malformed', () => {
+    const configDir = cleanAnchorDir();
+    writeFileSync(path.join(configDir, 'zen.config.json'), '{ "projectName": ');
+
+    try {
+      expect(() => resolveConfig(undefined, process.cwd(), configDir)).toThrow(/zen\.config\.json/);
+    } finally {
+      rmSync(configDir, { recursive: true, force: true });
+    }
+  });
+
+  it('throws when zen.config.json is not a plain object', () => {
+    const configDir = cleanAnchorDir();
+    writeFileSync(path.join(configDir, 'zen.config.json'), '[1, 2, 3]');
+
+    try {
+      expect(() => resolveConfig(undefined, process.cwd(), configDir)).toThrow(/plain object/);
+    } finally {
+      rmSync(configDir, { recursive: true, force: true });
+    }
   });
 });
 

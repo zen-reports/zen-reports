@@ -7,7 +7,15 @@ export default defineConfig({
       {
         test: {
           name: 'unit',
-          include: ['tests/sample.test.ts', 'tests/reporter.test.ts', 'tests/config.spec.ts'],
+          include: [
+            'tests/sample.test.ts',
+            'tests/reporter.test.ts',
+            'tests/config.spec.ts',
+            'tests/annotations.test.ts',
+            'tests/retry.test.ts',
+            'tests/nested-suite.test.ts',
+            'tests/std-output.test.ts',
+          ],
         },
       },
       {
@@ -19,25 +27,7 @@ export default defineConfig({
       {
         test: {
           name: 'failures',
-          include: ['tests/failures.test.ts'],
-        },
-      },
-      {
-        test: {
-          name: 'std-output',
-          include: ['tests/std-output.test.ts'],
-        },
-      },
-      {
-        test: {
-          name: 'retry',
-          include: ['tests/retry.test.ts'],
-        },
-      },
-      {
-        test: {
-          name: 'annotations',
-          include: ['tests/annotations.test.ts'],
+          include: ['tests/failures.test.ts', 'tests/interrupted.test.ts'],
         },
       },
     ],
