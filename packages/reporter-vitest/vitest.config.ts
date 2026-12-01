@@ -9,6 +9,7 @@ export default defineConfig({
           name: 'unit',
           tags: [
             { name: 'reporter', description: 'Unit tests for the ZenVitestReporter itself' },
+            { name: 'attachment', description: 'Attachment fixture tests' },
             { name: 'config', description: 'Reporter configuration resolution tests' },
             { name: 'annotations', description: 'Annotation, skip and todo fixtures' },
             { name: 'retry', description: 'Retry behavior fixtures' },
@@ -17,6 +18,8 @@ export default defineConfig({
           ],
           include: [
             'tests/reporter.test.ts',
+            'tests/attachments.test.ts',
+            'tests/artifacts-fixture.test.ts',
             'tests/config.spec.ts',
             'tests/annotations.test.ts',
             'tests/retry.test.ts',

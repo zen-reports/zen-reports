@@ -16,7 +16,7 @@ packages/reporter-playwright/
 │   └── lib/
 │       ├── reporter.ts          # Playwright reporter lifecycle orchestrator (onBegin, onTestEnd, onEnd)
 │       ├── progressPrinter.ts   # TTY console progress rendering ('line' | 'dot' | 'none')
-│       ├── attachmentManager.ts # Attachment extraction, MIME resolution & disk persistence
+│       ├── attachmentManager.ts # Thin Playwright adapter over the shared zen-cli attachment manager (normalizes string bodies to utf-8)
 │       ├── dataProcessor.ts     # Raw data conversion, duration calculation & package manager detection
 │       └── htmlReportGenerator.ts # Loads the UI template, injects JSON datasets, emits report
 ├── vite.reporter.config.ts    # Vite build for the reporter bundle
@@ -32,7 +32,7 @@ flowchart TD
     A["Playwright Test Execution"] -->|onBegin / onTestEnd / onEnd| B["ZenReporter (src/lib/reporter.ts)"]
     B -->|TTY progress| B1["ProgressPrinter ➔ console (line / dot / none)"]
     B -->|git metadata| B2["gitUtils (commit & branch)"]
-    B -->|attachments| B3["attachmentManager ➔ <outputDir>/attachments/"]
+    B -->|attachments| B3["attachmentManager (adapter) ➔ shared attachmentManager (zen-cli) ➔ <outputDir>/attachments/"]
     B -->|history persistence| B4["SqliteHistoryStore ➔ <outputDir>/history.db"]
     B -->|run result| C["<outputDir>/report.json"]
     C & B4 -->|injects datasets| G["htmlReportGenerator (UI template from zen-ui)"]
@@ -43,7 +43,7 @@ flowchart TD
 Playwright Test Execution
   hooks: onBegin ➔ onTestBegin ➔ onTestEnd ➔ onEnd
     ├── TTY Progress  ➜ ProgressPrinter
-    ├── Attachments   ➜ attachmentManager
+    ├── Attachments   ➜ attachmentManager ➜ shared manager (zen-cli)
     ├── Git Metadata  ➜ gitUtils
     └── History       ➜ HistoryStore (SQLite local / RemoteHistoryStore SaaS)
             │

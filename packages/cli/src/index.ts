@@ -1,3 +1,4 @@
+export * from './attachmentManager';
 export * from './configResolver';
 export * from './gitUtils';
 export * from './history/index';

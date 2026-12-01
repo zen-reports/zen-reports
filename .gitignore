@@ -20,6 +20,9 @@ playwright-report/
 zen-report*/
 blob-report*/
 
+# Vitest runtime state (per-project attachments staging dir)
+.vitest/
+
 # Environment files
 .env
 .env.*

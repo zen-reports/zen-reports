@@ -3,12 +3,14 @@ import {
   getGitCommit,
   getShowReportCommand,
   maybeOpenReport,
+  processAttachments,
   pruneReportDataForSummary,
   resolveConfig,
   resolveHistoryDbPath,
   SqliteHistoryStore,
   updateReportHtmlFiles,
   writeRunHistory,
+  type RawAttachment,
 } from '@zen-reports/zen-cli';
 import type {
   Annotation,
@@ -82,6 +84,29 @@ export interface VitestTestAnnotation {
   attachment?: unknown;
 }
 
+/**
+ * Structural mirror of a Vitest `TestAttachment` (vitest 4.0.11+ artifacts API).
+ * Vitest string bodies default to base64 unless `bodyEncoding` is 'utf-8';
+ * `Uint8Array` bodies arrive as raw bytes.
+ */
+export interface VitestArtifactAttachment {
+  contentType?: string;
+  path?: string;
+  body?: string | Uint8Array;
+  bodyEncoding?: 'base64' | 'utf-8';
+}
+
+/**
+ * Structural mirror of a Vitest `TestArtifact` (vitest 4.0.11+ artifacts API).
+ * All Vitest artifacts extend `TestArtifactBase`, which carries the
+ * `attachments` array and an injected `location`.
+ */
+export interface VitestArtifact {
+  type?: string;
+  attachments?: readonly VitestArtifactAttachment[];
+  location?: { file: string; line: number; column: number };
+}
+
 export interface VitestTestCase {
   id?: string;
   name: string;
@@ -91,6 +116,12 @@ export interface VitestTestCase {
   tags?: string[];
   /** Getter returning annotations recorded via `context.annotate` during the run. */
   annotations?: () => readonly VitestTestAnnotation[];
+  /**
+   * Getter returning artifacts (and their attachments) recorded via
+   * `recordArtifact` during the run (vitest 4.0.11+); optional so older
+   * Vitest versions degrade gracefully.
+   */
+  artifacts?: () => readonly VitestArtifact[];
   diagnostic?: () => { duration?: number; retryCount?: number } | undefined;
   result: () => VitestTestCaseResult;
 }
@@ -168,6 +199,43 @@ function mapVitestAnnotations(annotations?: readonly VitestTestAnnotation[]): An
     description: anno.message ?? '',
     location: null,
   }));
+}
+
+/**
+ * Collects raw attachments recorded on a Vitest test case's artifacts.
+ *
+ * Vitest 4.0.11+ exposes recorded artifacts via `testCase.artifacts()` and
+ * pre-copies local attachment files into its `attachmentsDir` before
+ * reporting; string bodies default to base64 unless `bodyEncoding` is
+ * 'utf-8'. The `artifacts` getter is optional so older Vitest versions
+ * degrade gracefully. Attachments are flattened across all recorded
+ * artifacts (annotations are not duplicated here; they are already mapped
+ * via `testCase.annotations()`).
+ *
+ * @param testCase - The completed Vitest test case.
+ * @returns A flat list of raw attachments across all recorded artifacts.
+ */
+function collectVitestArtifactAttachments(testCase: VitestTestCase): RawAttachment[] {
+  const artifacts = typeof testCase.artifacts === 'function' ? testCase.artifacts() : undefined;
+  if (!artifacts || artifacts.length === 0) return [];
+
+  const raw: RawAttachment[] = [];
+  for (const artifact of artifacts) {
+    for (const att of artifact.attachments ?? []) {
+      raw.push({
+        // TestAttachment has no display name; derive one from the path or the
+        // artifact type so the report UI has a stable file name.
+        name: att.path ? path.basename(att.path) : (artifact.type ?? 'artifact'),
+        contentType: att.contentType,
+        path: att.path,
+        // String bodies stay as strings (encoding declared below); Uint8Array
+        // bodies pass through unchanged — no copy into Buffer needed.
+        body: att.body,
+        ...(typeof att.body === 'string' ? { bodyEncoding: att.bodyEncoding ?? 'base64' } : {}),
+      });
+    }
+  }
+  return raw;
 }
 
 /**
@@ -349,6 +417,12 @@ export class ZenVitestReporter {
     }
 
     this.summaryCounts.total += 1;
+    const attachmentTestId = testCase.id ?? `case-${this.summaryCounts.total}`;
+    const mappedAttachments = processAttachments(
+      attachmentTestId,
+      collectVitestArtifactAttachments(testCase),
+      this.reportConfig?.outputDir ?? 'zen-report'
+    );
     if (status === 'passed') this.summaryCounts.passed += 1;
     else if (status === 'failed') this.summaryCounts.failed += 1;
     else if (status === 'timedOut') this.summaryCounts.timedOut += 1;
@@ -363,7 +437,7 @@ export class ZenVitestReporter {
       status,
       duration,
       steps: [],
-      attachments: [],
+      attachments: mappedAttachments ?? [],
       errors: isFlakyPass ? [] : mappedErrors,
       ...(testCase.tags && testCase.tags.length > 0 ? { tags: testCase.tags } : {}),
       ...(mappedAnnotations.length > 0 ? { annotations: mappedAnnotations } : {}),
@@ -467,6 +541,9 @@ export class ZenVitestReporter {
         gitCommit,
       };
 
+      // Clear the line-mode ticker before the processing banner so its leading
+      // newline renders a blank separator line, matching the Playwright reporter.
+      this.progressPrinter.clearLineProgress();
       console.log(
         '\n\x1b[33m⚡\x1b[0m Zen Reports: Processing test results and generating report...'
       );

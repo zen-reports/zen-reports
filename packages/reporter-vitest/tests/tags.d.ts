@@ -11,6 +11,7 @@ declare module 'vitest' {
   interface TestTags {
     tags:
       | 'reporter'
+      | 'attachment'
       | 'config'
       | 'annotations'
       | 'retry'

@@ -41,9 +41,37 @@ A completed run writes the same artifacts as the Playwright reporter into the ou
 - `report.json` — the full report data model (consumed by `zr summary` and the UI dev server).
 - `summary.json` / `summary.html` — standalone summary files when `singleSummaryFile` is enabled.
 - `history.db` / `history.json` — SQLite run history and its JSON snapshot when `enableHistory` is not `false`.
+- `attachments/` — test attachments (screenshots, error-context documents, logs) copied into the report directory when tests record artifacts.
 - `.zen-config.json` — cached output-directory and history metadata used by CLI remote-history resolution.
 
 Terminal output matches the Playwright reporter: a live progress ticker (`consoleProgress`), failure/timeout/interrupt lines per test, and a final ASCII summary table with a `zr show` hint.
+
+## Test Artifacts & Attachments
+
+Tests can attach files or inline data (e.g. screenshots, error-context documents) via Vitest's test-artifact API (`recordArtifact` and `context.attach`). The reporter reads recorded artifacts through the reporter hook's `artifacts()` getter, normalizes their attachments with the shared attachment manager from `@zen-reports/zen-cli`, and attaches them to the failed (or passing) test case:
+
+- **Local files** are copied into `<outputDir>/attachments/` under sanitized, test-scoped file names, so archived reports stay self-contained.
+
+Vitest itself stages local attachment files in the project's `attachmentsDir` (default: `.vitest/attachments`) before the reporter copies them into the report. That staging directory is transient runtime state, so add `.vitest/` to your project's `.gitignore` to avoid committing it.
+
+- **External `http(s)://` paths** are preserved as-is when no inline body is present (the UI fetches them when the report is served); when an inline body is also present, it is materialized locally so the report works offline.
+- **Inline bodies** are embedded in the report data — utf-8 for text content, base64 for binary — so `file://` previews work without a server.
+- Attachments render in the HTML report's test detail view (preview + download) and are persisted to run history (SQLite locally, or uploaded to remote history via presigned URLs).
+
+### Vitest version requirement
+
+The artifact API is **experimental and requires Vitest 4.0.11+**. The reporter works with Vitest `>= 3.0.0`; on older versions (or when `api.allowWrite` is disabled, which empties artifact attachments before reporting) attachments are silently omitted and the rest of the report is unaffected. Because the API may change without SemVer guarantees, pin your Vitest version when relying on artifact attachments.
+
+```ts
+import { recordArtifact } from 'vitest';
+
+it('captures the failure screenshot', async (context) => {
+  await recordArtifact(context.task, {
+    type: 'my-suite:screenshot',
+    attachments: [{ contentType: 'image/png', path: 'e2e/failure.png' }],
+  });
+});
+```
 
 ## Viewing the Report
 
