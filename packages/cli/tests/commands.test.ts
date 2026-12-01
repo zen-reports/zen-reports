@@ -1,4 +1,7 @@
-import { expect, test } from 'vitest';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
+import { expect, test, vi } from 'vitest';
 
 test.describe('Range Selection Parser Tests', () => {
   test('parses single numbers, lists, ranges and "all"', async () => {
@@ -96,5 +99,210 @@ test.describe('Markdown Summary Generator Tests', () => {
 
     const md = generateMarkdownSummaryFromReport(reportData);
     expect(md).toContain('> **Vitest:** `v');
+  });
+});
+
+/**
+ * Shared fixture: a current run with two projects, a flaky pass, a failure, and a skipped test.
+ *
+ * @returns {object} Report data object shaped like `report.json`.
+ */
+function makeReportData() {
+  return {
+    testRun: {
+      projectName: 'Acme Test Suite',
+      suites: [
+        {
+          name: 'suite-a',
+          cases: [
+            {
+              title: 'pass1',
+              status: 'passed',
+              project: 'chromium',
+              duration: 1000,
+              fileName: 'a.spec.js',
+              tags: ['smoke'],
+            },
+            {
+              title: 'flaky1',
+              status: 'passed',
+              project: 'chromium',
+              duration: 2000,
+              fileName: 'a.spec.js',
+              attempts: 2,
+              failedAttempts: [],
+            },
+            {
+              title: 'fail1',
+              status: 'failed',
+              project: 'chromium',
+              duration: 3000,
+              fileName: 'b.spec.js',
+            },
+            {
+              title: 'skip1',
+              status: 'skipped',
+              project: 'firefox',
+              duration: 0,
+              fileName: 'b.spec.js',
+            },
+          ],
+        },
+        {
+          name: 'suite-b',
+          cases: [
+            {
+              title: 'pass2',
+              status: 'passed',
+              project: 'firefox',
+              duration: 500,
+              fileName: 'c.spec.js',
+            },
+          ],
+        },
+      ],
+    },
+  };
+}
+
+test.describe('Summary Breakdown Table Builders', () => {
+  test('buildProjectBreakdownRows aggregates per-project metrics like the HTML report', async () => {
+    const { buildProjectBreakdownRows } = await import('../bin/commands/summary.js');
+    const rows = buildProjectBreakdownRows(makeReportData());
+
+    const chromium = rows.find((r) => r.project === 'chromium')!;
+    expect(chromium.total).toBe(3);
+    expect(chromium.passed).toBe(1);
+    expect(chromium.flaky).toBe(1);
+    expect(chromium.failed).toBe(1);
+    expect(chromium.executed).toBe(3);
+    // (passed + flaky) / total, matching HTML computeProjectStats
+    expect(chromium.pass_rate).toBe(67);
+    // Skipped tests are excluded from duration aggregates
+    expect(chromium.total_duration_ms).toBe(6000);
+    expect(chromium.avg_duration_ms).toBe(2000);
+    expect(chromium.median_duration_ms).toBe(2000);
+    expect(chromium.p95_duration_ms).toBe(3000);
+    expect(chromium.min_duration_ms).toBe(1000);
+    expect(chromium.max_duration_ms).toBe(3000);
+    expect(chromium.unique_files).toBe(2);
+
+    const firefox = rows.find((r) => r.project === 'firefox')!;
+    expect(firefox.total).toBe(2);
+    expect(firefox.skipped).toBe(1);
+    expect(firefox.pass_rate).toBe(50);
+    expect(firefox.total_duration_ms).toBe(500);
+  });
+
+  test('buildFileBreakdownRows aggregates per-spec-file metrics with flaky-inclusive pass rate', async () => {
+    const { buildFileBreakdownRows } = await import('../bin/commands/summary.js');
+    const rows = buildFileBreakdownRows(makeReportData());
+
+    const fileA = rows.find((r) => r.file === 'a.spec.js')!;
+    expect(fileA.total).toBe(2);
+    expect(fileA.passed).toBe(1);
+    expect(fileA.flaky).toBe(1);
+    expect(fileA.pass_rate).toBe(100);
+
+    const fileB = rows.find((r) => r.file === 'b.spec.js')!;
+    expect(fileB.total).toBe(2);
+    expect(fileB.failed).toBe(1);
+    expect(fileB.skipped).toBe(1);
+    expect(fileB.pass_rate).toBe(0);
+
+    const fileC = rows.find((r) => r.file === 'c.spec.js')!;
+    expect(fileC.total).toBe(1);
+    expect(fileC.pass_rate).toBe(100);
+
+    // Sorted by total test count descending
+    expect(rows.map((r) => r.file)).toEqual(['a.spec.js', 'b.spec.js', 'c.spec.js']);
+  });
+
+  test('handleSummary --projects prints table and exports CSV', async () => {
+    const { handleSummary } = await import('../bin/commands/summary.js');
+    const dir = mkdtempSync(join(tmpdir(), 'zen-summary-'));
+    mkdirSync(join(dir, 'zen-report'), { recursive: true });
+    writeFileSync(join(dir, 'zen-report', 'report.json'), JSON.stringify(makeReportData()));
+
+    const spy = vi.spyOn(console, 'log');
+
+    try {
+      handleSummary(dir, ['--projects']);
+      const out = spy.mock.calls.map((c) => c.join(' ')).join('\n');
+      expect(out).toContain('chromium');
+      expect(out).toContain('firefox');
+
+      handleSummary(dir, ['--projects', '-e', 'proj.csv']);
+      const csvPath = join(dir, 'proj.csv');
+      expect(existsSync(csvPath)).toBe(true);
+      expect(readFileSync(csvPath, 'utf8')).toContain('chromium');
+    } finally {
+      spy.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('handleSummary --files prints a per-file table and rejects combining with --projects', async () => {
+    const { handleSummary } = await import('../bin/commands/summary.js');
+    const dir = mkdtempSync(join(tmpdir(), 'zen-summary-'));
+    mkdirSync(join(dir, 'zen-report'), { recursive: true });
+    writeFileSync(join(dir, 'zen-report', 'report.json'), JSON.stringify(makeReportData()));
+
+    const spy = vi.spyOn(console, 'log');
+
+    try {
+      handleSummary(dir, ['--files']);
+      const out = spy.mock.calls.map((c) => c.join(' ')).join('\n');
+      expect(out).toContain('a.spec.js');
+
+      expect(() => handleSummary(dir, ['--projects', '--files'])).toThrow('mutually exclusive');
+    } finally {
+      spy.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+test.describe('History Files/Tests Summary SQL Builders', () => {
+  test('buildFilesSummarySql keeps flaky-inclusive pass rate and supports filters', async () => {
+    const { buildFilesSummarySql } = await import('../bin/commands/common.js');
+
+    const base = buildFilesSummarySql();
+    expect(base.params).toEqual([]);
+    expect(base.sql).toContain(
+      "round(100.0 * count(*) FILTER (status = 'passed') / nullif(count(*), 0), 1) AS pass_rate"
+    );
+    expect(base.sql).toContain('GROUP BY file ORDER BY total_tests DESC');
+    expect(base.sql).not.toContain('project = ?');
+
+    const filtered = buildFilesSummarySql({
+      project: 'chromium',
+      file: 'a.spec.js',
+      runId: 'run-1',
+    });
+    expect(filtered.sql).toContain(
+      "WHERE file IS NOT NULL AND file != '' AND project = ? AND file = ? AND run_id = ?"
+    );
+    expect(filtered.params).toEqual(['chromium', 'a.spec.js', 'run-1']);
+  });
+
+  test('buildTestsSummarySql excludes skipped tests from average duration and supports filters', async () => {
+    const { buildTestsSummarySql } = await import('../bin/commands/common.js');
+
+    const base = buildTestsSummarySql();
+    expect(base.params).toEqual([]);
+    expect(base.sql).toContain(
+      "round(avg(duration_ms) FILTER (status != 'skipped'), 1) AS avg_duration_ms"
+    );
+    expect(base.sql).toContain(
+      "round(100.0 * count(*) FILTER (status = 'passed') / nullif(count(*), 0), 1) AS pass_rate"
+    );
+    expect(base.sql).toContain(
+      'GROUP BY suite, file, title, project ORDER BY total_executions DESC'
+    );
+
+    const filtered = buildTestsSummarySql({ project: 'chromium' });
+    expect(filtered.sql).toContain("WHERE title IS NOT NULL AND title != '' AND project = ?");
+    expect(filtered.params).toEqual(['chromium']);
   });
 });

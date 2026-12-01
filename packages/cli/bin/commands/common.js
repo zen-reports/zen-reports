@@ -970,8 +970,72 @@ SELECT
   duration_ms - lag(duration_ms) OVER (ORDER BY started_at ASC, run_id ASC) AS raw_delta
 FROM grouped
 ORDER BY started_at ASC, run_id ASC`;
-export const PROJECT_DURATIONS_SQL = `SELECT run_id, started_at, project, round(sum(duration_ms) / 1000.0, 2) AS duration_sec FROM ${SRC} WHERE project IS NOT NULL AND project != '' GROUP BY run_id, started_at, project ORDER BY started_at ASC`;
 export const FILES_SQL = `SELECT run_id, started_at, file, count(*) AS total, count(*) FILTER (status = 'passed' AND coalesce(passed_on_retry, 0) = 0) AS passed, count(*) FILTER (status = 'passed' AND coalesce(passed_on_retry, 0) > 0) AS flaky, count(*) FILTER (status = 'failed') AS failed, count(*) FILTER (status = 'timedOut') AS timed_out, count(*) FILTER (status = 'interrupted') AS interrupted, count(*) FILTER (status = 'skipped') AS skipped FROM ${SRC} WHERE file IS NOT NULL AND file != '' GROUP BY run_id, started_at, file ORDER BY started_at ASC, file ASC`;
-export const FILES_SUMMARY_SQL = `SELECT file, count(DISTINCT run_id) AS runs, count(*) AS total_tests, count(*) FILTER (status = 'passed' AND coalesce(passed_on_retry, 0) = 0) AS passed, count(*) FILTER (status = 'passed' AND coalesce(passed_on_retry, 0) > 0) AS flaky, count(*) FILTER (status = 'failed') AS failed, count(*) FILTER (status = 'timedOut') AS timed_out, count(*) FILTER (status = 'interrupted') AS interrupted, count(*) FILTER (status = 'skipped') AS skipped, round(100.0 * count(*) FILTER (status = 'passed') / nullif(count(*), 0), 1) AS pass_rate FROM ${SRC} WHERE file IS NOT NULL AND file != '' GROUP BY file ORDER BY total_tests DESC`;
+const FILES_SUMMARY_SELECT = `SELECT file, count(DISTINCT run_id) AS runs, count(*) AS total_tests, count(*) FILTER (status = 'passed' AND coalesce(passed_on_retry, 0) = 0) AS passed, count(*) FILTER (status = 'passed' AND coalesce(passed_on_retry, 0) > 0) AS flaky, count(*) FILTER (status = 'failed') AS failed, count(*) FILTER (status = 'timedOut') AS timed_out, count(*) FILTER (status = 'interrupted') AS interrupted, count(*) FILTER (status = 'skipped') AS skipped, round(100.0 * count(*) FILTER (status = 'passed') / nullif(count(*), 0), 1) AS pass_rate FROM ${SRC} WHERE file IS NOT NULL AND file != ''`;
+
+/**
+ * Appends optional project/file/run-id equality filters to a summary select query.
+ *
+ * @param {string} baseSql - Base select query ending before GROUP BY.
+ * @param {object} [filters={}] - Filter options.
+ * @param {string} [filters.project] - Exact project name filter.
+ * @param {string} [filters.file] - Exact spec file path filter.
+ * @param {string} [filters.runId] - Exact run id filter.
+ * @returns {{ sql: string, params: unknown[] }} Filtered query and bound parameters.
+ */
+function appendSummaryFilters(baseSql, filters = {}) {
+  const clauses = [];
+  const params = [];
+
+  if (filters.project !== undefined) {
+    clauses.push('project = ?');
+    params.push(filters.project);
+  }
+
+  if (filters.file !== undefined) {
+    clauses.push('file = ?');
+    params.push(filters.file);
+  }
+
+  if (filters.runId !== undefined) {
+    clauses.push('run_id = ?');
+    params.push(filters.runId);
+  }
+
+  if (clauses.length === 0) return { sql: baseSql, params };
+
+  return { sql: `${baseSql} AND ${clauses.join(' AND ')}`, params };
+}
+
+/**
+ * Builds the per-spec-file cross-run summary query with optional filters.
+ *
+ * @param {object} [filters={}] - Filter options.
+ * @param {string} [filters.project] - Exact project name filter.
+ * @param {string} [filters.file] - Exact spec file path filter.
+ * @param {string} [filters.runId] - Exact run id filter.
+ * @returns {{ sql: string, params: unknown[] }} Query and bound parameters.
+ */
+export function buildFilesSummarySql(filters = {}) {
+  const { sql, params } = appendSummaryFilters(FILES_SUMMARY_SELECT, filters);
+  return { sql: `${sql} GROUP BY file ORDER BY total_tests DESC`, params };
+}
 export const TESTS_SQL = `SELECT run_id, started_at, suite, file, title, project, count(*) AS total, count(*) FILTER (status = 'passed' AND coalesce(passed_on_retry, 0) = 0) AS passed, count(*) FILTER (status = 'passed' AND coalesce(passed_on_retry, 0) > 0) AS flaky, count(*) FILTER (status = 'failed') AS failed, count(*) FILTER (status = 'timedOut') AS timed_out, count(*) FILTER (status = 'interrupted') AS interrupted, count(*) FILTER (status = 'skipped') AS skipped, round(avg(duration_ms), 1) AS avg_duration_ms FROM ${SRC} WHERE title IS NOT NULL AND title != '' GROUP BY run_id, started_at, suite, file, title, project ORDER BY started_at ASC, file ASC, title ASC`;
-export const TESTS_SUMMARY_SQL = `SELECT suite, file, title, project, count(DISTINCT run_id) AS runs, count(*) AS total_executions, count(*) FILTER (status = 'passed' AND coalesce(passed_on_retry, 0) = 0) AS passed, count(*) FILTER (status = 'passed' AND coalesce(passed_on_retry, 0) > 0) AS flaky, count(*) FILTER (status = 'failed') AS failed, count(*) FILTER (status = 'timedOut') AS timed_out, count(*) FILTER (status = 'interrupted') AS interrupted, count(*) FILTER (status = 'skipped') AS skipped, round(avg(duration_ms), 1) AS avg_duration_ms, round(100.0 * count(*) FILTER (status = 'passed') / nullif(count(*), 0), 1) AS pass_rate FROM ${SRC} WHERE title IS NOT NULL AND title != '' GROUP BY suite, file, title, project ORDER BY total_executions DESC`;
+const TESTS_SUMMARY_SELECT = `SELECT suite, file, title, project, count(DISTINCT run_id) AS runs, count(*) AS total_executions, count(*) FILTER (status = 'passed' AND coalesce(passed_on_retry, 0) = 0) AS passed, count(*) FILTER (status = 'passed' AND coalesce(passed_on_retry, 0) > 0) AS flaky, count(*) FILTER (status = 'failed') AS failed, count(*) FILTER (status = 'timedOut') AS timed_out, count(*) FILTER (status = 'interrupted') AS interrupted, count(*) FILTER (status = 'skipped') AS skipped, round(avg(duration_ms) FILTER (status != 'skipped'), 1) AS avg_duration_ms, round(100.0 * count(*) FILTER (status = 'passed') / nullif(count(*), 0), 1) AS pass_rate FROM ${SRC} WHERE title IS NOT NULL AND title != ''`;
+
+/**
+ * Builds the per-test cross-run summary query with optional filters.
+ *
+ * @param {object} [filters={}] - Filter options.
+ * @param {string} [filters.project] - Exact project name filter.
+ * @param {string} [filters.file] - Exact spec file path filter.
+ * @param {string} [filters.runId] - Exact run id filter.
+ * @returns {{ sql: string, params: unknown[] }} Query and bound parameters.
+ */
+export function buildTestsSummarySql(filters = {}) {
+  const { sql, params } = appendSummaryFilters(TESTS_SUMMARY_SELECT, filters);
+  return {
+    sql: `${sql} GROUP BY suite, file, title, project ORDER BY total_executions DESC`,
+    params,
+  };
+}

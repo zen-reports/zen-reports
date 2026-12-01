@@ -2,9 +2,10 @@ import * as p from '@clack/prompts';
 import { existsSync, readFileSync, writeFileSync } from 'fs';
 import { resolve } from 'path';
 import {
+  buildFilesSummarySql,
+  buildTestsSummarySql,
   checkDatabaseSizeWarning,
   exportTableToCsv,
-  FILES_SUMMARY_SQL,
   findRunFiles,
   FLAKY_SQL,
   formatDate,
@@ -19,7 +20,6 @@ import {
   setupHistorySource,
   SLOW_SQL,
   SRC,
-  TESTS_SUMMARY_SQL,
   TREND_SQL,
   DURATION_TREND_SQL,
 } from './common.js';
@@ -116,6 +116,37 @@ export function extractPositionalArgs(args) {
     if (prev && (prev === '--limit' || prev === '--export' || prev === '-e')) return false;
     return true;
   });
+}
+
+/**
+ * Extracts the value that follows a known flag from a CLI argument list.
+ *
+ * @param {string[]} args - Raw CLI arguments.
+ * @param {string} flag - Flag name, e.g. `--project`.
+ * @returns {string | undefined} Flag value, or undefined when the flag is absent.
+ */
+function getFlagValue(args, flag) {
+  const idx = args.indexOf(flag);
+  if (idx < 0) return undefined;
+  const val = args[idx + 1];
+  if (val === undefined || val.startsWith('-')) {
+    throw new Error(`Missing value for ${flag}`);
+  }
+  return val;
+}
+
+/**
+ * Builds the shared filter object used by the `files` and `tests` history subcommands.
+ *
+ * @param {string[]} args - Raw CLI arguments.
+ * @returns {object} Filter values keyed by project, file, and runId.
+ */
+function parseDatasetFilters(args) {
+  return {
+    project: getFlagValue(args, '--project'),
+    file: getFlagValue(args, '--file'),
+    runId: getFlagValue(args, '--run-id'),
+  };
 }
 
 /**
@@ -836,23 +867,29 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
         break;
       }
 
-      case 'files':
+      case 'files': {
+        const fileFilters = parseDatasetFilters(subArgs);
+        const fileQuery = buildFilesSummarySql(fileFilters);
         await handleDataset(
-          await runQuery(conn, FILES_SUMMARY_SQL),
+          await runQuery(conn, fileQuery.sql, fileQuery.params),
           'No spec files history found.',
           'spec files',
           { all: isAllFlag, limit: explicitLimit, interactive: isInteractiveSession && !isExport }
         );
         break;
+      }
 
-      case 'tests':
+      case 'tests': {
+        const testFilters = parseDatasetFilters(subArgs);
+        const testQuery = buildTestsSummarySql(testFilters);
         await handleDataset(
-          await runQuery(conn, TESTS_SUMMARY_SQL),
+          await runQuery(conn, testQuery.sql, testQuery.params),
           'No test history found.',
           'tests',
           { all: isAllFlag, limit: explicitLimit, interactive: isInteractiveSession && !isExport }
         );
         break;
+      }
 
       case 'query': {
         const queryArgs = extractPositionalArgs(subArgs.slice(1));

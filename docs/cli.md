@@ -53,13 +53,15 @@ When tests are executed with Zen Reports configured in Playwright (`npx playwrig
 
 ### Report & Environment
 
-| Command                             | Description                                                                                                                                           |
-| :---------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npx zr show`                       | Launch the local HTTP report server (127.0.0.1) and open `index.html` in your default browser.                                                        |
-| `npx zr summary`                    | Generate a concise Markdown summary snippet of the latest test run with environment info (ideal for CI PR comments or job steps).                     |
-| `npx zr env`                        | Print diagnostic system information (Node.js, OS, the detected test runner version (`@playwright/test` or `vitest`), and the `zen-reporter` version). |
-| `npx zr version`, `-v`, `--version` | Print the `@zen-reports/zen-cli` package version.                                                                                                     |
-| `npx zr help`, `-h`, `--help`       | Print standard CLI help and subcommand descriptions.                                                                                                  |
+| Command                             | Description                                                                                                                                            |
+| :---------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npx zr show`                       | Launch the local HTTP report server (127.0.0.1) and open `index.html` in your default browser.                                                         |
+| `npx zr summary`                    | Generate a concise Markdown summary snippet of the latest test run with environment info (ideal for CI PR comments or job steps).                      |
+| `npx zr summary --projects`         | Print a per-project breakdown table (pass rate, status counts, durations) for the current run. Supports `--limit <N>` and `-e, --export [filename]`.   |
+| `npx zr summary --files`            | Print a per-spec-file breakdown table (pass rate, status counts, durations) for the current run. Supports `--limit <N>` and `-e, --export [filename]`. |
+| `npx zr env`                        | Print diagnostic system information (Node.js, OS, the detected test runner version (`@playwright/test` or `vitest`), and the `zen-reporter` version).  |
+| `npx zr version`, `-v`, `--version` | Print the `@zen-reports/zen-cli` package version.                                                                                                      |
+| `npx zr help`, `-h`, `--help`       | Print standard CLI help and subcommand descriptions.                                                                                                   |
 
 ---
 
@@ -73,21 +75,21 @@ When tests are executed with Zen Reports configured in Playwright (`npx playwrig
 
 ### Subcommands
 
-| Command                            | Description                                                                               |
-| :--------------------------------- | :---------------------------------------------------------------------------------------- |
-| `npx zr history`                   | List historical test runs with start time, duration, tests count, and pass/fail metrics.  |
-| `npx zr history runs`              | Alias for `npx zr history`.                                                               |
-| `npx zr history files`             | Group and summarize historical execution metrics by spec file.                            |
-| `npx zr history tests`             | Aggregate granular execution counts, pass rates, and average durations per test case.     |
-| `npx zr history flaky`             | Identify flaky tests that failed in some runs and passed in others or recovered on retry. |
-| `npx zr history regressions`       | List tests that passed in a previous run but failed or timed out in the latest run.       |
-| `npx zr history slow [--limit N]`  | Rank slowest test cases across runs by average duration (default limit: 10).              |
-| `npx zr history trends [passrate]` | Display historical pass rate percentages per run over time with delta changes.            |
-| `npx zr history trends duration`   | Display execution duration progression per run over time with delta changes.              |
-| `npx zr history report`            | Build or update `history.json` for report dashboard inspection without running tests.     |
-| `npx zr history upload`            | Interactively select and upload local SQLite fallback runs to the remote server.          |
-| `npx zr history --remote`          | Query historical runs from the configured remote server instead of local `history.db`.    |
-| `npx zr history query "<SQL>"`     | Execute arbitrary SQL queries over recorded test runs.                                    |
+| Command                            | Description                                                                                                                                                |
+| :--------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npx zr history`                   | List historical test runs with start time, duration, tests count, and pass/fail metrics.                                                                   |
+| `npx zr history runs`              | Alias for `npx zr history`.                                                                                                                                |
+| `npx zr history files`             | Group and summarize historical execution metrics by spec file. Filter with `--project <NAME>`, `--file <FILE>`, or `--run-id <ID>`.                        |
+| `npx zr history tests`             | Aggregate granular execution counts, pass rates, and average durations per test case. Filter with `--project <NAME>`, `--file <FILE>`, or `--run-id <ID>`. |
+| `npx zr history flaky`             | Identify flaky tests that failed in some runs and passed in others or recovered on retry.                                                                  |
+| `npx zr history regressions`       | List tests that passed in a previous run but failed or timed out in the latest run.                                                                        |
+| `npx zr history slow [--limit N]`  | Rank slowest test cases across runs by average duration (default limit: 10).                                                                               |
+| `npx zr history trends [passrate]` | Display historical pass rate percentages per run over time with delta changes.                                                                             |
+| `npx zr history trends duration`   | Display execution duration progression per run over time with delta changes.                                                                               |
+| `npx zr history report`            | Build or update `history.json` for report dashboard inspection without running tests.                                                                      |
+| `npx zr history upload`            | Interactively select and upload local SQLite fallback runs to the remote server.                                                                           |
+| `npx zr history --remote`          | Query historical runs from the configured remote server instead of local `history.db`.                                                                     |
+| `npx zr history query "<SQL>"`     | Execute arbitrary SQL queries over recorded test runs.                                                                                                     |
 
 ### Global Table & Display Options
 
@@ -190,7 +192,7 @@ npx zr history migrate --clean
 
 ## Custom SQL Queries (`zr history query`)
 
-Execute custom SQL queries against your test run history. When DuckDB connects, `history_src` (or alias `runs`) represents your historical runs view:
+Execute custom SQL queries against your test run history. When DuckDB connects, `history_src` represents your historical runs view (backed by `history.db` when present, or the JSONL fallback files):
 
 ```bash
 # Query total test count by project

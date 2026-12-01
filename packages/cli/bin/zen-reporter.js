@@ -24,7 +24,7 @@ async function main() {
     } else if (command === 'show') {
       await handleShow(cwd);
     } else if (command === 'summary') {
-      await handleSummary(cwd);
+      await handleSummary(cwd, args.slice(1));
     } else if (command === 'env') {
       await handleEnv(cwd);
     } else if (command === 'history') {

@@ -119,6 +119,8 @@ async function interactiveHistoryMenu(cwd) {
           hint: 'Tests that passed previously and failed in latest',
         },
         { value: 'slow', label: 'Slow Tests', hint: 'Top slowest test executions across runs' },
+        { value: 'files', label: 'Spec Files', hint: 'Cross-run metrics grouped by spec file' },
+        { value: 'tests', label: 'Tests', hint: 'Cross-run metrics per test case' },
         { value: 'trends', label: 'Trends', hint: 'Pass rate and duration trends over time' },
         {
           value: 'report',
@@ -180,6 +182,10 @@ async function interactiveHistoryMenu(cwd) {
           continue;
         }
         await handleHistory(['slow', '--limit', limitInput, '--interactive'], cwd);
+      } else if (action === 'files') {
+        await handleHistory(['files', '--interactive'], cwd);
+      } else if (action === 'tests') {
+        await handleHistory(['tests', '--interactive'], cwd);
       } else if (action === 'trends') {
         const trendType = await clack.select({
           message: `Select trend metric to visualize: ${pc.dim('(Esc to go back)')}`,
@@ -281,7 +287,33 @@ export async function runInteractiveMenu(cwd) {
       } else if (selected === 'history') {
         await interactiveHistoryMenu(cwd);
       } else if (selected === 'summary') {
-        await handleSummary(cwd);
+        const summaryChoice = await clack.select({
+          message: `Summary view: ${pc.dim('(Esc to go back)')}`,
+          options: [
+            {
+              value: 'markdown',
+              label: 'Markdown Summary',
+              hint: 'CI-ready snippet of the current run',
+            },
+            {
+              value: 'projects',
+              label: 'Project Breakdown',
+              hint: 'Per-project metrics for the current run',
+            },
+            {
+              value: 'files',
+              label: 'File Breakdown',
+              hint: 'Per-spec-file metrics for the current run',
+            },
+            { value: 'back', label: '← Back', hint: 'Return to main menu' },
+          ],
+        });
+
+        if (clack.isCancel(summaryChoice) || summaryChoice === 'back') {
+          continue;
+        }
+
+        await handleSummary(cwd, summaryChoice === 'markdown' ? [] : [summaryChoice]);
       } else if (selected === 'env') {
         await handleEnv(cwd);
       } else if (selected === 'help') {
