@@ -37,4 +37,4 @@ The Guide Modal is the app's built-in contextual help system. Most report sectio
 
 - Keyboard shortcuts cheatsheet: press <kbd>?</kbd> anywhere — see the [Keyboard Shortcuts Guide](../keyboard-shortcuts.md).
 - Configuration options explained in the [Configuration guide](../configuration.md).
-- The sidebar's **Config Generator** entry generates a ready-to-paste Playwright config — see [Config Generator](./ConfigGenerator.md).
+- The sidebar's **Config Generator** entry generates a ready-to-paste Playwright or Vitest config matched to the report's runner — see [Config Generator](./ConfigGenerator.md).

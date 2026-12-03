@@ -83,7 +83,7 @@ src/components/
 │   ├── Header.tsx                      # Top bar: breadcrumb, run metadata & executor chip, theme controls
 │   ├── HeaderRunSwitcher.tsx           # Header run switcher dropdown
 │   ├── ThemeControls.tsx               # Theme selector & dark mode toggle
-│   ├── ConfigGeneratorModal.tsx        # Interactive Playwright config generator
+│   ├── ConfigGeneratorModal.tsx        # Interactive runner-aware config generator (Playwright or Vitest)
 │   └── NotificationCenterModal.tsx     # Centralized notification & alert center modal
 ├── pagination/            # Centralized pagination
 │   ├── PaginationFooter.tsx
@@ -139,10 +139,12 @@ src/components/
 ## Runner-Aware Branding
 
 The report carries a `runner` field (`'playwright'` | `'vitest'`) on the test
-run. The dashboard surfaces it in two places:
+run. The dashboard surfaces it in three places:
 
 - **Sidebar subtitle**: "Beautiful Playwright Reports" or "Beautiful Vitest Reports".
 - **Browser tab title**: `Zen Reports — Playwright Test Results` or `Zen Reports — Vitest Test Results`.
+
+- **Config Generator modal**: the title reads `Vitest Config Generator` or `Playwright Config Generator`, and the generated snippet targets `vitest.config.{ts,js}` or `playwright.config.{ts,js}` accordingly.
 
 Everything else in the dashboard is runner-agnostic.
 

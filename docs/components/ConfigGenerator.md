@@ -1,12 +1,12 @@
 # Config Generator
 
-An interactive modal that generates a ready-to-paste Playwright configuration snippet for Zen Reports. Open it from the sidebar's **Config Generator** entry or by pressing <kbd>c</kbd> anywhere.
+An interactive modal that generates a ready-to-paste Zen Reports configuration snippet, matched to the runner that produced the active report: a `playwright.config` snippet for Playwright reports and a `vitest.config` snippet for Vitest reports. Open it from the sidebar's **Config Generator** entry or by pressing <kbd>c</kbd> anywhere.
 
 ---
 
 ## Overview
 
-- Title: **Playwright Config Generator** with the subtitle "Customize Zen Reports options and copy the configuration directly into your `playwright.config.ts`" (or the matching target file for the selected format).
+- Title: **Playwright Config Generator** or **Vitest Config Generator** depending on the active report's runner, with the subtitle "Customize Zen Reports options and copy the configuration directly into your `playwright.config.ts`" (or `vitest.config.ts`, or the matching target file for the selected format).
 - A status chip shows either **Active configuration** (your current settings, unmodified) or **Modified configuration** with a **Reset all** button that restores the original values.
 - A live code preview shows the generated configuration as you change options.
 
@@ -18,7 +18,7 @@ An interactive modal that generates a ready-to-paste Playwright configuration sn
 
 | Option           | Purpose                                                          |
 | :--------------- | :--------------------------------------------------------------- |
-| Project Name     | Playwright project/profile name used in the generated config.    |
+| Project Name     | Project name used in the generated config.                       |
 | Test Run Name    | Name given to the run in the report (e.g. `Nightly Build #{N}`). |
 | Output Directory | Where reports are written.                                       |
 
@@ -56,6 +56,7 @@ An interactive modal that generates a ready-to-paste Playwright configuration sn
 ## Output Format & Copy
 
 - A format selector renders the snippet as **TypeScript (.ts)**, **JavaScript (.js)**, or **JSON (`zen.config.json`)** (the JSON format produces a standalone `zen.config.json` file).
+- The target filename switches with the report's runner: `vitest.config.ts` / `vitest.config.js` for Vitest reports and `playwright.config.ts` / `playwright.config.js` for Playwright reports. For Vitest reports the snippet imports `defineConfig` from `vitest/config` and registers the reporter as `new ZenVitestReporter({...})` alongside the `'default'` reporter.
 - The **Copy** button copies the full generated configuration to the clipboard and flips to **Copied!** for a moment.
 
 ---

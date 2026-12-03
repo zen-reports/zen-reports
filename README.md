@@ -200,12 +200,12 @@ npx zr show
 
 ### 3. Using the Interactive Configuration Generator
 
-Zen Reports comes with an interactive Playwright Configuration Generator built right into the report dashboard:
+Zen Reports comes with an interactive, runner-aware Configuration Generator built right into the report dashboard — it emits a `playwright.config` snippet for Playwright reports and a `vitest.config` snippet for Vitest reports:
 
 - **Launch from Sidebar**: Click the **Config Generator** button located at the bottom of the left navigation sidebar.
 - **Inspect & Tune Settings**: Modify report options (project names, run title format patterns, initial theme, dark mode state, standalone summaries, console tickers, and local SQLite vs remote SaaS history modes).
 - **Track Modified Settings**: Changed settings from the currently active report configuration are highlighted with subtle indicator dots, and changed configuration lines in the preview panel are color-accented.
-- **Copy Ready-to-Use Snippets**: Toggle between `playwright.config.ts` and `playwright.config.js` and click **Copy** to drop the new configuration straight into your codebase.
+- **Copy Ready-to-Use Snippets**: Toggle between `playwright.config.ts` / `playwright.config.js` (or `vitest.config.ts` / `vitest.config.js` for Vitest reports) and click **Copy** to drop the new configuration straight into your codebase.
 
 ### 4. CLI Commands Reference (`zr`)
 

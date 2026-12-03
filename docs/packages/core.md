@@ -41,7 +41,7 @@ packages/core/
 ## Key Responsibilities
 
 | `Module`                    | Purpose                                                                                                                                                                         |
-| :--------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| :-------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `types/report.ts`           | Canonical report models shared by all packages (runner-agnostic for Playwright & Vitest): `TestCase`, `ResultSummary`, run metadata with the `runner` field, attachment records |
 | `types/history.ts`          | Historical run/test row schemas shared by the SQLite store, remote store, and server                                                                                            |
 | `types/notifications.ts`    | Notification models (`AppNotification`, category, scope, preferences) & report extractor (`extractNotificationsFromReport`)                                                     |
