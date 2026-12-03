@@ -1222,6 +1222,7 @@ export default function App() {
       <ConfigGeneratorModal
         isOpen={isConfigGeneratorOpen}
         onClose={() => setIsConfigGeneratorOpen(false)}
+        runner={reportData?.testRun?.runner}
         activeConfig={{
           outputDir: reportData?.testRun?.outputDir,
           isCustomOutputDir: reportData?.testRun?.isCustomOutputDir,

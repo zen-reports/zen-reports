@@ -8,6 +8,7 @@ import type { HistoryConfig, ThemeMode, ThemeName } from '@zen-reports/zen-core'
 export interface ConfigGeneratorModalProps {
   isOpen: boolean;
   onClose: () => void;
+  runner?: 'playwright' | 'vitest';
   activeConfig?: {
     outputDir?: string;
     isCustomOutputDir?: boolean;
@@ -147,7 +148,13 @@ function pushJsonEntry(
  * @param props - Modal properties including open status, close handler, and active reporter configuration.
  * @returns Config generator modal dialog component.
  */
-export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGeneratorModalProps) {
+export function ConfigGeneratorModal({
+  isOpen,
+  onClose,
+  runner,
+  activeConfig,
+}: ConfigGeneratorModalProps) {
+  const isVitest = runner === 'vitest';
   // Baseline initial config from current active test run
   const initialConfig = useMemo<ConfigState>(() => {
     const dark = parseDarkMode(activeConfig?.darkMode);
@@ -510,27 +517,51 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
     }
 
     const isTs = format === 'ts';
-    const headerLines = isTs
-      ? [
-          "import { defineConfig } from '@playwright/test';",
-          '',
-          'export default defineConfig({',
-          '  reporter: [',
-          '    [',
-          "      '@zen-reports/zen-reporter-playwright',",
-          '      {',
-        ]
-      : [
-          "const { defineConfig } = require('@playwright/test');",
-          '',
-          'module.exports = defineConfig({',
-          '  reporter: [',
-          '    [',
-          "      '@zen-reports/zen-reporter-playwright',",
-          '      {',
-        ];
+    const headerLines = isVitest
+      ? isTs
+        ? [
+            "import { defineConfig } from 'vitest/config';",
+            "import { ZenVitestReporter } from '@zen-reports/zen-reporter-vitest';",
+            '',
+            'export default defineConfig({',
+            '  test: {',
+            '    reporters: [',
+            "      'default',",
+            '      new ZenVitestReporter({',
+          ]
+        : [
+            "const { defineConfig } = require('vitest/config');",
+            "const { ZenVitestReporter } = require('@zen-reports/zen-reporter-vitest');",
+            '',
+            'module.exports = defineConfig({',
+            '  test: {',
+            '    reporters: [',
+            "      'default',",
+            '      new ZenVitestReporter({',
+          ]
+      : isTs
+        ? [
+            "import { defineConfig } from '@playwright/test';",
+            '',
+            'export default defineConfig({',
+            '  reporter: [',
+            '    [',
+            "      '@zen-reports/zen-reporter-playwright',",
+            '      {',
+          ]
+        : [
+            "const { defineConfig } = require('@playwright/test');",
+            '',
+            'module.exports = defineConfig({',
+            '  reporter: [',
+            '    [',
+            "      '@zen-reports/zen-reporter-playwright',",
+            '      {',
+          ];
 
-    const footerLines = ['      },', '    ],', '  ],', '});'];
+    const footerLines = isVitest
+      ? ['      }),', '    ],', '  },', '});']
+      : ['      },', '    ],', '  ],', '});'];
 
     // Header boilerplate
     for (const h of headerLines) {
@@ -701,6 +732,7 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
 
     return lines;
   }, [
+    isVitest,
     format,
     activeConfig,
     outputDir,
@@ -739,9 +771,13 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
 
   const targetFileName =
     format === 'ts'
-      ? 'playwright.config.ts'
+      ? isVitest
+        ? 'vitest.config.ts'
+        : 'playwright.config.ts'
       : format === 'js'
-        ? 'playwright.config.js'
+        ? isVitest
+          ? 'vitest.config.js'
+          : 'playwright.config.js'
         : 'zen.config.json';
 
   const handleCopy = () => {
@@ -770,7 +806,7 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
             <circle cx="12" cy="12" r="3" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           <span className="text-base font-bold text-text-ink dark:text-text-on-primary">
-            Playwright Config Generator
+            {isVitest ? 'Vitest' : 'Playwright'} Config Generator
           </span>
         </div>
       }
@@ -1375,7 +1411,7 @@ export function ConfigGeneratorModal({ isOpen, onClose, activeConfig }: ConfigGe
             <button
               type="button"
               onClick={handleCopy}
-              title="Copy clean runnable Playwright config"
+              title={`Copy clean runnable ${isVitest ? 'Vitest' : 'Playwright'} config`}
               className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold shadow-xs transition-colors ${
                 copied
                   ? 'bg-success-500 text-white dark:text-surface-950'
