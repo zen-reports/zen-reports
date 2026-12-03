@@ -29,14 +29,22 @@ packages/ui/
 ```
 
 ```bash
-npm run dev   -w @zen-reports/zen-ui   # Vite dev server
-npm run build -w @zen-reports/zen-ui   # cross-env ZEN_REPORTER_DATA_FREE=true vite build
+npm run dev   -w @zen-reports/zen-ui   # Vite dev server (serves live report data)
+npm run build -w @zen-reports/zen-ui   # single-file Vite build (data-free template)
 ```
 
-The `ZEN_REPORTER_DATA_FREE=true` build flag produces a data-free template
-bundle. The **reporter** package copies this template into its own `dist/`
-(`build:template`) and inlines `report.json` / `history.json` into a
-`<script id="report-data">` tag when generating a report.
+- **Dev server**: during `npm run dev`, middleware serves live data from the
+  directory named by `ZEN_REPORT_DIR` (default
+  `packages/reporter-playwright/zen-report`; root scripts set it per reporter,
+  e.g. `dev:vitest` points at `packages/reporter-vitest/zen-report`):
+  `report.json`, `history.json`, `attachments/`, plus `/api/runs` and
+  `/api/tests/:testId` for historical run and test detail lookups.
+- **Template build**: `npm run build` emits the data-free single-file bundle
+  (single-file inlining via `vite-plugin-singlefile`, with bundled
+  third-party licenses written to `dist/THIRD_PARTY_LICENSES.txt`). The
+  **reporter** packages copy this template into their own `dist/`
+  (`build:template`) and inline `report.json` / `history.json` into a
+  `<script id="report-data">` tag when generating a report.
 
 ---
 
@@ -72,9 +80,10 @@ src/components/
 │   └── InsightsGuides.tsx
 ├── layout/                # Navigation & app chrome
 │   ├── Sidebar.tsx
+│   ├── Header.tsx                      # Top bar: breadcrumb, run metadata & executor chip, theme controls
 │   ├── HeaderRunSwitcher.tsx           # Header run switcher dropdown
 │   ├── ThemeControls.tsx               # Theme selector & dark mode toggle
-│   ├── ConfigGeneratorModal.tsx        # Interactive Playwright config generator
+│   ├── ConfigGeneratorModal.tsx        # Interactive runner-aware config generator (Playwright or Vitest)
 │   └── NotificationCenterModal.tsx     # Centralized notification & alert center modal
 ├── pagination/            # Centralized pagination
 │   ├── PaginationFooter.tsx
@@ -124,6 +133,20 @@ src/components/
     ├── TestCaseDetail.tsx, RunSwitcherModal.tsx, Toast.tsx
     ├── BackToTopButton.tsx, HistoryDisabledBanner.tsx, OfflineHistoryNotice.tsx, NotificationsBanner.tsx
 ```
+
+---
+
+## Runner-Aware Branding
+
+The report carries a `runner` field (`'playwright'` | `'vitest'`) on the test
+run. The dashboard surfaces it in three places:
+
+- **Sidebar subtitle**: "Beautiful Playwright Reports" or "Beautiful Vitest Reports".
+- **Browser tab title**: `Zen Reports — Playwright Test Results` or `Zen Reports — Vitest Test Results`.
+
+- **Config Generator modal**: the title reads `Vitest Config Generator` or `Playwright Config Generator`, and the generated snippet targets `vitest.config.{ts,js}` or `playwright.config.{ts,js}` accordingly.
+
+Everything else in the dashboard is runner-agnostic.
 
 ---
 

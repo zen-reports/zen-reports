@@ -1,6 +1,6 @@
 # Contributing
 
-Zen Reports is an npm workspaces monorepo — all runtime code lives under `packages/` (`core`, `cli`, `ui`, `reporter-playwright`).
+Zen Reports is an npm workspaces monorepo — all runtime code lives under `packages/` (`core`, `cli`, `ui`, `reporter-playwright`, `reporter-vitest`).
 
 > **Note on `@zen-reports/zen-server`**: The backend ingestion service is maintained in a separate repository ([zen-reports/zen-server](https://github.com/zen-reports/zen-server)) under the restrictive Functional Source License ([FSL-1.1-MIT](https://github.com/zen-reports/zen-server/blob/main/LICENSE)). See [docs/architecture.md](docs/architecture.md) and the [zen-server README](https://github.com/zen-reports/zen-server#readme) for details.
 
@@ -24,7 +24,7 @@ npx playwright install
 `npm run build` bootstraps every package in the correct dependency order:
 
 ```text
-core → cli → ui → reporter:playwright
+core → cli → ui → reporter:playwright → reporter:vitest
 ```
 
 ### Why the build order matters
@@ -34,26 +34,29 @@ All package `dist/` folders are gitignored, and build dependencies flow as follo
 1. `packages/cli` depends on `@zen-reports/zen-core`.
 2. `packages/ui` depends on `@zen-reports/zen-core` and uses `@zen-reports/zen-cli` in dev mode for local API endpoints.
 3. `packages/reporter-playwright` depends on `@zen-reports/zen-core` and `@zen-reports/zen-cli`, and copies the built UI bundle (`packages/ui/dist/index.html` + `favicon-*.svg`) into its own `dist/` as the self-contained report template.
+4. `packages/reporter-vitest` depends on `@zen-reports/zen-core` and `@zen-reports/zen-cli`, and copies the same built UI bundle into its own `dist/` as the self-contained report template.
 
-The root `build` script resolves this by building in order: `core → cli → ui → reporter:playwright`. If you ever build packages individually, follow this order. See [docs/architecture.md](docs/architecture.md) for the full dependency graph.
+The root `build` script resolves this by building in order: `core → cli → ui → reporter:playwright → reporter:vitest`. If you ever build packages individually, follow this order. See [docs/architecture.md](docs/architecture.md) for the full dependency graph.
 
 ## Scripts
 
-| Script                                                                        | Purpose                                              |
-| :---------------------------------------------------------------------------- | :--------------------------------------------------- |
-| `npm run build`                                                               | Full monorepo build in correct fresh-clone order     |
-| `npm run dev`                                                                 | Builds `core` + `cli`, then starts the UI dev server |
-| `npm run build:core` / `build:cli` / `build:ui` / `build:reporter:playwright` | Individual package builds                            |
-| `npm run typecheck`                                                           | Type-check all packages + the test suite             |
-| `npm run lint` / `npm run lint:unused`                                        | ESLint + unused local/parameter checks               |
-| `npm run format` / `npm run format:check`                                     | Prettier write / verify                              |
-| `npm run spellcheck`                                                          | cspell across code, docs, and comments               |
+| Script                                                                                                  | Purpose                                                                                                              |
+| :------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------- |
+| `npm run build`                                                                                         | Full monorepo build in correct fresh-clone order                                                                     |
+| `npm run dev` / `npm run dev:vitest`                                                                    | Builds `core` + `cli`, then starts the UI dev server pointed at the Playwright or Vitest reporter's report directory |
+| `npm run build:core` / `build:cli` / `build:ui` / `build:reporter:playwright` / `build:reporter:vitest` | Individual package builds                                                                                            |
+| `npm run show` / `npm run show:vitest`                                                                  | Builds the CLI and serves the Playwright or Vitest reporter's latest report locally                                  |
+| `npm run test:vitest` / `test:vitest:core` / `test:vitest:cli`                                          | Vitest unit test suites for the reporter, core, and CLI packages                                                     |
+| `npm run typecheck`                                                                                     | Type-check all packages + the test suite                                                                             |
+| `npm run lint` / `npm run lint:unused`                                                                  | ESLint + unused local/parameter checks                                                                               |
+| `npm run format` / `npm run format:check`                                                               | Prettier write / verify                                                                                              |
+| `npm run spellcheck`                                                                                    | cspell across code, docs, and comments                                                                               |
 
 Prefer these package scripts over invoking `tsc`/`vite`/`prettier` directly.
 
 ## Development server
 
-`npm run dev` serves the UI dev server. It reads report data from the report directory (default `<repo-root>/zen-report/`; override with `ZEN_REPORT_OUTPUT`) — generate one by running `npm run test`.
+`npm run dev` (Playwright) and `npm run dev:vitest` (Vitest) serve the UI dev server. They build `core` + `cli` first, then start the UI dev server with `ZEN_REPORT_DIR` pointed at the matching reporter's report directory (`packages/reporter-playwright/zen-report` or `packages/reporter-vitest/zen-report`); the dev middleware serves `report.json`, `history.json`, `attachments/`, and the `/api/runs` and `/api/tests/:testId` history endpoints from that directory. Generate a report first by running `npm run test` (Playwright specs) or `npm run test:vitest` (Vitest unit specs).
 
 ## Testing
 

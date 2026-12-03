@@ -15,9 +15,8 @@ packages/reporter-playwright/
 ├── src/
 │   └── lib/
 │       ├── reporter.ts          # Playwright reporter lifecycle orchestrator (onBegin, onTestEnd, onEnd)
-│       ├── progressPrinter.ts   # TTY console progress rendering ('line' | 'dot' | 'none')
+│       ├── progressPrinter.ts   # Re-export adapter for the shared ProgressPrinter from `zen-core` ('line' | 'dot' | 'none')
 │       ├── attachmentManager.ts # Thin Playwright adapter over the shared zen-cli attachment manager (normalizes string bodies to utf-8)
-│       ├── dataProcessor.ts     # Raw data conversion, duration calculation & package manager detection
 │       └── htmlReportGenerator.ts # Loads the UI template, injects JSON datasets, emits report
 ├── vite.reporter.config.ts    # Vite build for the reporter bundle
 └── tsconfig.lib.json

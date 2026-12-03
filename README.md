@@ -42,7 +42,7 @@ Dark mode:
   - **P95 Duration & Latency**: Analyze 95th percentile completion thresholds per project profile.
 - **Core Platform Capabilities**:
   - **Notification Center**: Built-in notification center accessible from the sidebar footer alerting you to configuration fallbacks, environment warnings, and system notices across active and historical runs.
-  - **Interactive Configuration Generator**: Built-in visual Playwright configuration generator accessible right from the sidebar footer. Easily adjust reporter options, explore history modes (Local SQLite vs Remote SaaS), preview syntax-highlighted TypeScript/JavaScript configuration diffs in real-time with modified property indicators, and copy directly to `playwright.config.ts` or `playwright.config.js`.
+  - **Interactive Configuration Generator**: Built-in visual configuration generator accessible right from the sidebar footer. Easily adjust reporter options, explore history modes (Local SQLite vs Remote SaaS), preview syntax-highlighted configuration diffs in real-time with modified property indicators, and copy directly to `playwright.config.ts`, `playwright.config.js`, or a standalone `zen.config.json` file.
   - **Keyboard Navigation & Hotkeys**: Full single-key shortcuts for rapid dashboard navigation (`1-8` for tabs, `[`/`]` for cycling, `/` for run switcher, `q` for the quick run switcher menu, `o` for notifications, `x`/`s` for expanding/collapsing suites & failures, `f` for search focus, `p`/`n` for table & attachment pagination, `d` for dark mode, `t` for themes, `r` for back-to-top, and `?` for the interactive cheat-sheet). See the complete [Keyboard Shortcuts Guide](docs/keyboard-shortcuts.md).
   - **Themes & Dark Mode**: Multiple design themes (`Bamboo`, `Lotus`, `Oasis`) with light, dark, and auto system mode toggles (following OS preferences), built with WCAG-compliant color tokens and configurable default states.
   - **Self-Contained Report Bundle Output**: Generates an interactive HTML dashboard (`index.html`) backed by local SQLite execution history (`history.db`) and test attachments (`attachments/`) for easy CI/CD artifact storage. Optionally creates a lightweight standalone `summary.html` dedicated to executive dashboards.
@@ -66,7 +66,11 @@ Odd-numbered interim versions (e.g., 23.x, 25.x) are unsupported.
 ## Installation
 
 ```bash
+# Playwright
 npm install -D @zen-reports/zen-reporter-playwright @zen-reports/zen-cli
+
+# Vitest
+npm install -D @zen-reports/zen-reporter-vitest @zen-reports/zen-cli
 ```
 
 ---
@@ -75,7 +79,7 @@ npm install -D @zen-reports/zen-reporter-playwright @zen-reports/zen-cli
 
 Add `@zen-reports/zen-reporter-playwright` to your `playwright.config.ts` (or `playwright.config.js`):
 
-### Basic Configuration
+### Playwright Basic Configuration
 
 ```ts
 import { defineConfig } from '@playwright/test';
@@ -85,7 +89,7 @@ export default defineConfig({
 });
 ```
 
-### Configuration
+### Playwright Custom Configuration
 
 You can customize Zen Reports using Playwright's reporter tuple syntax:
 
@@ -128,14 +132,63 @@ zen-report/
 
 ---
 
+## Configuring Zen Reports in Vitest
+
+Add `@zen-reports/zen-reporter-vitest` to the `reporters` array in your `vitest.config.ts`:
+
+### Vitest Basic Configuration
+
+```ts
+import { defineConfig } from 'vitest/config';
+import { ZenVitestReporter } from '@zen-reports/zen-reporter-vitest';
+
+export default defineConfig({
+  test: {
+    reporters: [new ZenVitestReporter()],
+  },
+});
+```
+
+### Vitest Custom Configuration
+
+The Vitest reporter accepts the exact same option keys as the Playwright reporter — full parity with the shared configuration engine: inline options win field-by-field over an optional `zen.config.json` discovered next to `vitest.config.ts`. You can pass options inline via a reporter instance, or move them into `zen.config.json` (the Config Generator's **JSON** output format targets exactly this file):
+
+```ts
+import { defineConfig } from 'vitest/config';
+import { ZenVitestReporter } from '@zen-reports/zen-reporter-vitest';
+
+export default defineConfig({
+  test: {
+    reporters: [
+      'default',
+      new ZenVitestReporter({
+        outputDir: 'zen-report', // Output directory for reports and SQLite history
+        projectName: 'My Component Project', // Project name displayed in the dashboard
+        theme: 'Bamboo', // Initial visual theme: 'Bamboo' | 'Lotus' | 'Oasis'
+      }),
+    ],
+  },
+});
+```
+
+Vitest tags (`it('name', { tag: 'smoke' })`) and `context.annotate` records are ingested into the report alongside everything the Playwright reporter captures.
+
+> ⚙️ **Full Configuration Guide**: see the [Configuration Guide](docs/configuration.md) — all options apply to both reporters.
+
+---
+
 ## Usage
 
 ### 1. Running Tests
 
-Run your Playwright tests as usual. Zen Reports will stream live progress directly to your console (`line` mode in interactive terminals or `dot` mode in non-TTY environments) with intuitive retry tracking (`🔁 [RETRYING]`, `🔄 [FLAKY]`, `❌ [FAILED]`) and display a comprehensive ASCII summary table upon test completion (highlighting Status, Duration, Pass Rate, Total, Passed, Flaky, Failed, Timed Out, Interrupted, and Skipped counts):
+Run your Playwright (`npx playwright test`) or Vitest (`npx vitest`) tests as usual. Zen Reports will stream live progress directly to your console (`line` mode in interactive terminals or `dot` mode in non-TTY environments) with intuitive retry tracking (`🔁 [RETRYING]`, `🔄 [FLAKY]`, `❌ [FAILED]`) and display a comprehensive ASCII summary table upon test completion (highlighting Status, Duration, Pass Rate, Total, Passed, Flaky, Failed, Timed Out, Interrupted, and Skipped counts):
 
 ```bash
+# Playwright
 npx playwright test
+
+# Vitest
+npx vitest
 ```
 
 #### Running Tests in Shard Mode
@@ -152,12 +205,12 @@ npx zr show
 
 ### 3. Using the Interactive Configuration Generator
 
-Zen Reports comes with an interactive Playwright Configuration Generator built right into the report dashboard:
+Zen Reports comes with an interactive, runner-aware Configuration Generator built right into the report dashboard — it emits a `playwright.config` snippet for Playwright reports and a `vitest.config` snippet for Vitest reports:
 
 - **Launch from Sidebar**: Click the **Config Generator** button located at the bottom of the left navigation sidebar.
 - **Inspect & Tune Settings**: Modify report options (project names, run title format patterns, initial theme, dark mode state, standalone summaries, console tickers, and local SQLite vs remote SaaS history modes).
 - **Track Modified Settings**: Changed settings from the currently active report configuration are highlighted with subtle indicator dots, and changed configuration lines in the preview panel are color-accented.
-- **Copy Ready-to-Use Snippets**: Toggle between `playwright.config.ts` and `playwright.config.js` and click **Copy** to drop the new configuration straight into your codebase.
+- **Copy Ready-to-Use Snippets**: Toggle between `playwright.config.ts` / `playwright.config.js` (or `vitest.config.ts` / `vitest.config.js` for Vitest reports) and click **Copy** to drop the new configuration straight into your codebase.
 
 ### 4. CLI Commands Reference (`zr`)
 

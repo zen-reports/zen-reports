@@ -23,7 +23,7 @@ flowchart TD
     end
 
     subgraph MigrationPaths["Migration Paths"]
-        Auto["Automatic Migration<br/>(on reporter init / zr show)"]
+        Auto["Automatic Migration<br/>(on reporter history-store init)"]
         Manual["Manual Migration CLI<br/>(npx zr history migrate)"]
         Menu["Interactive Menu<br/>(npx zr -> Migrate JSONL)"]
     end
@@ -51,7 +51,7 @@ Zen Reports performs automatic migrations silently in the background when initia
 
 ### How It Works
 
-1. When `@zen-reports/zen-reporter-playwright` runs at the end of a Playwright test run (or when launching `npx zr show`), `SqliteHistoryStore` initializes.
+1. When a reporter (Playwright or Vitest) completes a test run, its history writer initializes `SqliteHistoryStore`.
 2. It checks if a legacy `runs/` directory exists immediately adjacent to `history.db` (e.g., `<outputDir>/runs`).
 3. If `.jsonl` files are found:
    - Existing run IDs in `history_runs` are retrieved to avoid duplicate insertions.
@@ -67,26 +67,9 @@ Zen Reports performs automatic migrations silently in the background when initia
 
 ### Disabling Automatic Migration
 
-If you manage migrations explicitly via CLI or scripts, you can disable automatic migration in your Playwright configuration:
+Automatic migration is built into the local store's initialization and is always enabled during reporter runs — there is no reporter configuration option to switch it off. The `autoMigrate` flag is an internal `SqliteHistoryStore` option, and the CLI commands that open the database directly (such as `zr show`, `zr history clean`, and `zr history vacuum`) construct the store with `autoMigrate: false`, so they never trigger migration.
 
-```typescript
-// playwright.config.ts
-import { defineConfig } from '@playwright/test';
-
-export default defineConfig({
-  reporter: [
-    [
-      '@zen-reports/zen-reporter-playwright',
-      {
-        outputDir: 'zen-report',
-        historyOptions: {
-          autoMigrate: false, // Disables automatic legacy JSONL migration on reporter init
-        },
-      },
-    ],
-  ],
-});
-```
+To manage migrations explicitly, rely on the manual path below: run `npx zr history migrate` (optionally with `--clean`) and delete the legacy `runs/` directory yourself once you are satisfied.
 
 ---
 
@@ -160,27 +143,38 @@ If you prefer terminal-driven menus, you can execute the migration interactively
    npx zr
    ```
 
-2. Use arrow keys to select **Manage History**:
+2. Use arrow keys to select **History**:
 
    ```text
-   ◆ Select action:
-     View Report
-   │ Manage History
-     Show Config
+   ◆ What would you like to do?:
+     Show Report
+   │ History
+     Summary
+     Environment
+     Help
      Exit
    ```
 
-3. Choose **Migrate JSONL**:
+3. Choose **Migrate JSONL** in the history options menu:
 
    ```text
-   ◆ History Action:
-     List Runs
+   ◆ History Options (Source: Local):
+     Runs
+     Flaky Tests
+     Regressions
+     Slow Tests
+     Spec Files
+     Tests
+     Trends
+     Generate Report
+     Upload
      Clean History
-   │ Migrate JSONL (Migrate legacy .jsonl runs into SQLite)
      Vacuum Database
-     Export to CSV
+   │ Migrate JSONL (Migrate legacy .jsonl runs into SQLite)
      ← Back
    ```
+
+   _(A **Switch Source** entry is shown at the top when both a remote history configuration and a local `history.db` exist.)_
 
 4. Confirm whether you want to delete source `.jsonl` files when prompted:
 
@@ -198,7 +192,7 @@ During migration, each JSONL record line is parsed and mapped directly to SQLite
 
 ### 1. Run Summary (`history_runs`)
 
-The first row of each `.jsonl` file represents run-level aggregate metrics:
+The first row of each `.jsonl` file represents run-level aggregate metrics. (Columns added below the JSONL era — `raw_test_run_name`, `config_warnings`, `system_notices`, `created_at`, and `executor_name` / `executor_email` — are populated from the report model / config resolution at write time, not from JSONL; the executor columns are resolved automatically, see [Executor Tracking](configuration.md#6-executor-tracking-automatic).)
 
 | JSONL Field                  | SQLite Column (`history_runs`) | Type               | Default / Fallback    |
 | :--------------------------- | :----------------------------- | :----------------- | :-------------------- |
@@ -261,10 +255,10 @@ After migration completes, you can verify your historical data using the `zr his
 1. **List Migrated Runs**:
 
    ```bash
-   npx zr history list
+   npx zr history
    ```
 
-   Displays a formatted table of all historical runs now registered in `history.db`.
+   Displays a formatted table of all historical runs now registered in `history.db` (`npx zr history runs` is the explicit alias).
 
 2. **Inspect Migration via SQL**:
 

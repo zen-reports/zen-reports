@@ -31,7 +31,20 @@ export default defineConfig({
 
 ## Configuration
 
-The reporter accepts the same option keys as the Playwright reporter (see `docs/configuration.md`): inline options win field-by-field over an optional `zen.config.json` discovered next to your `vitest.config.ts` (probing upwards towards the working directory). Run numbers for `testRunName` patterns containing `#{N}` are probed monotonically from existing history, the same as the Playwright reporter. `theme`, `darkMode`, `configWarnings`, and `systemNotices` are persisted into the report model, and `openAutomatically` opens the report via `zr show` when enabled.
+The reporter accepts the same option keys as the Playwright reporter (see `docs/configuration.md`) — full parity with the shared config engine: inline options win field-by-field over an optional `zen.config.json` discovered next to your `vitest.config.ts` (probing upwards towards the working directory). Run numbers for `testRunName` patterns containing `#{N}` are probed monotonically from existing history, the same as the Playwright reporter. `theme`, `darkMode`, `configWarnings`, and `systemNotices` are persisted into the report model, and `openAutomatically` opens the report via `zr show` when enabled. The generated report is tagged `runner: 'vitest'`, which drives the dashboard's runner-aware branding (sidebar subtitle and tab title).
+
+## Test Tags & Annotations
+
+- **Tags**: Vitest tags declared on a test (`it('name', { tag: 'smoke' })` or `test.skip('...', { tag: [...] })`) are ingested into the report model. Tagged tests render tag chips in the Suites tab and become filterable via the tag filters / tag cloud across the dashboard — the same tag pipeline as the Playwright reporter.
+- **Annotations**: records made with `context.annotate` during a test (Vitest 4.x) are mapped into the report's annotation entries and rendered in the test case detail's Annotations & Description section.
+
+```ts
+it('records context', (context) => {
+  context.annotate({ type: 'notice', message: 'Ran against the staging API' });
+});
+```
+
+---
 
 ## Generated Artifacts
 
