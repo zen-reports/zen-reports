@@ -1,3 +1,5 @@
+/* eslint-disable no-empty-pattern */
+
 import { expect, test } from '@playwright/test';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -13,8 +15,8 @@ import {
 } from './harness';
 
 test.describe('Playwright ZenReporter (direct lifecycle)', () => {
-  test('computes summary counts including flaky, workers and git metadata', async () => {
-    const dir = mktemp();
+  test('computes summary counts including flaky, workers and git metadata', async ({}, testInfo) => {
+    const dir = mktemp(testInfo);
     try {
       const fileSuite = makeSuite('file', 'tests/summary.spec.ts', undefined, 'chromium');
       const rootDesc = makeSuite('describe', 'Root Suite', fileSuite, 'chromium');
@@ -87,7 +89,8 @@ test.describe('Playwright ZenReporter (direct lifecycle)', () => {
       expect(s.gitBranch).toBeTruthy();
       expect(s.gitCommit).toBeTruthy();
       expect(data.testRun.runner).toBe('playwright');
-      expect(data.testRun.testRunName).toBe('Test Run #1');
+      // zen.config.json at the package root sets testRunName to "Unit Tests Run #{N}"
+      expect(data.testRun.testRunName).toBe('Unit Tests Run #1');
 
       const flakyCase = findCase(data, 'flaky');
       expect(flakyCase?.attempts).toBe(2);
@@ -97,8 +100,8 @@ test.describe('Playwright ZenReporter (direct lifecycle)', () => {
     }
   });
 
-  test('records describePath and merges tags with the project name', async () => {
-    const dir = mktemp();
+  test('records describePath and merges tags with the project name', async ({}, testInfo) => {
+    const dir = mktemp(testInfo);
     try {
       const fileSuite = makeSuite('file', 'tests/nested.spec.ts', undefined, 'chromium');
       const rootDesc = makeSuite('describe', 'Root Suite', fileSuite, 'chromium');
@@ -129,8 +132,8 @@ test.describe('Playwright ZenReporter (direct lifecycle)', () => {
     }
   });
 
-  test('derives fileName from absolute location and falls back to unknown file', async () => {
-    const dir = mktemp();
+  test('derives fileName from absolute location and falls back to unknown file', async ({}, testInfo) => {
+    const dir = mktemp(testInfo);
     try {
       const fileSuite = makeSuite('file', 'tests/abs.spec.ts', undefined, 'chromium');
       const absCase = makeTestCase({
@@ -164,8 +167,8 @@ test.describe('Playwright ZenReporter (direct lifecycle)', () => {
     }
   });
 
-  test('falls back to step duration sum when result duration is zero', async () => {
-    const dir = mktemp();
+  test('falls back to step duration sum when result duration is zero', async ({}, testInfo) => {
+    const dir = mktemp(testInfo);
     try {
       const fileSuite = makeSuite('file', 'tests/dur.spec.ts', undefined, 'chromium');
       const c = makeTestCase({ id: 't1', title: 'dur', parent: fileSuite });
@@ -186,8 +189,8 @@ test.describe('Playwright ZenReporter (direct lifecycle)', () => {
     }
   });
 
-  test('normalizes stdout/stderr and strips trailing newlines', async () => {
-    const dir = mktemp();
+  test('normalizes stdout/stderr and strips trailing newlines', async ({}, testInfo) => {
+    const dir = mktemp(testInfo);
     try {
       const fileSuite = makeSuite('file', 'tests/streams.spec.ts', undefined, 'chromium');
       const c = makeTestCase({ id: 't1', title: 'streams', parent: fileSuite });
@@ -216,8 +219,8 @@ test.describe('Playwright ZenReporter (direct lifecycle)', () => {
     }
   });
 
-  test('maps failed-case errors and omits them for passing cases', async () => {
-    const dir = mktemp();
+  test('maps failed-case errors and omits them for passing cases', async ({}, testInfo) => {
+    const dir = mktemp(testInfo);
     try {
       const fileSuite = makeSuite('file', 'tests/errors.spec.ts', undefined, 'chromium');
       const fail = makeTestCase({ id: 't-fail', title: 'fail', parent: fileSuite });
@@ -254,8 +257,8 @@ test.describe('Playwright ZenReporter (direct lifecycle)', () => {
     }
   });
 
-  test('marks never-run tests as interrupted when the full result is interrupted', async () => {
-    const dir = mktemp();
+  test('marks never-run tests as interrupted when the full result is interrupted', async ({}, testInfo) => {
+    const dir = mktemp(testInfo);
     try {
       const fileSuite = makeSuite('file', 'tests/int.spec.ts', undefined, 'chromium');
       const ran = makeTestCase({ id: 't-ran', title: 'ran', parent: fileSuite });
@@ -276,8 +279,8 @@ test.describe('Playwright ZenReporter (direct lifecycle)', () => {
     }
   });
 
-  test('persists a body attachment under ./attachments and records its path', async () => {
-    const dir = mktemp();
+  test('persists a body attachment under ./attachments and records its path', async ({}, testInfo) => {
+    const dir = mktemp(testInfo);
     try {
       const fileSuite = makeSuite('file', 'tests/att.spec.ts', undefined, 'chromium');
       const c = makeTestCase({ id: 'att-case-1', title: 'att', parent: fileSuite });
@@ -318,8 +321,8 @@ test.describe('Playwright ZenReporter (direct lifecycle)', () => {
     }
   });
 
-  test('writes .zen-config.json with the resolved output directory and history mode', async () => {
-    const dir = mktemp();
+  test('writes .zen-config.json with the resolved output directory and history mode', async ({}, testInfo) => {
+    const dir = mktemp(testInfo);
     try {
       const fileSuite = makeSuite('file', 'tests/meta.spec.ts', undefined, 'chromium');
       const c = makeTestCase({ id: 't1', title: 'meta', parent: fileSuite });
@@ -331,7 +334,7 @@ test.describe('Playwright ZenReporter (direct lifecycle)', () => {
       });
 
       const meta = JSON.parse(fs.readFileSync(path.join(dir, '.zen-config.json'), 'utf8'));
-      expect(meta.outputDir).toBe(dir);
+      expect(meta.outputDir).toBe(path.relative(process.cwd(), dir));
       expect(meta.history.mode).toBe('local');
     } finally {
       rm(dir);

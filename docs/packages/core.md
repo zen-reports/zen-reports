@@ -25,6 +25,7 @@ packages/core/
     ├── codeHighlighting.ts  # Syntax highlighting for step code snippets & error stack traces
     ├── cryptoUtils.ts       # Pure JavaScript SHA-256 hashing (no native crypto dependency)
     ├── exportFilename.ts    # Sanitized export filename builder
+    ├── pathUtils.ts         # Path containment checks (handles filesystem roots)
     ├── exportToCsv.ts       # Zero-dependency RFC 4180 CSV exporter with UTF-8 BOM
     ├── errorSignature.ts    # Error text normalization & deterministic error signatures
     ├── formatters.ts        # Duration, timestamp, text & cross-platform file path formatting + terminal summary table
@@ -57,6 +58,7 @@ packages/core/
 | `stepCategoryClassifier.ts` | Classifies step titles into categories for the Trends tab                                                                                                                       |
 | `tagColors.ts`              | Deterministic tag colors for tag clouds and filters                                                                                                                             |
 | `exportFilename.ts`         | Builds safe, sanitized export filenames                                                                                                                                         |
+| `pathUtils.ts`              | Path containment utilities (`isPathContained`) handling filesystem roots safely                                                                                                 |
 
 ---
 

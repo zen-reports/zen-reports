@@ -1,3 +1,5 @@
+/* eslint-disable no-empty-pattern */
+
 import { expect, test } from '@playwright/test';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -13,8 +15,8 @@ import {
 } from './harness';
 
 test.describe('Report artifact snapshot (end-to-end)', () => {
-  test('writes a complete, internally consistent set of report artifacts', async () => {
-    const dir = mktemp();
+  test('writes a complete, internally consistent set of report artifacts', async ({}, testInfo) => {
+    const dir = mktemp(testInfo);
     try {
       const fileSuite = makeSuite('file', 'tests/snapshot.spec.ts', undefined, 'chromium');
       const passCase = makeTestCase({
@@ -76,7 +78,7 @@ test.describe('Report artifact snapshot (end-to-end)', () => {
 
       // .zen-config.json records the resolved output directory and history mode.
       const meta = JSON.parse(fs.readFileSync(path.join(dir, '.zen-config.json'), 'utf8'));
-      expect(meta.outputDir).toBe(dir);
+      expect(meta.outputDir).toBe(path.relative(process.cwd(), dir));
       expect(meta.history.mode).toBe('local');
 
       // History is disabled for this run, so no SQLite file is created.

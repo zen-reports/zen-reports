@@ -9,8 +9,8 @@
 import { resolveConfig } from '@zen-reports/zen-cli';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { DatabaseSync } from 'node:sqlite';
-import * as os from 'os';
 import * as path from 'path';
+import * as os from 'os';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ZenVitestReporter } from '../src/lib/reporter.ts';
 
@@ -29,8 +29,9 @@ interface DriveOptions {
 }
 
 /**
- * Creates a clean temp directory with no `zen.config.json` to use as the
- * discovery anchor, so walk-up probes never find one.
+ * Creates a clean temp directory in `os.tmpdir()` with no `zen.config.json` to
+ * use as the discovery anchor. It must live outside `process.cwd()`, otherwise
+ * walk-up probes would reach the package root's `zen.config.json`.
  *
  * @returns The path of the newly created directory.
  */
@@ -45,7 +46,9 @@ function cleanAnchorDir(): string {
  * @returns The path of the newly created directory.
  */
 function bareConsumerDir(): string {
-  const dir = path.join(os.tmpdir(), 'zen-vitest-bare-test', 'test');
+  const tmpBase = path.join(process.cwd(), 'test-results');
+  mkdirSync(tmpBase, { recursive: true });
+  const dir = path.join(tmpBase, 'zen-vitest-bare-test', 'test');
   mkdirSync(dir, { recursive: true });
   return dir;
 }
@@ -112,21 +115,27 @@ async function driveReporter(options: DriveOptions) {
 let outputDir: string;
 
 beforeAll(() => {
-  outputDir = mkdtempSync(path.join(os.tmpdir(), 'zen-reporter-vitest-config-'));
+  const tmpBase = path.join(process.cwd(), 'test-results');
+  mkdirSync(tmpBase, { recursive: true });
+  outputDir = mkdtempSync(path.join(tmpBase, 'zen-reporter-vitest-config-'));
 });
 
 afterAll(() => {
   rmSync(outputDir, { recursive: true, force: true });
-  rmSync(path.join(os.tmpdir(), 'zen-vitest-bare-test'), { recursive: true, force: true });
+  rmSync(path.join(process.cwd(), 'test-results', 'zen-vitest-bare-test'), {
+    recursive: true,
+    force: true,
+  });
 });
 
 describe('ZenVitestReporter config resolution', { tags: ['config'] }, () => {
   it('resolves defaults when no options or config file are provided', async () => {
     const prevCwd = process.cwd();
-    process.chdir(bareConsumerDir());
+    const bareDir = bareConsumerDir();
+    process.chdir(bareDir);
     try {
       const run = await driveReporter({
-        outputDir,
+        outputDir: path.join(bareDir, 'default-report'),
         viteConfigFile: path.join(cleanAnchorDir(), 'vitest.config.ts'),
       });
       expect(run.projectName).toBe('Test Automation Project');
@@ -163,7 +172,9 @@ describe('ZenVitestReporter config resolution', { tags: ['config'] }, () => {
   });
 
   it('discovers zen.config.json next to vitest.config.ts and lets inline options win', async () => {
-    const configDir = mkdtempSync(path.join(os.tmpdir(), 'zen-vitest-config-'));
+    const tmpBase = path.join(process.cwd(), 'test-results');
+    mkdirSync(tmpBase, { recursive: true });
+    const configDir = mkdtempSync(path.join(tmpBase, 'zen-vitest-config-'));
     writeFileSync(
       path.join(configDir, 'zen.config.json'),
       JSON.stringify({
@@ -184,7 +195,9 @@ describe('ZenVitestReporter config resolution', { tags: ['config'] }, () => {
   });
 
   it('keeps the zen.config.json project name over the Vitest project name fallback', async () => {
-    const configDir = mkdtempSync(path.join(os.tmpdir(), 'zen-vitest-fallback-'));
+    const tmpBase = path.join(process.cwd(), 'test-results');
+    mkdirSync(tmpBase, { recursive: true });
+    const configDir = mkdtempSync(path.join(tmpBase, 'zen-vitest-fallback-'));
     writeFileSync(
       path.join(configDir, 'zen.config.json'),
       JSON.stringify({ projectName: 'File Project' })
@@ -200,9 +213,10 @@ describe('ZenVitestReporter config resolution', { tags: ['config'] }, () => {
 
   it('uses the Vitest project name when nothing is configured and derivation fails', async () => {
     const prevCwd = process.cwd();
-    process.chdir(bareConsumerDir());
+    const bareDir = bareConsumerDir();
+    process.chdir(bareDir);
     try {
-      const dir = path.join(outputDir, 'vt-name');
+      const dir = path.join(bareDir, 'vt-name');
       const run = await driveReporter({
         outputDir: dir,
         viteConfigFile: path.join(cleanAnchorDir(), 'vitest.config.ts'),
@@ -349,7 +363,7 @@ describe('ZenVitestReporter report artifacts', { tags: ['config'] }, () => {
       outputDir: string;
       history: { mode: string };
     };
-    expect(meta.outputDir).toBe(dir);
+    expect(meta.outputDir).toBe(path.relative(process.cwd(), dir));
     expect(meta.history.mode).toBe('local');
   });
 

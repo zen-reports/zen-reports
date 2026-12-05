@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { createRequire } from 'module';
-import { normalizeTheme, parseDarkMode } from '@zen-reports/zen-core';
+import { isPathContained, normalizeTheme, parseDarkMode } from '@zen-reports/zen-core';
 import { resolveHistoryDbPath } from './runHistoryWriter';
 import { detectPackageManager } from './packageManager';
 import type { HistoryConfig } from '@zen-reports/zen-core';
@@ -456,6 +456,31 @@ export function resolveExecutorInfo(cwd: string): {
 }
 
 /**
+ * Computes the real (symlink-resolved) path of a target that may not yet exist,
+ * by resolving the nearest existing ancestor and appending the remaining segments.
+ *
+ * @param target - Absolute target path (may not exist yet).
+ * @returns Realpath of the target.
+ * @throws If no existing ancestor can be resolved.
+ */
+function realPathOf(target: string): string {
+  if (fs.existsSync(target)) {
+    return fs.realpathSync(target);
+  }
+  const suffix: string[] = [];
+  let dir = target;
+  while (!fs.existsSync(dir)) {
+    suffix.unshift(path.basename(dir));
+    const parent = path.dirname(dir);
+    if (parent === dir) {
+      throw new Error(`Unable to resolve real path of "${target}"`);
+    }
+    dir = parent;
+  }
+  return [fs.realpathSync(dir), ...suffix].join(path.sep);
+}
+
+/**
  * Resolves user options and defaults into a complete `ReporterConfig` object.
  *
  * Merges an optional `zen.config.json` (discovered from `configDir`, walking up
@@ -497,9 +522,36 @@ export function resolveConfig(
   let isCustomOutputDir = false;
   if (rawConfig.outputDir !== undefined) {
     if (typeof rawConfig.outputDir === 'string' && rawConfig.outputDir.trim().length > 0) {
-      outputDir = rawConfig.outputDir.trim();
-      isCustomOutputDir = true;
-      configWarnings.push(`Info: Custom outputDir configured: "${outputDir}".`);
+      const raw = rawConfig.outputDir.trim();
+      const resolved = path.resolve(cwd, raw);
+      const sep = path.sep;
+      const inside = isPathContained(resolved, cwd, sep);
+      let realContained = inside;
+
+      // Symlink escape check: resolve symlinks and re-verify containment
+      if (inside) {
+        try {
+          const realCwd = fs.realpathSync(cwd);
+          const realResolved = realPathOf(resolved);
+          if (!isPathContained(realResolved, realCwd, sep)) {
+            realContained = false;
+          }
+        } catch {
+          // If realpath fails (e.g. permission), fall back to the basic check
+          realContained = inside;
+        }
+      }
+      if (!inside || !realContained) {
+        configWarnings.push(
+          `Warning: outputDir "${raw}" resolves outside the project root (${cwd}). Falling back to default "zen-report".`
+        );
+        outputDir = 'zen-report';
+      } else {
+        // Store as relative-to-cwd for downstream path.resolve(cwd, outputDir) calls
+        outputDir = resolved === cwd ? '.' : path.relative(cwd, resolved);
+        isCustomOutputDir = true;
+        configWarnings.push(`Info: Custom outputDir configured: "${raw}".`);
+      }
     } else {
       configWarnings.push(
         `Invalid outputDir "${String(rawConfig.outputDir)}". Falling back to default "zen-report".`

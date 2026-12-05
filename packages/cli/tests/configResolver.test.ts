@@ -162,6 +162,39 @@ test.describe('resolveConfig projectName derivation', () => {
   });
 });
 
+test.describe('resolveConfig outputDir confinement', () => {
+  const cwd = process.cwd();
+
+  test('uses default zen-report when no outputDir is configured', () => {
+    const cfg = resolveConfig(undefined, cwd);
+    expect(cfg.outputDir).toBe('zen-report');
+  });
+
+  test('accepts a relative path inside cwd', () => {
+    const cfg = resolveConfig({ outputDir: 'custom-reports' }, cwd);
+    expect(cfg.outputDir).toBe('custom-reports');
+    expect(cfg.isCustomOutputDir).toBe(true);
+  });
+
+  test('rejects an absolute path outside cwd and falls back to default', () => {
+    const tmpDir = os.tmpdir();
+    const cfg = resolveConfig({ outputDir: tmpDir }, cwd);
+    expect(cfg.outputDir).toBe('zen-report');
+    expect(cfg.configWarnings?.some((w) => w.includes('outside the project root'))).toBe(true);
+  });
+
+  test('rejects ../ escape and falls back to default', () => {
+    const cfg = resolveConfig({ outputDir: '../escape' }, cwd);
+    expect(cfg.outputDir).toBe('zen-report');
+    expect(cfg.configWarnings?.some((w) => w.includes('outside the project root'))).toBe(true);
+  });
+
+  test('accepts a nested relative path inside cwd', () => {
+    const cfg = resolveConfig({ outputDir: 'a/b/c' }, cwd);
+    expect(cfg.outputDir).toBe('a/b/c');
+  });
+});
+
 test.describe('resolveRunNumber', () => {
   test('returns 1 for a fresh output directory', () => {
     const outputDir = makeTempDir('run-number-out-');

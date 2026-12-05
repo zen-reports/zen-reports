@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import BaseModal from '@/components/shared/BaseModal';
+import CurrentRunMissingNotice from '@/components/shared/CurrentRunMissingNotice';
 import SearchInput from '@/components/shared/SearchInput';
 import { PassRateBadge } from '@/components/shared/PassRateBadge';
 import Kbd from '@/components/shared/Kbd';
@@ -52,6 +53,11 @@ export default function RunSwitcherModal({
     if (runs.length === 0) return null;
     return runs[runs.length - 1].run_id;
   }, [runs]);
+
+  const isCurrentRunMissing = useMemo(
+    () => runs.length > 0 && (!currentRunId || !runs.some((r) => r.run_id === currentRunId)),
+    [runs, currentRunId]
+  );
 
   // Runs in reverse chronological order (newest first), with active run pinned to the very top
   const orderedRuns = useMemo(() => {
@@ -262,6 +268,7 @@ export default function RunSwitcherModal({
       shortcuts={modalShortcuts}
     >
       <div ref={modalContainerRef} className="space-y-4">
+        {isCurrentRunMissing && <CurrentRunMissingNotice className="rounded-lg px-3 py-2" />}
         {/* Search */}
         <div className="flex items-center justify-between gap-3">
           <SearchInput

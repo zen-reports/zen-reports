@@ -1,16 +1,111 @@
 import type { TestStep as PwTestStep } from '@playwright/test/reporter';
 import type { existsSync as fsExistsSync, readFileSync as fsReadFileSync } from 'fs';
+import * as nodePath from 'path';
 import { escapeHTML } from './formatters.js';
+import { isPathContained } from './pathUtils.js';
 import type { Location, TestError, TestStep } from './types/report.js';
 
 export interface FsModule {
   existsSync: typeof fsExistsSync;
   readFileSync: typeof fsReadFileSync;
+  statSync?: (path: string) => { size: number };
+  realpathSync?: (path: string) => string;
 }
 
 let customFsInstance: FsModule | null = null;
 const fileSnippetCache = new Map<string, string[]>();
 
+/** Maximum file size (bytes) allowed for snippet and attachment reads. */
+const MAX_READ_SIZE = 1024 * 1024;
+/** Maximum number of files kept in `fileSnippetCache`. */
+const MAX_SNIPPET_CACHE_ENTRIES = 200;
+const realpathRootCache = new Map<string, string>();
+
+/**
+ * Returns the current working directory if running in Node, or an empty string.
+ *
+ * @returns Current working directory or empty string.
+ */
+function getCwd(): string {
+  return typeof process !== 'undefined' && typeof process.cwd === 'function' ? process.cwd() : '';
+}
+
+/**
+ * Reads a file if its size is within `MAX_READ_SIZE`.
+ *
+ * @param fs - File system module.
+ * @param filePath - Resolved absolute file path.
+ * @param encoding - Optional text encoding; omit to read raw `Buffer`.
+ * @returns File contents, or `null` if oversized or unreadable.
+ */
+function readFileWithinLimit(fs: FsModule, filePath: string): Buffer | null;
+function readFileWithinLimit(fs: FsModule, filePath: string, encoding: 'utf8'): string | null;
+function readFileWithinLimit(
+  fs: FsModule,
+  filePath: string,
+  encoding?: 'utf8'
+): string | Buffer | null {
+  try {
+    const statSize = typeof fs.statSync === 'function' ? fs.statSync(filePath).size : null;
+    if (statSize !== null && statSize > MAX_READ_SIZE) {
+      return null;
+    }
+    const content = encoding ? fs.readFileSync(filePath, encoding) : fs.readFileSync(filePath);
+    // Fallback size guard for custom FS modules without statSync.
+    if (statSize === null && content.length > MAX_READ_SIZE) return null;
+    return content;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolves a candidate file path and verifies it is contained within one of the
+ * allowed root directories. Uses realpath to neutralize symlink escapes.
+ *
+ * @param candidate - Raw file path from report data.
+ * @param roots - Array of allowed root directory paths (already resolved).
+ * @returns Resolved absolute path if contained, or null if rejected.
+ */
+function resolveContained(candidate: string, roots: string[], fsModule: FsModule): string | null {
+  try {
+    const cwd = getCwd();
+    const sep = nodePath.sep;
+    const normalized = nodePath.normalize(candidate);
+    const resolved = nodePath.resolve(cwd, normalized);
+
+    // Basic containment check against the normalized resolved path
+    const contained = roots.some((root) => isPathContained(resolved, root, sep));
+    if (!contained) return null;
+
+    // Symlink escape check via realpath
+    if (fsModule.existsSync(resolved) && typeof process !== 'undefined') {
+      try {
+        const nodeFs = getNodeFs();
+        const realpathSync = fsModule.realpathSync ?? nodeFs?.realpathSync;
+        if (typeof realpathSync === 'function') {
+          const real = realpathSync(resolved);
+          const realContained = roots.some((root) => {
+            let realRoot = realpathRootCache.get(root);
+            if (!realRoot) {
+              realRoot = realpathSync(root);
+              realpathRootCache.set(root, realRoot);
+            }
+            return isPathContained(real, realRoot, sep);
+          });
+          if (!realContained) return null;
+        }
+      } catch {
+        // If realpath fails (e.g. permission), fall back to the lexical containment check
+        return resolved;
+      }
+    }
+
+    return resolved;
+  } catch {
+    return null;
+  }
+}
 const ANSI_COLOR_MAP: Record<number, string> = {
   30: 'color: #94a3b8',
   31: 'color: #f87171',
@@ -98,11 +193,13 @@ function getNodeFs(): FsModule | null {
  *
  * @param location - Source code location with file path, line, and column.
  * @param fsModule - Optional file system module override.
+ * @param allowedRoots - Optional array of allowed root directories for path confinement.
  * @returns Formatted 3-line snippet string with line number prefixes and target indicator, or undefined.
  */
 export function getStepCodeSnippet(
   location: Location | null | undefined,
-  fsModule?: FsModule | null
+  fsModule?: FsModule | null,
+  allowedRoots?: string[] | null
 ): string | undefined {
   if (!location || !location.file || !location.line) {
     return undefined;
@@ -112,51 +209,66 @@ export function getStepCodeSnippet(
     const fs = fsModule || getNodeFs();
     if (!fs) return undefined;
 
-    let filePath = location.file;
-    if (!fs.existsSync(filePath)) {
-      let resolved = filePath;
-      if (typeof process !== 'undefined' && typeof process.cwd === 'function') {
-        const cwd = process.cwd();
-        const sep = cwd.includes('\\') ? '\\' : '/';
-        const cleanCwd = cwd.replace(/[/\\]+$/, '');
-        const cleanFile = filePath.replace(/^[/\\]+/, '');
-        resolved = `${cleanCwd}${sep}${cleanFile}`;
-      }
-
-      if (fs.existsSync(resolved)) {
-        filePath = resolved;
-      } else {
-        return undefined;
+    // Path confinement: resolve against allowed roots, defaulting to cwd.
+    const cwd = getCwd();
+    const roots = allowedRoots && allowedRoots.length > 0 ? allowedRoots : [cwd];
+    // Try the raw location first, then the cwd-relative form (Playwright may
+    // report absolute paths for files inside the project).
+    const candidates = [location.file, nodePath.join(cwd, location.file.replace(/^[/\\]+/, ''))];
+    for (const candidate of candidates) {
+      const resolved = resolveContained(candidate, roots, fs);
+      if (resolved && fs.existsSync(resolved)) {
+        return readSnippetCached(resolved, fs, location.line);
       }
     }
-
-    let lines = fileSnippetCache.get(filePath);
-    if (!lines) {
-      const content = fs.readFileSync(filePath, 'utf8') as string;
-      lines = content.split(/\r?\n/);
-      fileSnippetCache.set(filePath, lines);
-    }
-
-    const targetLine = location.line;
-    if (targetLine < 1 || targetLine > lines.length) return undefined;
-
-    const startLine = Math.max(1, targetLine - 1);
-    const endLine = Math.min(lines.length, targetLine + 1);
-
-    const snippetLines: string[] = [];
-    for (let l = startLine; l <= endLine; l++) {
-      const isTarget = l === targetLine;
-      const prefix = isTarget ? '>' : ' ';
-      const lineNum = String(l).padStart(4, ' ');
-      snippetLines.push(`${prefix} ${lineNum} | ${lines[l - 1]}`);
-    }
-
-    return snippetLines.join('\n');
   } catch {
     // Ignore in browser or when file cannot be read
   }
 
   return undefined;
+}
+
+/**
+ * Reads a cached snippet from a file, enforcing max file size.
+ *
+ * @param filePath - Resolved absolute file path.
+ * @param fs - File system module.
+ * @param targetLine - 1-based target line number.
+ * @returns Formatted 3-line snippet, or undefined.
+ */
+function readSnippetCached(filePath: string, fs: FsModule, targetLine: number): string | undefined {
+  let lines = fileSnippetCache.get(filePath);
+  if (lines) {
+    // Refresh insertion order for LRU eviction
+    fileSnippetCache.delete(filePath);
+    fileSnippetCache.set(filePath, lines);
+  } else {
+    const content = readFileWithinLimit(fs, filePath, 'utf8');
+    if (content === null) return undefined;
+    lines = content.split(/\r?\n/);
+    if (fileSnippetCache.size >= MAX_SNIPPET_CACHE_ENTRIES) {
+      const oldestKey = fileSnippetCache.keys().next().value;
+      if (oldestKey !== undefined) {
+        fileSnippetCache.delete(oldestKey);
+      }
+    }
+    fileSnippetCache.set(filePath, lines);
+  }
+
+  if (targetLine < 1 || targetLine > lines.length) return undefined;
+
+  const startLine = Math.max(1, targetLine - 1);
+  const endLine = Math.min(lines.length, targetLine + 1);
+
+  const snippetLines: string[] = [];
+  for (let l = startLine; l <= endLine; l++) {
+    const isTarget = l === targetLine;
+    const prefix = isTarget ? '>' : ' ';
+    const lineNum = String(l).padStart(4, ' ');
+    snippetLines.push(`${prefix} ${lineNum} | ${lines[l - 1]}`);
+  }
+
+  return snippetLines.join('\n');
 }
 
 /**
@@ -458,11 +570,13 @@ interface ExtendedPwTestStep extends PwTestStep {
  *
  * @param pwSteps - Raw Playwright TestStep array.
  * @param fsModule - Optional file system module override.
+ * @param allowedRoots - Optional array of allowed root directories for path confinement.
  * @returns Array of normalized TestStep models.
  */
 export function convertPlaywrightSteps(
   pwSteps: PwTestStep[],
-  fsModule?: FsModule | null
+  fsModule?: FsModule | null,
+  allowedRoots?: string[] | null
 ): TestStep[] {
   const activeFs = fsModule || getNodeFs();
 
@@ -498,7 +612,7 @@ export function convertPlaywrightSteps(
 
     const snippet: string | undefined =
       (typeof step.snippet === 'string' ? step.snippet : undefined) ||
-      getStepCodeSnippet(location, activeFs);
+      getStepCodeSnippet(location, activeFs, allowedRoots);
 
     const rawParams = step.params;
     const params =
@@ -539,10 +653,14 @@ export function convertPlaywrightSteps(
                   : Buffer.from(att.body).toString('base64');
             } else if (att.path) {
               if (activeFs && activeFs.existsSync(att.path)) {
-                try {
-                  bodyData = activeFs.readFileSync(att.path).toString('base64');
-                } catch {
-                  // Ignore if cannot be read
+                const cwd = getCwd();
+                const roots = allowedRoots && allowedRoots.length > 0 ? allowedRoots : [cwd];
+                const safePath = resolveContained(att.path, roots, activeFs);
+                if (safePath) {
+                  const content = readFileWithinLimit(activeFs, safePath);
+                  if (content) {
+                    bodyData = content.toString('base64');
+                  }
                 }
               }
             }

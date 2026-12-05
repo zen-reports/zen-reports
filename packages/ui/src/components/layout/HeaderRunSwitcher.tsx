@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
+import CurrentRunMissingNotice from '@/components/shared/CurrentRunMissingNotice';
 import type { HistoryRun } from '@zen-reports/zen-core';
 import { formatDate, formatDuration, computePassRate } from '@zen-reports/zen-core';
 import { PassRateBadge } from '@/components/shared/PassRateBadge';
@@ -40,6 +41,10 @@ export function HeaderRunSwitcher({
   const sortedRuns = useMemo(() => [...runs].reverse(), [runs]);
   const latestRun = sortedRuns[0] ?? null;
   const isViewingLatest = Boolean(latestRun && currentRunId === latestRun.run_id);
+  const isCurrentRunMissing = useMemo(
+    () => runs.length > 0 && (!currentRunId || !runs.some((r) => r.run_id === currentRunId)),
+    [runs, currentRunId]
+  );
 
   // Open the dropdown when the Q shortcut dispatches the event
   useEffect(() => {
@@ -219,6 +224,7 @@ export function HeaderRunSwitcher({
         >
           {/* Recent Runs list */}
           <div className="p-1.5">
+            {isCurrentRunMissing && <CurrentRunMissingNotice className="mx-1 mb-1.5 text-[11px]" />}
             <div className="px-2.5 py-1 text-[11px] font-semibold tracking-wider text-text-muted uppercase">
               Recent Executions
             </div>

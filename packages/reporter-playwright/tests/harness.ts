@@ -1,6 +1,6 @@
 import * as fs from 'fs';
-import * as os from 'os';
 import * as path from 'path';
+import type { TestInfo } from 'playwright/types/test';
 import {
   type FullConfig,
   type FullResult,
@@ -14,12 +14,26 @@ import type { ReportData, TestSuite } from '@zen-reports/zen-core';
 import ZenReporter from '../src/lib/reporter';
 
 /**
- * Creates an isolated temporary report directory.
+ * Creates an isolated temporary report directory inside `.tmp-reporter-tests/` under
+ * the package cwd. resolveConfig rejects outputDirs outside process.cwd(), so the
+ * report directory must live below the project root. A dedicated directory is used
+ * instead of `test-results/` because Playwright wipes that directory at worker
+ * startup, which could delete another parallel worker's temp dir mid-run.
  *
+ * @param testInfo - Playwright test info; when provided, the temp dir name is
+ * slugged from the test title to ease post-mortem debugging.
  * @returns Absolute path of the newly created directory.
  */
-export function mktemp(): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'zen-reporter-pw-'));
+export function mktemp(testInfo?: TestInfo): string {
+  const base = path.join(process.cwd(), '.tmp-reporter-tests');
+  fs.mkdirSync(base, { recursive: true });
+  const slug = testInfo
+    ? testInfo.title
+        .replace(/[^a-zA-Z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .toLowerCase() || 'untitled'
+    : 'shared';
+  return fs.mkdtempSync(path.join(base, `zen-reporter-pw-${slug}-`));
 }
 
 /**
@@ -187,7 +201,7 @@ export interface DriveOptions {
 /**
  * Drives a ZenReporter through the full Playwright lifecycle and returns the parsed report.
  *
- * @param options - Output directory, the run's cases, ordered begin/end events and extra config options.
+ * @param options - Test info, output directory, the run's cases, ordered begin/end events and extra config options.
  * @returns The parsed ReportData written to report.json.
  */
 export async function driveReporter(options: DriveOptions): Promise<ReportData> {

@@ -293,7 +293,6 @@ class ZenReporter implements Reporter {
       process.cwd(),
       config.configFile ? path.dirname(config.configFile) : process.cwd()
     );
-
     if (this.reportConfig.configWarnings?.length) {
       const isTTY =
         typeof process !== 'undefined' && process.stderr && Boolean(process.stderr.isTTY);
@@ -395,7 +394,7 @@ class ZenReporter implements Reporter {
 
     const attemptSteps =
       result.steps && result.steps.length > 0
-        ? convertPlaywrightSteps(result.steps, fs)
+        ? convertPlaywrightSteps(result.steps, fs, [process.cwd()])
         : undefined;
     const stepDurationSum = attemptSteps
       ? attemptSteps.reduce((sum, step) => sum + (step.duration || 0), 0)

@@ -14,7 +14,6 @@
  * generated `index.html`.
  */
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
-import * as os from 'os';
 import * as path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ReportData } from '@zen-reports/zen-core';
@@ -72,7 +71,9 @@ async function driveReporter(outputDir: string, testCase: VitestTestCase): Promi
 let outputDir: string;
 
 beforeAll(() => {
-  outputDir = mkdtempSync(path.join(os.tmpdir(), 'zen-reporter-vitest-'));
+  const tmpBase = path.join(process.cwd(), 'test-results');
+  mkdirSync(tmpBase, { recursive: true });
+  outputDir = mkdtempSync(path.join(tmpBase, 'zen-reporter-vitest-'));
 });
 
 afterAll(() => {

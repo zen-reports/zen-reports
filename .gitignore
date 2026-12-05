@@ -15,6 +15,9 @@ dist/
 # Playwright test results
 test-results/
 
+# Reporter test temp dirs (inside cwd so config outputDir confinement passes)
+.tmp-reporter-tests/
+
 # Reports
 playwright-report/
 zen-report*/

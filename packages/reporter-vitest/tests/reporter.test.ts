@@ -5,8 +5,7 @@
  * reporter's Vitest hooks with mock test cases and assert on the report
  * data embedded into the generated `index.html`.
  */
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'fs';
-import * as os from 'os';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'fs';
 import * as path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ReportData } from '@zen-reports/zen-core';
@@ -125,7 +124,9 @@ async function driveReporter(options: DriveOptions): Promise<ReportData> {
 let outputDir: string;
 
 beforeAll(() => {
-  outputDir = mkdtempSync(path.join(os.tmpdir(), 'zen-reporter-vitest-'));
+  const tmpBase = path.join(process.cwd(), 'test-results');
+  mkdirSync(tmpBase, { recursive: true });
+  outputDir = mkdtempSync(path.join(tmpBase, 'zen-reporter-vitest-'));
 });
 
 afterAll(() => {
