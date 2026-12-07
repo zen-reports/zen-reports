@@ -46,7 +46,7 @@ The root `build` script resolves this by building in order: `core → cli → ui
 | `npm run dev` / `npm run dev:vitest`                                                                    | Builds `core` + `cli`, then starts the UI dev server pointed at the Playwright or Vitest reporter's report directory |
 | `npm run build:core` / `build:cli` / `build:ui` / `build:reporter:playwright` / `build:reporter:vitest` | Individual package builds                                                                                            |
 | `npm run show` / `npm run show:vitest`                                                                  | Builds the CLI and serves the Playwright or Vitest reporter's latest report locally                                  |
-| `npm run test:vitest` / `test:vitest:core` / `test:vitest:cli`                                          | Vitest unit test suites for the reporter, core, and CLI packages                                                     |
+| `npm run test:vt` / `test:core` / `test:cli` / `test:ui`                                                | Vitest unit test suites for the reporter, core, CLI, and UI packages                                                 |
 | `npm run typecheck`                                                                                     | Type-check all packages + the test suite                                                                             |
 | `npm run lint` / `npm run lint:unused`                                                                  | ESLint + unused local/parameter checks                                                                               |
 | `npm run format` / `npm run format:check`                                                               | Prettier write / verify                                                                                              |
@@ -56,9 +56,10 @@ Prefer these package scripts over invoking `tsc`/`vite`/`prettier` directly.
 
 ## Development server
 
-`npm run dev` (Playwright) and `npm run dev:vitest` (Vitest) serve the UI dev server. They build `core` + `cli` first, then start the UI dev server with `ZEN_REPORT_DIR` pointed at the matching reporter's report directory (`packages/reporter-playwright/zen-report` or `packages/reporter-vitest/zen-report`); the dev middleware serves `report.json`, `history.json`, `attachments/`, and the `/api/runs` and `/api/tests/:testId` history endpoints from that directory. Generate a report first by running `npm run test` (Playwright specs) or `npm run test:vitest` (Vitest unit specs).
+`npm run dev` (Playwright) and `npm run dev:vitest` (Vitest) serve the UI dev server. They build `core` + `cli` first, then start the UI dev server with `ZEN_REPORT_DIR` pointed at the matching reporter's report directory (`packages/reporter-playwright/zen-report` or `packages/reporter-vitest/zen-report`); the dev middleware serves `report.json`, `history.json`, `attachments/`, and the `/api/runs` and `/api/tests/:testId` history endpoints from that directory. Generate a report first by running `npm run test:pw` (Playwright specs) or `npm run test:vt` (Vitest unit specs).
 
 ## Testing
 
 - The repo's own Playwright test suite lives in `packages/reporter-playwright/tests/`.
 - ⚠️ Some tests **intentionally** fail or time out to produce realistic failure fixtures for the reporter output. Do not attempt to "fix" them.
+- Vitest unit tests live in each package's `tests/` directory and run via `npm run test:core`, `test:cli`, `test:ui`, or `test:vt`.

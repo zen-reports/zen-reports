@@ -2,7 +2,7 @@
 
 ## Package Script Invariants
 
-1. **Prefer Package Scripts for Verification**: Always check `package.json` for canonical verification scripts (`npm run typecheck`, `npm run lint`, `npm run build`, `npm test`) before running lower-level tool invocations directly.
+1. **Prefer Package Scripts for Verification**: Always check `package.json` for canonical verification scripts (`npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:pw`) before running lower-level tool invocations directly.
 2. **Typechecking Standard**: Use `npm run typecheck` (or package manager equivalent) for checking TypeScript types across the project, rather than running sub-config compilation commands (such as `npx tsc -p tsconfig.lib.json`), unless specifically tasked with testing library build output emit.
 3. **Dead Code Hygiene**: Enforce clean dependencies and local bindings by running `npm run lint:unused`. Agents must eliminate any and all detected unused imports, variables, or functions to keep the codebase lean and warning-free.
 4. **Spell Checking**: Ensure spelling accuracy across code, comments, documentation, and commit messages. Run `npm run spellcheck` (or `npm run lint` if integrated) and resolve all spell checker warnings before committing changes. Add domain-specific terms or valid identifiers to `cspell.json` if needed.
@@ -22,16 +22,17 @@
 
 ## Test Execution Invariants
 
-1. **Framework Standard**: Playwright tests live in `@zen-reports/zen-reporter-playwright` (`npm test` / `npx playwright test`), and Vitest unit tests live in per-package `tests/` directories: `@zen-reports/zen-core` (`npm run test:vitest:core`), `@zen-reports/zen-cli` (`npm run test:vitest:cli`), and `@zen-reports/zen-reporter-vitest` (`npm run test:vitest`). Do not invoke or attempt to configure other test runners such as `jest`.
+1. **Framework Standard**: Playwright tests live in `@zen-reports/zen-reporter-playwright` (`npm run test:pw` / `npx playwright test`), and Vitest unit tests live in per-package `tests/` directories: `@zen-reports/zen-core` (`npm run test:core`), `@zen-reports/zen-cli` (`npm run test:cli`), `@zen-reports/zen-ui` (`npm run test:ui`), and `@zen-reports/zen-reporter-vitest` (`npm run test:vt`). Do not invoke or attempt to configure other test runners such as `jest`.
 2. **Targeted Test Execution Only When Relevant**: When authoring or modifying code/tests, execute only the directly relevant spec or targeted test cases rather than the entire test suite. Run:
    - Playwright spec file: `npx playwright test <path/to/spec-file.spec.ts>`
    - Playwright targeted tests: `npx playwright test -g "<pattern-or-tag>"`
    - Core Vitest test file: `npm exec -w @zen-reports/zen-core -- vitest run <path/to/test-file.test.ts>`
    - CLI Vitest test file: `npm exec -w @zen-reports/zen-cli -- vitest run <path/to/test-file.test.ts>`
    - Reporter Vitest test file: `npm exec -w @zen-reports/zen-reporter-vitest -- vitest run <path/to/test-file.test.ts>`
+   - UI Vitest test file: `npm exec -w @zen-reports/zen-ui -- vitest run <path/to/test-file.test.tsx>`
      Do not run Playwright tests for changes scoped to Vitest packages, and do not run Vitest tests for changes scoped to `@zen-reports/zen-reporter-playwright`. Do not execute unrelated test specs (such as `packages/reporter-playwright/tests/config.spec.ts`) during verification of unrelated features or UI changes.
-3. **Intentional Test Failures**: When running the full suite via `npm test` or `npx playwright test`, certain tests are intentionally designed to fail, time out, or flake to generate realistic failure fixtures for the reporter output. Do not attempt to fix or alter intentionally failing tests unless explicitly instructed.
-4. **No Full-Suite Verification**: Never run the full test suite (`npm test` or `npx playwright test` without arguments) as a pre-change baseline or post-change verification step. Because intentional failures exist and run times are substantial, always rely on targeted tests (only when modifying relevant tests) and static checks (`npm run typecheck`, `npm run lint`, `npm run lint:unused`, `npm run build`, `npm run format`, `npm run spellcheck`).
+3. **Intentional Test Failures**: When running the full suite via `npm run test:pw` or `npx playwright test`, certain tests are intentionally designed to fail, time out, or flake to generate realistic failure fixtures for the reporter output. Do not attempt to fix or alter intentionally failing tests unless explicitly instructed.
+4. **No Full-Suite Verification**: Never run the full test suite (`npm run test:pw` or `npx playwright test` without arguments) as a pre-change baseline or post-change verification step. Because intentional failures exist and run times are substantial, always rely on targeted tests (only when modifying relevant tests) and static checks (`npm run typecheck`, `npm run lint`, `npm run lint:unused`, `npm run build`, `npm run format`, `npm run spellcheck`).
 
 ## Commit Conventions
 

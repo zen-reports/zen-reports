@@ -15,6 +15,8 @@ report works offline with zero dependencies.
 packages/ui/
 ├── index.html              # Vite HTML entry
 ├── vite.config.ts          # Single-file bundling config
+├── vitest.config.ts        # Vitest unit test config (jsdom environment)
+├── tests/                  # Vitest unit tests (hooks, shared components, clipboard util)
 ├── src/
 │   ├── main.tsx            # React application entry point
 │   ├── App.tsx             # Root component: theme loading, version header & tab routing
@@ -31,6 +33,7 @@ packages/ui/
 ```bash
 npm run dev   -w @zen-reports/zen-ui   # Vite dev server (serves live report data)
 npm run build -w @zen-reports/zen-ui   # single-file Vite build (data-free template)
+npm run test  -w @zen-reports/zen-ui   # run the UI Vitest unit tests (root: `npm run test:ui`)
 ```
 
 - **Dev server**: during `npm run dev`, middleware serves live data from the
@@ -45,6 +48,12 @@ npm run build -w @zen-reports/zen-ui   # single-file Vite build (data-free templ
   **reporter** packages copy this template into their own `dist/`
   (`build:template`) and inline `report.json` / `history.json` into a
   `<script id="report-data">` tag when generating a report.
+- **Unit tests**: `tests/` holds Vitest unit tests (jsdom + Testing Library),
+  covering the `usePagination`, `useKeyboardShortcuts`, and `useNotifications`
+  hooks, the `StatusPill`, `StatusCountBadge`, `PaginationFooter`, and
+  `PageSizeControl` components, and the `clipboard` utility, which uses only
+  the async Clipboard API (`navigator.clipboard.writeText`) and resolves
+  `false` when that API is unavailable or rejects.
 
 ---
 
