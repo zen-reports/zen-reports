@@ -31,7 +31,7 @@ describe('ConfigGeneratorModal', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('switches config format tabs, updates inputs, and copies config', () => {
+  it('switches config format tabs, updates inputs, and copies config', async () => {
     Object.assign(navigator, {
       clipboard: { writeText: vi.fn(() => Promise.resolve()) },
     });
@@ -58,5 +58,6 @@ describe('ConfigGeneratorModal', () => {
     const copyBtn = screen.getByRole('button', { name: /Copy/i });
     fireEvent.click(copyBtn);
     expect(navigator.clipboard.writeText).toHaveBeenCalled();
+    expect(await screen.findByRole('button', { name: /Copied/i })).toBeInTheDocument();
   });
 });

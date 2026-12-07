@@ -170,8 +170,34 @@ const serveReportAssets: Plugin = {
   },
 };
 
+let cachedFaviconDataUri: string | null = null;
+
+const inlineFavicon: Plugin = {
+  name: 'inline-favicon',
+  transformIndexHtml: {
+    order: 'pre',
+    /**
+     * Replaces the favicon link in index.html with a cached base64 data URI.
+     *
+     * @param html - The raw HTML string for index.html.
+     * @returns The transformed HTML string with the inlined favicon.
+     */
+    handler(html) {
+      if (cachedFaviconDataUri === null) {
+        const faviconPath = resolve(__dirname, 'src/assets/favicon.svg');
+        cachedFaviconDataUri = existsSync(faviconPath)
+          ? `data:image/svg+xml;base64,${readFileSync(faviconPath).toString('base64')}`
+          : '';
+      }
+      if (!cachedFaviconDataUri) return html;
+      return html.replace('href="/src/assets/favicon.svg"', `href="${cachedFaviconDataUri}"`);
+    },
+  },
+};
+
 export default defineConfig({
   plugins: [
+    inlineFavicon,
     react(),
     serveReportAssets,
     viteSingleFile({
@@ -202,10 +228,8 @@ export default defineConfig({
     cssCodeSplit: false,
     outDir: 'dist',
     emptyOutDir: true,
-    rollupOptions: {
-      output: {
-        inlineDynamicImports: true,
-      },
+    rolldownOptions: {
+      external: ['readline', 'path'],
     },
   },
 });
