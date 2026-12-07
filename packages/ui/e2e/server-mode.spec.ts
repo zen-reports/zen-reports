@@ -101,11 +101,10 @@ test.describe('Zen Reports dashboard (server mode)', () => {
     // Q opens the quick switcher. Under parallel load the first keydown can
     // land before the app's window keydown wiring settles, so retry briefly.
     const menu = page.getByRole('menu', { name: 'Test run quick switcher' });
-    for (let attempt = 0; attempt < 5; attempt++) {
+    await expect(async () => {
       await page.keyboard.press('q');
-      if ((await menu.count()) > 0) break;
-      await page.waitForTimeout(100);
-    }
+      await expect(menu).toBeVisible({ timeout: 200 });
+    }).toPass({ timeout: 2000 });
     await expect(menu.getByText('Recent Executions')).toBeVisible();
 
     // Pressing 1 switches to the first selectable (older) run.

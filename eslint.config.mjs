@@ -4,7 +4,9 @@ import eslintReact from '@eslint-react/eslint-plugin';
 import js from '@eslint/js';
 import json from '@eslint/json';
 import markdown from '@eslint/markdown';
+import vitest from '@vitest/eslint-plugin';
 import eslintConfigPrettier from 'eslint-config-prettier';
+import playwright from 'eslint-plugin-playwright';
 import tailwind from 'eslint-plugin-tailwindcss';
 import { defineConfig } from 'eslint/config';
 import globals from 'globals';
@@ -62,6 +64,24 @@ export default defineConfig([
       tailwindcss: {
         cssConfigPath,
       },
+    },
+  },
+  {
+    ...playwright.configs['flat/recommended'],
+    files: ['packages/reporter-playwright/tests/**/*.{js,ts}', 'packages/ui/e2e/**/*.{js,ts}'],
+  },
+  {
+    files: [
+      'packages/core/tests/**/*.{js,ts,tsx}',
+      'packages/cli/tests/**/*.{js,ts,tsx}',
+      'packages/ui/tests/**/*.{js,ts,tsx}',
+      'packages/reporter-vitest/tests/**/*.{js,ts,tsx}',
+    ],
+    plugins: {
+      vitest,
+    },
+    rules: {
+      ...vitest.configs.recommended.rules,
     },
   },
   {

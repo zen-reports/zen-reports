@@ -8,6 +8,7 @@ const counterFile = path.join(counterDir, '_retry_counter');
 
 test.describe.configure({ retries: 1 });
 
+/* eslint-disable playwright/no-conditional-in-test, playwright/no-conditional-expect -- Intentional flaky retry fixture */
 test('flaky once (fails on first attempt, passes on retry)', () => {
   const n = existsSync(counterFile) ? Number(readFileSync(counterFile, 'utf8')) : 0;
 
@@ -24,3 +25,4 @@ test('flaky once (fails on first attempt, passes on retry)', () => {
   // Remove counter file after the test passes on retry.
   rmSync(counterFile);
 });
+/* eslint-enable playwright/no-conditional-in-test, playwright/no-conditional-expect */

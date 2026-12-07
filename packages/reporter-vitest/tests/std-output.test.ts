@@ -11,6 +11,7 @@
  */
 import { it } from 'vitest';
 
+// eslint-disable-next-line vitest/expect-expect -- Intentional stdout/stderr fixture
 it('logs multi-line stdout and stderr output', { tags: ['std-output'] }, () => {
   console.log('Starting SWAPI fetch demo');
   console.log('Endpoint: https://swapi.dev/api/people/1');
@@ -35,6 +36,7 @@ it('logs multi-line stdout and stderr output', { tags: ['std-output'] }, () => {
   console.error('Tenth stderr line: done with stderr demo');
 });
 
+// eslint-disable-next-line vitest/expect-expect -- Intentional stdout JSON fixture
 it('logs pretty-printed JSON payload to stdout', { tags: ['std-output'] }, () => {
   const payload = {
     name: 'Luke Skywalker',

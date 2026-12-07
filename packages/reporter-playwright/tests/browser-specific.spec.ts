@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('skip this test in firefox', async ({ page, browserName }) => {
+  // eslint-disable-next-line playwright/no-skipped-test -- Intentional browser-specific skip fixture
   test.skip(
     browserName === 'firefox',
     'a firefox specific fix is yet to be implemented, skipping test'
@@ -13,6 +14,7 @@ test('skip this test in firefox', async ({ page, browserName }) => {
 });
 
 test('second test to skip in firefox', async ({ page, browserName }) => {
+  // eslint-disable-next-line playwright/no-skipped-test -- Intentional browser-specific skip fixture
   test.skip(
     browserName === 'firefox',
     'this feature is not yet supported by firefox, skipping test'

@@ -23,6 +23,7 @@ test.fail(
   }
 );
 
+// eslint-disable-next-line playwright/expect-expect -- Intentional fixme fixture
 test.fixme(
   'to be fixed',
   {
@@ -30,10 +31,12 @@ test.fixme(
   },
   async () => {
     console.debug('empty test');
+
     await test.step('empty step - this step needs to be fixed', async () => {});
   }
 );
 
+// eslint-disable-next-line playwright/expect-expect, playwright/no-skipped-test -- Intentional skipped fixture
 test.skip(
   'Skipped test',
   {
@@ -41,6 +44,7 @@ test.skip(
   },
   async () => {
     console.debug('skipped test');
+
     await test.step('this step will be skipped', async () => {});
   }
 );
@@ -51,6 +55,7 @@ test.fail(
     tag: ['@timeout'],
   },
   async ({ page, browserName, channel }) => {
+    // eslint-disable-next-line playwright/no-skipped-test -- Intentional conditional skip fixture
     test.skip(
       browserName === 'chromium' && !channel,
       'skipping test intentionally in generic chromium only'

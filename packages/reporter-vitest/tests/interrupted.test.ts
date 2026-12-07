@@ -10,6 +10,7 @@
  */
 import { it } from 'vitest';
 
+// eslint-disable-next-line vitest/expect-expect -- Intentional interrupted fixture
 it('should be interrupted', { tags: ['interrupted'] }, () => {
   console.log('Simulating test interruption via an abort-style error');
   throw new Error('Test execution was interrupted');

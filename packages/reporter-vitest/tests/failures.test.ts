@@ -34,10 +34,12 @@ it.fails('it.fails passes when the body throws', { tags: ['failures'] }, () => {
 
 it.todo('to be fixed (todo mirrors test.fixme)', { tags: ['failures'] });
 
+// eslint-disable-next-line vitest/no-disabled-tests -- Intentional skipped fixture
 it.skip('skipped test', { tags: ['failures'] }, () => {
   expect(true).toBe(true);
 });
 
+// eslint-disable-next-line vitest/expect-expect -- Intentional timeout fixture
 it(
   'times out (rendered as a plain failure by the reporter)',
   { timeout: 1200, tags: ['failures'] },

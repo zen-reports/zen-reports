@@ -88,12 +88,13 @@ test(
   }
 );
 
+// eslint-disable-next-line playwright/expect-expect -- Attachment fixture test
 test(
   'attaches various text formats supported for syntax highlighting',
   {
     tag: ['@attachment', '@syntax-highlighting'],
   },
-  // eslint-disable-next-line no-empty-pattern
+
   async ({}, testInfo) => {
     // 1. JSON attachment
     const sampleJson = {
@@ -181,12 +182,13 @@ test(
   }
 );
 
+// eslint-disable-next-line playwright/expect-expect -- Attachment fixture test
 test(
   'attaches archive and binary unknown file types to test attachment icons and preview modes',
   {
     tag: ['@attachment', '@archive', '@binary'],
   },
-  // eslint-disable-next-line no-empty-pattern
+
   async ({}, testInfo) => {
     // 1. Archive file (.zip) - tests archive icon and preview mode
     const dummyZipHeader = Buffer.from([

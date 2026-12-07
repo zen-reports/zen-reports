@@ -95,6 +95,7 @@ describe('UniversalPreviewModal', () => {
     fireEvent.click(screen.getByTitle(/Zoom in/i));
     fireEvent.click(screen.getByTitle(/Zoom out/i));
     fireEvent.click(screen.getByTitle(/Reset zoom/i));
+    expect(screen.getByTitle(/Reset zoom/i)).toBeInTheDocument();
   });
 
   it('renders loading and error states', () => {

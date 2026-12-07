@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
 test(
-  'Test a webpage AFTER FIXING accessibility issues',
+  'a webpage AFTER FIXING accessibility issues',
   {
     tag: ['@accessibility'],
     annotation: [
@@ -13,6 +13,7 @@ test(
     ],
   },
   async ({ page }, testInfo) => {
+    // eslint-disable-next-line playwright/no-skipped-test -- Intentional CI skip for accessibility fixture
     test.skip(process.env.CI != undefined, 'Skipping failing accessibility test on CI');
 
     await page.goto('https://www.washington.edu/accesscomputing/AU/after.html');

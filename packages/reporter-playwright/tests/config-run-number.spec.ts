@@ -1,4 +1,3 @@
-/* eslint-disable no-empty-pattern */
 import { expect, test } from '@playwright/test';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -48,9 +47,7 @@ test.describe('Dynamic {N} Run Numbering & History Probing', () => {
       const config = resolveConfig({ outputDir, testRunName: 'Execution #{N}' }, process.cwd());
       expect(config.testRunName).toBe('Execution #5');
     } finally {
-      if (fs.existsSync(outputDir)) {
-        fs.rmSync(outputDir, { recursive: true, force: true });
-      }
+      fs.rmSync(outputDir, { recursive: true, force: true });
     }
   });
 
@@ -65,9 +62,7 @@ test.describe('Dynamic {N} Run Numbering & History Probing', () => {
       const config = resolveConfig({ outputDir, testRunName: 'Execution #{N}' }, process.cwd());
       expect(config.testRunName).toBe('Execution #136');
     } finally {
-      if (fs.existsSync(outputDir)) {
-        fs.rmSync(outputDir, { recursive: true, force: true });
-      }
+      fs.rmSync(outputDir, { recursive: true, force: true });
     }
   });
 });

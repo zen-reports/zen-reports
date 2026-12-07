@@ -11,7 +11,10 @@
     "zen-report*",
     ".playwright",
     "playwright-report",
-    "test-results"
+    "test-results",
+    "**/coverage/**",
+    "**/coverage-e2e/**",
+    "**/coverage-combined/**"
   ],
   "words": [
     "afterall",
@@ -69,6 +72,7 @@
     "thme",
     "ulik",
     "Unbordered",
+    "unstub",
     "VIEWBOX",
     "vitest",
     "vtsls",

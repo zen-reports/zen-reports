@@ -24,6 +24,7 @@ it('passes after one failed attempt (retry: 1)', { retry: 1, tags: ['retry'] }, 
       mkdirSync(counterDir, { recursive: true });
     }
     writeFileSync(counterFile, '1');
+    // eslint-disable-next-line vitest/no-conditional-expect -- Intentional flaky retry fixture
     expect(1, 'first attempt is intentionally failed').toBe(2);
   }
   expect(1).toBe(1);

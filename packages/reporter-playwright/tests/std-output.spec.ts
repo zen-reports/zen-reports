@@ -1,5 +1,6 @@
 import { test } from '@playwright/test';
 
+// eslint-disable-next-line playwright/expect-expect -- Intentional stdout fixture
 test(
   'outputs 10 lines to stdout',
   {
@@ -20,6 +21,7 @@ test(
   }
 );
 
+// eslint-disable-next-line playwright/expect-expect -- Intentional stderr fixture
 test(
   'outputs 10 lines to stderr',
   {
@@ -40,6 +42,7 @@ test(
   }
 );
 
+// eslint-disable-next-line playwright/expect-expect -- Intentional stdout JSON fixture
 test(
   'outputs formatted multi-line json to stdout',
   {
