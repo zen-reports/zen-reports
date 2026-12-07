@@ -15,6 +15,9 @@
     "projectName": "ui-e2e",
     "testRunName": "UI E2E Fixture Run",
     "runner": "playwright",
+    "configWarnings": [
+      "Warning: report generated with history tracking disabled (standalone mode)"
+    ],
     "suites": [
       {
         "title": "Demo Suite",

@@ -1,0 +1,217 @@
+{
+  "generated_at": "2026-12-07T14:27:48.494Z",
+  "runs": [
+    {
+      "run_id": "2025-01-01T09-00-00-000Z__ui-e2e-older-run",
+      "run_name": "UI E2E Older Run",
+      "started_at": "2025-01-01T09:00:00.000Z",
+      "run_duration_ms": 5200,
+      "run_sequential_duration_ms": null,
+      "run_files": 1,
+      "run_total": 3,
+      "run_passed": 2,
+      "run_flaky": 0,
+      "run_failed": 1,
+      "run_skipped": 0,
+      "run_timed_out": 0,
+      "run_interrupted": 0,
+      "pass_rate": 66.7,
+      "runner": "playwright",
+      "project_durations": {
+        "chromium": 4.1
+      }
+    },
+    {
+      "run_id": "2025-01-02T10-00-00-000Z__ui-e2e-fixture-run",
+      "run_name": "UI E2E Fixture Run",
+      "started_at": "2025-01-02T10:00:00.000Z",
+      "run_duration_ms": 4500,
+      "run_sequential_duration_ms": null,
+      "run_files": 1,
+      "run_total": 3,
+      "run_passed": 1,
+      "run_flaky": 0,
+      "run_failed": 1,
+      "run_skipped": 1,
+      "run_timed_out": 0,
+      "run_interrupted": 0,
+      "pass_rate": 33.3,
+      "runner": "playwright",
+      "project_durations": {
+        "chromium": 3.2
+      }
+    }
+  ],
+  "flaky": [],
+  "regressions": [],
+  "slowest": [
+    {
+      "suite": "Demo Suite",
+      "file": "demo.spec.ts",
+      "title": "fails with assertion error",
+      "project": "chromium",
+      "avg_duration_ms": 2050,
+      "max_duration_ms": 2100,
+      "last_duration_ms": 2000,
+      "last_run_at": "2025-01-02T10:00:00.000Z",
+      "last_run_status": "failed",
+      "runs": 2
+    },
+    {
+      "suite": "Demo Suite",
+      "file": "demo.spec.ts",
+      "title": "passes correctly",
+      "project": "chromium",
+      "avg_duration_ms": 1150,
+      "max_duration_ms": 1200,
+      "last_duration_ms": 1200,
+      "last_run_at": "2025-01-02T10:00:00.000Z",
+      "last_run_status": "passed",
+      "runs": 2
+    },
+    {
+      "suite": "Demo Suite",
+      "file": "demo.spec.ts",
+      "title": "is skipped by tag",
+      "project": "chromium",
+      "avg_duration_ms": 450,
+      "max_duration_ms": 900,
+      "last_duration_ms": 0,
+      "last_run_at": "2025-01-02T10:00:00.000Z",
+      "last_run_status": "skipped",
+      "runs": 2
+    }
+  ],
+  "files": [
+    {
+      "run_id": "2025-01-01T09-00-00-000Z__ui-e2e-older-run",
+      "started_at": "2025-01-01T09:00:00.000Z",
+      "file": "demo.spec.ts",
+      "total": 3,
+      "passed": 2,
+      "flaky": 0,
+      "failed": 1,
+      "timed_out": 0,
+      "interrupted": 0,
+      "skipped": 0
+    },
+    {
+      "run_id": "2025-01-02T10-00-00-000Z__ui-e2e-fixture-run",
+      "started_at": "2025-01-02T10:00:00.000Z",
+      "file": "demo.spec.ts",
+      "total": 3,
+      "passed": 1,
+      "flaky": 0,
+      "failed": 1,
+      "timed_out": 0,
+      "interrupted": 0,
+      "skipped": 1
+    }
+  ],
+  "tests": [
+    {
+      "run_id": "2025-01-01T09-00-00-000Z__ui-e2e-older-run",
+      "started_at": "2025-01-01T09:00:00.000Z",
+      "suite": "Demo Suite",
+      "file": "demo.spec.ts",
+      "title": "fails with assertion error",
+      "project": "chromium",
+      "total": 1,
+      "passed": 0,
+      "flaky": 0,
+      "failed": 1,
+      "timed_out": 0,
+      "interrupted": 0,
+      "skipped": 0,
+      "avg_duration_ms": 2100
+    },
+    {
+      "run_id": "2025-01-01T09-00-00-000Z__ui-e2e-older-run",
+      "started_at": "2025-01-01T09:00:00.000Z",
+      "suite": "Demo Suite",
+      "file": "demo.spec.ts",
+      "title": "is skipped by tag",
+      "project": "chromium",
+      "total": 1,
+      "passed": 1,
+      "flaky": 0,
+      "failed": 0,
+      "timed_out": 0,
+      "interrupted": 0,
+      "skipped": 0,
+      "avg_duration_ms": 900
+    },
+    {
+      "run_id": "2025-01-01T09-00-00-000Z__ui-e2e-older-run",
+      "started_at": "2025-01-01T09:00:00.000Z",
+      "suite": "Demo Suite",
+      "file": "demo.spec.ts",
+      "title": "passes correctly",
+      "project": "chromium",
+      "total": 1,
+      "passed": 1,
+      "flaky": 0,
+      "failed": 0,
+      "timed_out": 0,
+      "interrupted": 0,
+      "skipped": 0,
+      "avg_duration_ms": 1100
+    },
+    {
+      "run_id": "2025-01-02T10-00-00-000Z__ui-e2e-fixture-run",
+      "started_at": "2025-01-02T10:00:00.000Z",
+      "suite": "Demo Suite",
+      "file": "demo.spec.ts",
+      "title": "fails with assertion error",
+      "project": "chromium",
+      "total": 1,
+      "passed": 0,
+      "flaky": 0,
+      "failed": 1,
+      "timed_out": 0,
+      "interrupted": 0,
+      "skipped": 0,
+      "avg_duration_ms": 2000
+    },
+    {
+      "run_id": "2025-01-02T10-00-00-000Z__ui-e2e-fixture-run",
+      "started_at": "2025-01-02T10:00:00.000Z",
+      "suite": "Demo Suite",
+      "file": "demo.spec.ts",
+      "title": "is skipped by tag",
+      "project": "chromium",
+      "total": 1,
+      "passed": 0,
+      "flaky": 0,
+      "failed": 0,
+      "timed_out": 0,
+      "interrupted": 0,
+      "skipped": 1,
+      "avg_duration_ms": 0
+    },
+    {
+      "run_id": "2025-01-02T10-00-00-000Z__ui-e2e-fixture-run",
+      "started_at": "2025-01-02T10:00:00.000Z",
+      "suite": "Demo Suite",
+      "file": "demo.spec.ts",
+      "title": "passes correctly",
+      "project": "chromium",
+      "total": 1,
+      "passed": 1,
+      "flaky": 0,
+      "failed": 0,
+      "timed_out": 0,
+      "interrupted": 0,
+      "skipped": 0,
+      "avg_duration_ms": 1200
+    }
+  ],
+  "project_trends": [
+    {
+      "project": "chromium"
+    },
+    {
+      "project": "chromium"
+    }
+  ]
+}

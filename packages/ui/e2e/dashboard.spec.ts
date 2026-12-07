@@ -133,4 +133,158 @@ test.describe('Zen Reports dashboard', () => {
       page.getByText('Flaky, regression, and slowest test analytics require server mode')
     ).toBeVisible();
   });
+
+  test('shows failure details with stdout, stderr, and code snippet', async ({ page }) => {
+    await page.goto('/');
+    await expect(page).toHaveTitle('Zen Reports — Playwright Test Results');
+
+    await page.locator('aside nav button', { hasText: 'Failures' }).click();
+    await page.getByRole('button', { name: 'Expand All' }).click();
+    await page.getByRole('button', { name: 'Show details' }).click();
+
+    // Direct error block: error name, stack trace, and code snippet.
+    await expect(page.getByText('AssertionError', { exact: true })).toBeVisible();
+    await expect(page.getByText('Stack Trace:')).toBeVisible();
+    await expect(page.locator('pre', { hasText: 'at demo.spec.ts:10:5' })).toBeVisible();
+    // The assertion snippet renders in its own monospace block; the text is
+    // unique on the page, so assert by exact text rather than utility classes.
+    await expect(page.getByText('expect(received).toBe(1);', { exact: true })).toBeVisible();
+
+    // Standard output and error sections render the fixture log lines.
+    await expect(page.getByText('Standard Output (stdout)')).toBeVisible();
+    await expect(page.locator('pre', { hasText: 'step one finished' })).toBeVisible();
+    await expect(page.getByText('Standard Error (stderr)')).toBeVisible();
+    await expect(page.locator('pre', { hasText: 'warning: flaky network' })).toBeVisible();
+  });
+
+  test('shows the notification banner and center, and marks all read', async ({ page }) => {
+    await page.goto('/');
+    await expect(page).toHaveTitle('Zen Reports — Playwright Test Results');
+
+    // The fixture config warning surfaces as an alert banner in the summary view.
+    await page.goto('/?view=summary');
+    await expect(page.getByText('Configuration Notice:', { exact: true })).toBeVisible();
+    await expect(
+      page.getByText('report generated with history tracking disabled (standalone mode)')
+    ).toBeVisible();
+
+    // The full dashboard shows an unread badge on the sidebar notification button.
+    await page.goto('/');
+    // The sidebar notification button shows an unread badge.
+    await expect(page.getByLabel('1 unread notification')).toBeVisible();
+
+    // Opening the notification center lists the warning.
+    await page.locator('aside button', { hasText: 'Notifications' }).click();
+    await expect(page.getByRole('heading', { name: 'Notifications' })).toBeVisible();
+    await expect(
+      page.getByText('report generated with history tracking disabled (standalone mode)')
+    ).toBeVisible();
+
+    // Marking everything read clears the unread state in the modal and sidebar.
+    await page.getByRole('button', { name: 'Mark All Read' }).click();
+    await expect(page.getByRole('button', { name: 'Mark All Read' })).toHaveCount(0);
+    await expect(page.getByLabel('1 notifications, all read')).toBeVisible();
+
+    // Closing the modal leaves the muted read badge on the sidebar button.
+    await page.keyboard.press('Escape');
+    await expect(page.getByLabel('1 read notification')).toBeVisible();
+  });
+
+  test('navigates tabs and toggles the sidebar with keyboard shortcuts', async ({ page }) => {
+    await page.goto('/');
+    await expect(page).toHaveTitle('Zen Reports — Playwright Test Results');
+
+    // Number keys jump to tabs by sidebar position (3 = Suites, 5 = Failures).
+    await page.keyboard.press('3');
+    await expect(page.getByText('Demo Suite')).toBeVisible();
+
+    await page.keyboard.press('5');
+    await expect(page.getByText('demo.spec.ts')).toBeVisible();
+
+    // The backslash key collapses the sidebar to icon-only mode and restores it.
+    await page.keyboard.press('\\');
+    await expect(page.getByRole('button', { name: 'Expand sidebar (\\)' })).toBeVisible();
+    await expect(page.locator('aside nav button', { hasText: 'Overview' })).toHaveCount(0);
+
+    await page.keyboard.press('\\');
+    await expect(page.locator('aside nav button', { hasText: 'Overview' })).toBeVisible();
+  });
+
+  test('focuses the active tab search input with the F shortcut', async ({ page }) => {
+    await page.goto('/');
+    await expect(page).toHaveTitle('Zen Reports — Playwright Test Results');
+
+    await page.locator('aside nav button', { hasText: 'Files' }).click();
+    const search = page.locator('input[data-search-input]');
+    await expect(search).toBeVisible();
+
+    await page.keyboard.press('f');
+    await expect(search).toBeFocused();
+  });
+
+  test('expands all failure groups with the X shortcut', async ({ page }) => {
+    await page.goto('/');
+    await expect(page).toHaveTitle('Zen Reports — Playwright Test Results');
+
+    await page.locator('aside nav button', { hasText: 'Failures' }).click();
+
+    await page.keyboard.press('x');
+    await expect(page.getByText('fails with assertion error')).toBeVisible();
+  });
+
+  test('opens the notification center with the O shortcut', async ({ page }) => {
+    await page.goto('/');
+    await expect(page).toHaveTitle('Zen Reports — Playwright Test Results');
+
+    await page.keyboard.press('o');
+    await expect(page.getByRole('heading', { name: 'Notifications' })).toBeVisible();
+  });
+
+  test('persists dark mode and theme palette across reloads', async ({ page }) => {
+    await page.goto('/');
+    await expect(page).toHaveTitle('Zen Reports — Playwright Test Results');
+
+    // The theme palette defaults to Bamboo when no preference is stored.
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'bamboo');
+
+    // The header Dark Mode button persists its choice to localStorage.
+    await page.getByRole('button', { name: 'Dark Mode' }).click();
+    await expect(page.locator('html')).toHaveClass(/dark/);
+
+    // The T key cycles the palette: Bamboo -> Lotus -> Oasis.
+    await page.keyboard.press('t');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'lotus');
+    await page.keyboard.press('t');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'oasis');
+
+    // Both preferences survive a full page reload.
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'oasis');
+    await expect(page.locator('html')).toHaveClass(/dark/);
+    await expect(await page.evaluate(() => localStorage.getItem('zen-theme'))).toBe('oasis');
+    await expect(await page.evaluate(() => localStorage.getItem('zen-dark-mode'))).toBe('dark');
+  });
+
+  test('filters suites by status to show only failed cases', async ({ page }) => {
+    await page.goto('/');
+    await expect(page).toHaveTitle('Zen Reports — Playwright Test Results');
+
+    await page.locator('aside nav button', { hasText: 'Suites' }).click();
+
+    // The Status multi-select opens with every available status preselected.
+    await page.getByRole('button', { name: /Status/ }).click();
+    await page.getByRole('button', { name: 'Clear' }).click();
+    await page.getByRole('button', { name: 'failed' }).click();
+    await page.getByRole('button', { name: 'Apply' }).click();
+
+    // The suite summary now counts only the failing case.
+    await expect(page.getByText('1 failed')).toBeVisible();
+    await expect(page.getByText('1 tests')).toBeVisible();
+
+    // Expanding the suite reveals only the failing case card.
+    await page.locator('summary', { hasText: 'Demo Suite' }).click();
+    await expect(page.getByText('fails with assertion error')).toBeVisible();
+    await expect(page.getByText('passes correctly')).toHaveCount(0);
+    await expect(page.getByText('is skipped by tag')).toHaveCount(0);
+  });
 });

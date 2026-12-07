@@ -16,9 +16,9 @@ packages/ui/
 ├── index.html              # Vite HTML entry
 ├── vite.config.ts          # Single-file bundling config
 ├── vitest.config.ts        # Vitest unit test config (jsdom environment, @ → src alias)
-├── playwright.config.ts    # Playwright e2e config (webServer → vite dev server + fixture report)
+├── playwright.config.ts    # Playwright e2e config (two dev-server webServers + fixture reports)
 ├── tests/                  # Vitest unit tests (hooks, shared components, clipboard util)
-├── e2e/                    # Playwright browser e2e specs + fixture report (`e2e/fixtures/fixture-report`)
+├── e2e/                    # Playwright e2e specs (offline + server-mode) and fixture reports
 ├── src/
 │   ├── main.tsx            # React application entry point
 │   ├── App.tsx             # Root component: theme loading, version header & tab routing
@@ -60,14 +60,30 @@ npm run test:e2e -w @zen-reports/zen-ui # run the UI Playwright e2e suite (root:
   Clipboard API (`navigator.clipboard.writeText`) and resolves `false` when
   that API is unavailable or rejects. `vitest.config.ts` maps the `@` alias
   to `src/` so tests import components exactly as app code does.
-- **E2e tests**: `e2e/` holds the Playwright browser e2e suite (`dashboard.spec.ts`),
-  which covers overview rendering, the result breakdown stats, failure details on the
-  Failures tab, file-search filtering, the dark-mode toggle, sidebar navigation and
-  collapse, and the offline History/Insights notices. `playwright.config.ts` starts the
-  vite dev server as a `webServer` with `ZEN_REPORT_DIR` pointed at the committed
-  fixture report in `e2e/fixtures/fixture-report`, so the specs drive the real dashboard
-  over HTTP against fixture data. Locators prefer roles, accessible names, and visible
-  text; stable `data-testid` attributes (such as `test-run-info`, `status-value-*`, and
+- **E2e tests**: `e2e/` holds the Playwright browser e2e suite, split into two specs
+  driven by two committed fixture reports. `dashboard.spec.ts` runs against the
+  offline fixture in `e2e/fixtures/fixture-report` (a single `report.json` with no
+  history data) and covers overview rendering, the result breakdown stats, failure
+  deep-dive details (error message, stack trace, code snippet, stdout/stderr), the
+  notification banner and notification center (unread badge, mark-all-read), keyboard
+  shortcuts (tab selection, sidebar toggle, search focus, expand-all, notification
+  center), dark-mode and theme persistence across reloads, file-search filtering, and
+  the offline History/Insights notices. `server-mode.spec.ts` runs against
+  `e2e/fixtures/fixture-report-server`, which carries the same `report.json` plus a
+  matching `history.json` and `history.db` produced by `generate-history-db.mjs` (two
+  deterministic fixture runs, one older than the fixture's latest run); regenerate with
+  `node packages/ui/e2e/fixtures/fixture-report-server/generate-history-db.mjs` — when
+  editing that fixture's `report.json`, keep the script's older-run literal in sync with
+  it; the script throws if the case list (file + title) has drifted. It
+  covers the run history table, run switching from the header quick switcher (click and
+  `Q`/`1`/`L` keyboard shortcuts), deep-linking to a historical run on first paint, the
+  not-found state and recovery, and the full run switcher modal (`/` and `Escape`).
+  `playwright.config.ts` starts one vite dev server per fixture — port 4499 for the
+  offline fixture and port 4500 for the server fixture, each with `ZEN_REPORT_DIR`
+  pointed at its committed fixture directory — and maps the two specs to dedicated
+  `chromium` / `chromium-server` projects, so the specs drive the real dashboard over
+  HTTP against fixture data. Locators prefer roles, accessible names, and visible text;
+  stable `data-testid` attributes (such as `test-run-info`, `status-value-*`, and
   `sidebar-collapse`) are exposed on components without a stable accessible name.
 
 ---

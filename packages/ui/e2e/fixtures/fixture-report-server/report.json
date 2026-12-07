@@ -1,0 +1,70 @@
+{
+  "testRun": {
+    "summary": {
+      "total": 3,
+      "passed": 1,
+      "failed": 1,
+      "skipped": 1,
+      "timedOut": 0,
+      "interrupted": 0,
+      "startTime": "2025-01-02T10:00:00.000Z",
+      "endTime": "2025-01-02T10:00:04.500Z",
+      "duration": 4500,
+      "numberOfProjects": 1
+    },
+    "projectName": "ui-e2e",
+    "testRunName": "UI E2E Fixture Run",
+    "runner": "playwright",
+    "configWarnings": [
+      "Warning: report generated with history tracking disabled (standalone mode)"
+    ],
+    "suites": [
+      {
+        "title": "Demo Suite",
+        "cases": [
+          {
+            "title": "passes correctly",
+            "parent": "Demo Suite",
+            "project": "chromium",
+            "fileName": "demo.spec.ts",
+            "status": "passed",
+            "duration": 1200
+          },
+          {
+            "title": "is skipped by tag",
+            "parent": "Demo Suite",
+            "project": "chromium",
+            "fileName": "demo.spec.ts",
+            "status": "skipped",
+            "duration": 0,
+            "tags": ["@skip"]
+          },
+          {
+            "title": "fails with assertion error",
+            "parent": "Demo Suite",
+            "project": "chromium",
+            "fileName": "demo.spec.ts",
+            "status": "failed",
+            "duration": 2000,
+            "stdout": ["step one finished"],
+            "stderr": ["warning: flaky network"],
+            "errors": [
+              {
+                "name": "AssertionError",
+                "message": "Expected 1 but received 2",
+                "stack": "AssertionError: Expected 1 but received 2\n    at demo.spec.ts:10:5",
+                "location": {
+                  "file": "demo.spec.ts",
+                  "line": 10,
+                  "column": 5
+                },
+                "snippet": "expect(received).toBe(1);",
+                "cause": null
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
