@@ -23,6 +23,12 @@ playwright-report/
 zen-report*/
 blob-report*/
 
+# Coverage
+coverage/
+coverage-e2e/
+coverage-combined/
+.tmp-e2e-server-fixture/
+
 # Vitest runtime state (per-project attachments staging dir)
 .vitest/
 

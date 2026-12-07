@@ -1,4 +1,14 @@
 import { defineConfig, devices } from '@playwright/test';
+import { cpSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const serverFixtureSrc = resolve(__dirname, 'e2e/fixtures/fixture-report-server');
+const serverFixtureTmp = resolve(__dirname, '.tmp-e2e-server-fixture');
+if (!process.env.TEST_WORKER_INDEX) {
+  cpSync(serverFixtureSrc, serverFixtureTmp, { recursive: true, force: true });
+}
 
 /**
  * Playwright end-to-end configuration for the Zen Reports dashboard (packages/ui).
@@ -19,6 +29,7 @@ import { defineConfig, devices } from '@playwright/test';
  */
 export default defineConfig({
   testDir: './e2e',
+  globalTeardown: './e2e/global-teardown.ts',
   timeout: 30000,
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
@@ -42,7 +53,7 @@ export default defineConfig({
       url: 'http://127.0.0.1:4500',
       // Resolved against the monorepo root by vite.config.ts (REPORT_DIR).
       env: {
-        ZEN_REPORT_DIR: 'packages/ui/e2e/fixtures/fixture-report-server',
+        ZEN_REPORT_DIR: 'packages/ui/.tmp-e2e-server-fixture',
       },
       reuseExistingServer: !process.env.CI,
     },

@@ -30,6 +30,9 @@ export default defineConfig([
       'zen-report*',
       'zen-report*/',
       '**/zen-report*/',
+      '**/coverage/**',
+      '**/coverage-e2e/**',
+      '**/coverage-combined/**',
     ],
   },
   {

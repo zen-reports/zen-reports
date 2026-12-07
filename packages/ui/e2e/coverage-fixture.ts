@@ -1,0 +1,30 @@
+/// <reference types="node" />
+
+import { test as base, expect } from '@playwright/test';
+import { createCoverageReport } from './coverage-config';
+
+const coverageEnabled = process.env.ZEN_UI_COVERAGE === '1';
+
+const mcr = coverageEnabled ? createCoverageReport() : null;
+
+/**
+ * Extended Playwright test fixture that collects V8 JS coverage when
+ * `ZEN_UI_COVERAGE=1` is set.
+ */
+export const test = base.extend<{ autoCoverage: void }>({
+  autoCoverage: [
+    async ({ page }, use) => {
+      if (coverageEnabled) {
+        await page.coverage.startJSCoverage({ resetOnNavigation: false });
+      }
+      await use();
+      if (coverageEnabled && mcr) {
+        const jsCoverage = await page.coverage.stopJSCoverage();
+        await mcr.add(jsCoverage);
+      }
+    },
+    { auto: true },
+  ],
+});
+
+export { expect };

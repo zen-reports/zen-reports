@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './coverage-fixture';
 
 /**
  * End-to-end tests for the Zen Reports dashboard, run against the committed
@@ -261,8 +261,8 @@ test.describe('Zen Reports dashboard', () => {
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'oasis');
     await expect(page.locator('html')).toHaveClass(/dark/);
-    await expect(await page.evaluate(() => localStorage.getItem('zen-theme'))).toBe('oasis');
-    await expect(await page.evaluate(() => localStorage.getItem('zen-dark-mode'))).toBe('dark');
+    expect(await page.evaluate(() => localStorage.getItem('zen-theme'))).toBe('oasis');
+    expect(await page.evaluate(() => localStorage.getItem('zen-dark-mode'))).toBe('dark');
   });
 
   test('filters suites by status to show only failed cases', async ({ page }) => {

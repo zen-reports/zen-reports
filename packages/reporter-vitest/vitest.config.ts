@@ -50,5 +50,10 @@ export default defineConfig({
       },
     ],
     reporters: [new ZenVitestReporter()],
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.ts'],
+      exclude: ['src/**/*.d.ts'],
+    },
   },
 });
