@@ -24,6 +24,8 @@ export interface WriteRunHistoryOptions {
   projectName: string;
   shard?: ShardConfig | null;
   outputDir: string;
+  /** The test runner that generated this report ('playwright' or 'vitest'). */
+  runner?: 'playwright' | 'vitest';
   summary: ResultSummary;
   endedAt: string;
   testCases: TestCase[];

@@ -63,6 +63,7 @@ export interface ResultSummary {
   numberOfProjects: number;
   workers?: number;
   playwrightVersion?: string;
+  vitestVersion?: string;
   osName?: string;
   gitBranch?: string;
   gitCommit?: string;

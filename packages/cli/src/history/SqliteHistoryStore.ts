@@ -251,9 +251,19 @@ export class SqliteHistoryStore implements HistoryStore {
       /* column already exists */
     }
     try {
-      this.db.exec('ALTER TABLE history_runs ADD COLUMN playwright_version TEXT;');
+      this.db.exec('ALTER TABLE history_runs ADD COLUMN runner_version TEXT;');
     } catch {
       /* column already exists */
+    }
+    try {
+      this.db.exec('ALTER TABLE history_runs ADD COLUMN runner TEXT;');
+    } catch {
+      /* column already exists */
+    }
+    try {
+      this.db.exec('ALTER TABLE history_runs DROP COLUMN playwright_version;');
+    } catch {
+      /* column does not exist */
     }
     try {
       this.db.exec('ALTER TABLE history_runs ADD COLUMN os_name TEXT;');
@@ -357,7 +367,7 @@ export class SqliteHistoryStore implements HistoryStore {
         run_workers, run_projects, step_assertions, step_actions,
         step_network, step_hooks, step_waits, step_others,
         git_branch, git_commit, git_commit_full,
-        playwright_version, os_name,
+        runner_version, runner, os_name,
         config_warnings, system_notices
       ) VALUES (
         ?, ?, ?, ?, ?, ?, ?, ?,
@@ -366,7 +376,7 @@ export class SqliteHistoryStore implements HistoryStore {
         ?, ?, ?, ?,
         ?, ?, ?, ?,
         ?, ?, ?,
-        ?, ?,
+        ?, ?, ?,
         ?, ?
       )
     `);
@@ -400,7 +410,8 @@ export class SqliteHistoryStore implements HistoryStore {
       summary.gitBranch ?? null,
       summary.gitCommit ?? null,
       summary.gitCommitFull ?? null,
-      summary.playwrightVersion ?? null,
+      summary.playwrightVersion ?? summary.vitestVersion ?? null,
+      options.runner ?? null,
       summary.osName ?? null,
       options.configWarnings ? JSON.stringify(options.configWarnings) : null,
       options.systemNotices ? JSON.stringify(options.systemNotices) : null
@@ -913,7 +924,7 @@ export class SqliteHistoryStore implements HistoryStore {
         r.executor_name,
         r.executor_email, r.git_commit, r.git_commit_full,
           r.executor_name, r.executor_email,
-          r.playwright_version, r.os_name
+          r.runner_version, r.runner, r.os_name
         FROM history_runs r
         ORDER BY r.started_at DESC
         LIMIT ?
@@ -963,7 +974,8 @@ export class SqliteHistoryStore implements HistoryStore {
         executor_email: r.executor_email ? String(r.executor_email) : undefined,
         git_commit: r.git_commit ? String(r.git_commit) : undefined,
         git_commit_full: r.git_commit_full ? String(r.git_commit_full) : undefined,
-        playwright_version: r.playwright_version ? String(r.playwright_version) : undefined,
+        runner_version: r.runner_version ? String(r.runner_version) : undefined,
+        runner: r.runner ? String(r.runner) : undefined,
         os_name: r.os_name ? String(r.os_name) : undefined,
         step_categories: hasStepCategories
           ? {
@@ -1349,6 +1361,7 @@ export class SqliteHistoryStore implements HistoryStore {
 
     const suites = buildSuitesFromCases(testCases);
 
+    const runnerVersion = runRow.runner_version ? String(runRow.runner_version) : undefined;
     const summary: ResultSummary = {
       total: Number(runRow.run_total || 0),
       passed: Number(runRow.run_passed || 0),
@@ -1369,7 +1382,8 @@ export class SqliteHistoryStore implements HistoryStore {
       gitBranch: runRow.git_branch ? String(runRow.git_branch) : undefined,
       gitCommit: runRow.git_commit ? String(runRow.git_commit) : undefined,
       gitCommitFull: runRow.git_commit_full ? String(runRow.git_commit_full) : undefined,
-      playwrightVersion: runRow.playwright_version ? String(runRow.playwright_version) : undefined,
+      playwrightVersion: runRow.runner === 'vitest' ? undefined : runnerVersion,
+      vitestVersion: runRow.runner === 'vitest' ? runnerVersion : undefined,
       osName: runRow.os_name ? String(runRow.os_name) : undefined,
     };
 
@@ -1442,7 +1456,7 @@ export class SqliteHistoryStore implements HistoryStore {
         run_workers, run_projects, step_assertions, step_actions,
         step_network, step_hooks, step_waits, step_others,
         git_branch, git_commit, git_commit_full,
-        playwright_version, os_name
+        runner_version, runner, os_name
       ) VALUES (
         ?, ?, ?, ?, ?,
         ?, ?, ?,
@@ -1450,7 +1464,7 @@ export class SqliteHistoryStore implements HistoryStore {
         ?, ?, ?, ?,
         ?, ?, ?, ?,
         ?, ?, ?,
-        ?, ?
+        ?, ?, ?
       )
     `);
 
@@ -1540,7 +1554,8 @@ export class SqliteHistoryStore implements HistoryStore {
           optString(firstRow.git_branch),
           optString(firstRow.git_commit),
           optString(firstRow.git_commit_full),
-          optString(firstRow.playwright_version),
+          optString(firstRow.runner_version),
+          optString(firstRow.runner),
           optString(firstRow.os_name)
         );
 

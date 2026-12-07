@@ -37,7 +37,8 @@ interface RemoteRunDto {
   executorEmail?: string | null;
   gitCommit: string | null;
   gitCommitFull: string | null;
-  playwrightVersion?: string | null;
+  runnerVersion?: string | null;
+  runner?: string | null;
   osName?: string | null;
 }
 
@@ -409,7 +410,8 @@ export class RemoteHistoryStore implements HistoryStore {
       gitBranch: gitBranch || null,
       gitCommit: gitCommitInfo?.short || null,
       gitCommitFull: gitCommitInfo?.full || null,
-      playwrightVersion: options.summary.playwrightVersion ?? null,
+      runnerVersion: options.summary.playwrightVersion ?? options.summary.vitestVersion ?? null,
+      runner: options.runner ?? null,
       osName: options.summary.osName ?? null,
       testCases: options.testCases.map((tc: TestCase) => {
         const suite = (tc.describePath?.length ? tc.describePath.join(' > ') : tc.parent) || '';
@@ -521,7 +523,7 @@ export class RemoteHistoryStore implements HistoryStore {
         executor_email: r.executorEmail ?? undefined,
         git_commit: r.gitCommit ?? undefined,
         git_commit_full: r.gitCommitFull ?? undefined,
-        playwright_version: r.playwrightVersion ?? undefined,
+        runner_version: r.runnerVersion ?? undefined,
         os_name: r.osName ?? undefined,
       })),
       flaky: [],
@@ -621,6 +623,7 @@ export class RemoteHistoryStore implements HistoryStore {
       };
     });
 
+    const runnerVersion = run.runnerVersion ?? undefined;
     return {
       testRun: {
         projectName: run.projectName,
@@ -642,7 +645,8 @@ export class RemoteHistoryStore implements HistoryStore {
           gitBranch: run.gitBranch || undefined,
           gitCommit: run.gitCommit || undefined,
           gitCommitFull: run.gitCommitFull || undefined,
-          playwrightVersion: run.playwrightVersion ?? undefined,
+          playwrightVersion: run.runner === 'vitest' ? undefined : runnerVersion,
+          vitestVersion: run.runner === 'vitest' ? runnerVersion : undefined,
           osName: run.osName ?? undefined,
         },
         suites: buildSuitesFromCases(testCases),

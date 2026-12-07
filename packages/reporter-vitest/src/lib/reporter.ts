@@ -1,7 +1,9 @@
 import {
   getGitBranch,
   getGitCommit,
+  getOsName,
   getShowReportCommand,
+  getVitestVersion,
   maybeOpenReport,
   processAttachments,
   pruneReportDataForSummary,
@@ -522,7 +524,7 @@ export class ZenVitestReporter {
       const allCases = suites.flatMap((suite) => suite.cases);
       const totalSequentialDuration = allCases.reduce((acc, c) => acc + c.duration, 0);
       const gitBranch = getGitBranch();
-      const gitCommit = getGitCommit().short;
+      const gitCommitInfo = getGitCommit();
 
       const endMs = Date.now();
       const summary: ResultSummary = {
@@ -538,8 +540,11 @@ export class ZenVitestReporter {
         totalSequentialDuration,
         numberOfProjects: new Set(allCases.map((c) => c.project)).size || 1,
         workers: this.workers,
+        vitestVersion: getVitestVersion(),
+        osName: getOsName(),
         gitBranch,
-        gitCommit,
+        gitCommit: gitCommitInfo.short,
+        gitCommitFull: gitCommitInfo.full,
       };
 
       // Clear the line-mode ticker before the processing banner so its leading
@@ -567,6 +572,7 @@ export class ZenVitestReporter {
           executorEmail: config.executorEmail,
           projectName: config.projectName,
           outputDir: config.outputDir,
+          runner: 'vitest' as const,
           summary,
           endedAt: summary.endTime,
           testCases: allCases,

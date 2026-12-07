@@ -221,7 +221,8 @@ The first row of each `.jsonl` file represents run-level aggregate metrics. (Col
 | `git_branch`                 | `git_branch`                   | `TEXT`             | `NULL`                |
 | `git_commit`                 | `git_commit`                   | `TEXT`             | `NULL`                |
 | `git_commit_full`            | `git_commit_full`              | `TEXT`             | `NULL`                |
-| `playwright_version`         | `playwright_version`           | `TEXT`             | `NULL`                |
+| `runner_version`             | `runner_version`               | `TEXT`             | `NULL`                |
+| `runner`                     | `runner`                       | `TEXT`             | `NULL`                |
 | `os_name`                    | `os_name`                      | `TEXT`             | `NULL`                |
 
 ### 2. Test Case Executions (`history_test_cases`)

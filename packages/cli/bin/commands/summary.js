@@ -9,13 +9,7 @@ import {
   formatDuration,
   generateExportFilename,
 } from '@zen-reports/zen-core';
-import {
-  exportTableToCsv,
-  getReportOutputDir,
-  getVitestVersion,
-  padCenter,
-  printTable,
-} from './common.js';
+import { exportTableToCsv, getReportOutputDir, padCenter, printTable } from './common.js';
 
 /**
  * Column names for the per-project breakdown table.
@@ -89,10 +83,9 @@ function collectFailedCases(suites, failedCases = []) {
  * Generates a GitHub-flavored Markdown summary string from processed report data, including run environment metadata and failed tests.
  *
  * @param {object} reportData - The JSON report data object.
- * @param {string} [cwd=process.cwd()] - Current working directory, used to detect the installed test runner version when the report carries none.
  * @returns {string} Formatted Markdown summary text.
  */
-export function generateMarkdownSummaryFromReport(reportData, cwd = process.cwd()) {
+export function generateMarkdownSummaryFromReport(reportData) {
   const testRun = reportData.testRun || {};
   const summary = testRun.summary || {};
   const total = summary.total || 0;
@@ -118,11 +111,8 @@ export function generateMarkdownSummaryFromReport(reportData, cwd = process.cwd(
   }
   if (summary.playwrightVersion) {
     envParts.push(`**Playwright:** \`v${summary.playwrightVersion}\``);
-  } else {
-    const vitestVersion = getVitestVersion(cwd);
-    if (vitestVersion) {
-      envParts.push(`**Vitest:** \`v${vitestVersion}\``);
-    }
+  } else if (summary.vitestVersion) {
+    envParts.push(`**Vitest:** \`v${summary.vitestVersion}\``);
   }
   if (typeof summary.workers === 'number' && summary.workers > 0) {
     envParts.push(`**Workers:** \`${summary.workers}\``);

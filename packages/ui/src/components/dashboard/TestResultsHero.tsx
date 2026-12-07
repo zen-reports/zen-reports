@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import type { ReactNode } from 'react';
 import type { ResultSummary, TestSuite } from '@zen-reports/zen-core';
 import { formatDuration } from '@zen-reports/zen-core';
@@ -225,33 +226,27 @@ export default function TestResultsHero({ summary, suites }: TestResultsHeroProp
                 </span>
               </div>
 
-              {summary.playwrightVersion && (
-                <>
+              {[
+                ...(summary.playwrightVersion
+                  ? [{ label: 'Playwright', value: `v${summary.playwrightVersion}` }]
+                  : []),
+                ...(summary.vitestVersion
+                  ? [{ label: 'Vitest', value: `v${summary.vitestVersion}` }]
+                  : []),
+                ...(summary.osName ? [{ label: 'OS', value: summary.osName }] : []),
+              ].map(({ label, value }) => (
+                <Fragment key={label}>
                   <div className="h-3.5 w-px bg-border-default dark:bg-white/20" />
                   <div className="flex items-center gap-1.5">
                     <span className="font-semibold text-text-body-mid dark:text-text-muted">
-                      Playwright:
+                      {label}:
                     </span>
                     <span className="text-sm font-extrabold text-text-ink dark:text-text-on-primary">
-                      v{summary.playwrightVersion}
+                      {value}
                     </span>
                   </div>
-                </>
-              )}
-
-              {summary.osName && (
-                <>
-                  <div className="h-3.5 w-px bg-border-default dark:bg-white/20" />
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-semibold text-text-body-mid dark:text-text-muted">
-                      OS:
-                    </span>
-                    <span className="text-sm font-extrabold text-text-ink dark:text-text-on-primary">
-                      {summary.osName}
-                    </span>
-                  </div>
-                </>
-              )}
+                </Fragment>
+              ))}
             </div>
           </div>
 

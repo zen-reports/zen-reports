@@ -538,6 +538,7 @@ class ZenReporter implements Reporter {
         projectName: this.reportConfig.projectName,
         shard: this.config?.shard,
         outputDir: this.reportConfig.outputDir,
+        runner: 'playwright' as const,
         summary,
         endedAt: endTime,
         testCases: this.testCases,

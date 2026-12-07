@@ -24,7 +24,8 @@ export interface HistoryRun {
   executor_email?: string;
   git_commit?: string;
   git_commit_full?: string;
-  playwright_version?: string;
+  runner_version?: string;
+  runner?: string;
   os_name?: string;
 }
 
