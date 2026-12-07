@@ -33,7 +33,7 @@ const headingClass = 'text-lg font-bold text-text-ink dark:text-text-on-primary'
  * @param props - Tooltip properties provided by Recharts.
  * @returns Formatted tooltip JSX element or null if inactive.
  */
-const renderTrendTooltip = (props: TooltipContentProps) => {
+export const renderTrendTooltip = (props: TooltipContentProps) => {
   const { active, payload, label } = props;
   if (!active || !payload || payload.length === 0) {
     return null;

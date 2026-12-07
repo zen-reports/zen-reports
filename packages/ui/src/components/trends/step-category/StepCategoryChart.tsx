@@ -42,7 +42,10 @@ const CATEGORY_LABEL_ORDER = new Map(STEP_CATEGORIES.map((c, i) => [c.label, i])
  * @param viewMode - Currently active view mode ('percent' or 'count').
  * @returns Formatted tooltip JSX element or null if inactive.
  */
-const renderCategoryTooltip = (props: TooltipContentProps, viewMode: 'percent' | 'count') => {
+export const renderCategoryTooltip = (
+  props: TooltipContentProps,
+  viewMode: 'percent' | 'count'
+) => {
   const { active, payload, label } = props;
   if (!active || !payload || payload.length === 0) return null;
 

@@ -38,7 +38,7 @@ const headingClass = 'text-lg font-bold text-text-ink dark:text-text-on-primary'
  * @param props - Tooltip properties provided by Recharts.
  * @returns Formatted tooltip JSX element or null if inactive.
  */
-const renderDurationTooltip = (props: TooltipContentProps) => {
+export const renderDurationTooltip = (props: TooltipContentProps) => {
   const { active, payload, label } = props;
   if (!active || !payload || payload.length === 0) return null;
   const rawItem = payload[0]?.payload as DurationTableRow | undefined;
