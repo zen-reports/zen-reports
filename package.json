@@ -36,6 +36,7 @@
     "test:core": "npm exec -w @zen-reports/zen-core -- vitest run",
     "test:cli": "npm exec -w @zen-reports/zen-cli -- vitest run",
     "test:ui": "npm exec -w @zen-reports/zen-ui -- vitest run",
+    "test:ui:e2e": "npm exec -w @zen-reports/zen-ui -- playwright test",
     "show": "npm run build:cli && node packages/cli/bin/zen-reporter.js show",
     "show:vitest": "npm run build:cli && cd packages/reporter-vitest && node ../../packages/cli/bin/zen-reporter.js show",
     "lint": "eslint .",

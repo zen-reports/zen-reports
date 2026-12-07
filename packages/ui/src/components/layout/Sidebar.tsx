@@ -628,6 +628,7 @@ export default function Sidebar({
         <button
           type="button"
           onClick={() => setIsCollapsed(!isCollapsed)}
+          data-testid="sidebar-collapse"
           className={`flex w-full items-center ${
             isCollapsed ? 'justify-center p-2' : 'justify-between px-3 py-2'
           } group cursor-pointer rounded-md text-xs font-semibold text-text-body-mid transition-colors hover:bg-surface-100 hover:text-text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue/50 dark:text-text-muted dark:hover:bg-surface-100 dark:hover:text-text-on-primary`}

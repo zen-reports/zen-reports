@@ -47,6 +47,7 @@ The root `build` script resolves this by building in order: `core → cli → ui
 | `npm run build:core` / `build:cli` / `build:ui` / `build:reporter:playwright` / `build:reporter:vitest` | Individual package builds                                                                                            |
 | `npm run show` / `npm run show:vitest`                                                                  | Builds the CLI and serves the Playwright or Vitest reporter's latest report locally                                  |
 | `npm run test:vt` / `test:core` / `test:cli` / `test:ui`                                                | Vitest unit test suites for the reporter, core, CLI, and UI packages                                                 |
+| `npm run test:ui:e2e`                                                                                   | Playwright browser e2e suite for the UI dashboard (fixtures in `packages/ui/e2e/fixtures/fixture-report`)            |
 | `npm run typecheck`                                                                                     | Type-check all packages + the test suite                                                                             |
 | `npm run lint` / `npm run lint:unused`                                                                  | ESLint + unused local/parameter checks                                                                               |
 | `npm run format` / `npm run format:check`                                                               | Prettier write / verify                                                                                              |
@@ -63,3 +64,4 @@ Prefer these package scripts over invoking `tsc`/`vite`/`prettier` directly.
 - The repo's own Playwright test suite lives in `packages/reporter-playwright/tests/`.
 - ⚠️ Some tests **intentionally** fail or time out to produce realistic failure fixtures for the reporter output. Do not attempt to "fix" them.
 - Vitest unit tests live in each package's `tests/` directory and run via `npm run test:core`, `test:cli`, `test:ui`, or `test:vt`.
+- The UI dashboard's browser e2e suite lives in `packages/ui/e2e/` and runs via `npm run test:ui:e2e` (Playwright). Its `playwright.config.ts` starts the vite dev server as a `webServer` pointed at the committed fixture report in `packages/ui/e2e/fixtures/fixture-report`.

@@ -16,7 +16,9 @@ packages/ui/
 ├── index.html              # Vite HTML entry
 ├── vite.config.ts          # Single-file bundling config
 ├── vitest.config.ts        # Vitest unit test config (jsdom environment, @ → src alias)
+├── playwright.config.ts    # Playwright e2e config (webServer → vite dev server + fixture report)
 ├── tests/                  # Vitest unit tests (hooks, shared components, clipboard util)
+├── e2e/                    # Playwright browser e2e specs + fixture report (`e2e/fixtures/fixture-report`)
 ├── src/
 │   ├── main.tsx            # React application entry point
 │   ├── App.tsx             # Root component: theme loading, version header & tab routing
@@ -34,6 +36,7 @@ packages/ui/
 npm run dev   -w @zen-reports/zen-ui   # Vite dev server (serves live report data)
 npm run build -w @zen-reports/zen-ui   # single-file Vite build (data-free template)
 npm run test  -w @zen-reports/zen-ui   # run the UI Vitest unit tests (root: `npm run test:ui`)
+npm run test:e2e -w @zen-reports/zen-ui # run the UI Playwright e2e suite (root: `npm run test:ui:e2e`)
 ```
 
 - **Dev server**: during `npm run dev`, middleware serves live data from the
@@ -57,6 +60,15 @@ npm run test  -w @zen-reports/zen-ui   # run the UI Vitest unit tests (root: `np
   Clipboard API (`navigator.clipboard.writeText`) and resolves `false` when
   that API is unavailable or rejects. `vitest.config.ts` maps the `@` alias
   to `src/` so tests import components exactly as app code does.
+- **E2e tests**: `e2e/` holds the Playwright browser e2e suite (`dashboard.spec.ts`),
+  which covers overview rendering, the result breakdown stats, failure details on the
+  Failures tab, file-search filtering, the dark-mode toggle, sidebar navigation and
+  collapse, and the offline History/Insights notices. `playwright.config.ts` starts the
+  vite dev server as a `webServer` with `ZEN_REPORT_DIR` pointed at the committed
+  fixture report in `e2e/fixtures/fixture-report`, so the specs drive the real dashboard
+  over HTTP against fixture data. Locators prefer roles, accessible names, and visible
+  text; stable `data-testid` attributes (such as `test-run-info`, `status-value-*`, and
+  `sidebar-collapse`) are exposed on components without a stable accessible name.
 
 ---
 

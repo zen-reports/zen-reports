@@ -5,6 +5,16 @@ import { formatDuration } from '@zen-reports/zen-core';
 import { computeStatusPercentages } from '@zen-reports/zen-core';
 import PassRateRing from './PassRateRing';
 
+/**
+ * Derives a stable `data-testid` for a status breakdown value element.
+ *
+ * @param label - Human-readable status label (e.g., "Timed Out").
+ * @returns Test id such as `status-value-timed-out`.
+ */
+function statusValueTestId(label: string): string {
+  return `status-value-${label.toLowerCase().replace(/\s+/g, '-')}`;
+}
+
 export interface TestResultsHeroProps {
   summary: ResultSummary;
   suites: TestSuite[];
@@ -165,7 +175,10 @@ export default function TestResultsHero({ summary, suites }: TestResultsHeroProp
         {/* Right Side: Integrated Unbordered Metadata Strip + Execution Breakdown */}
         <div className="flex flex-1 flex-col justify-between">
           {/* Integrated Test Run Info Header */}
-          <div className="mb-2 space-y-1.5 border-b border-border-default pb-2.5 dark:border-white/15">
+          <div
+            data-testid="test-run-info"
+            className="mb-2 space-y-1.5 border-b border-border-default pb-2.5 dark:border-white/15"
+          >
             <div className="flex items-center">
               <h3 className="text-base font-semibold text-text-ink dark:text-text-on-primary">
                 Test Run Info
@@ -310,6 +323,7 @@ export default function TestResultsHero({ summary, suites }: TestResultsHeroProp
                   </div>
                   <div className="mt-2 flex items-baseline justify-between gap-1">
                     <span
+                      data-testid={statusValueTestId(item.label)}
                       className="truncate text-xl font-bold sm:text-2xl"
                       style={{ color: item.barColor }}
                     >

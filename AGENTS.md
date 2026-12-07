@@ -22,7 +22,7 @@
 
 ## Test Execution Invariants
 
-1. **Framework Standard**: Playwright tests live in `@zen-reports/zen-reporter-playwright` (`npm run test:pw` / `npx playwright test`), and Vitest unit tests live in per-package `tests/` directories: `@zen-reports/zen-core` (`npm run test:core`), `@zen-reports/zen-cli` (`npm run test:cli`), `@zen-reports/zen-ui` (`npm run test:ui`), and `@zen-reports/zen-reporter-vitest` (`npm run test:vt`). Do not invoke or attempt to configure other test runners such as `jest`.
+1. **Framework Standard**: Playwright tests live in `@zen-reports/zen-reporter-playwright` (`npm run test:pw` / `npx playwright test`), in the UI dashboard browser e2e suite `packages/ui/e2e` (`npm run test:ui:e2e` / `npx playwright test`), and Vitest unit tests live in per-package `tests/` directories: `@zen-reports/zen-core` (`npm run test:core`), `@zen-reports/zen-cli` (`npm run test:cli`), `@zen-reports/zen-ui` (`npm run test:ui`), and `@zen-reports/zen-reporter-vitest` (`npm run test:vt`). Do not invoke or attempt to configure other test runners such as `jest`.
 2. **Targeted Test Execution Only When Relevant**: When authoring or modifying code/tests, execute only the directly relevant spec or targeted test cases rather than the entire test suite. Run:
    - Playwright spec file: `npx playwright test <path/to/spec-file.spec.ts>`
    - Playwright targeted tests: `npx playwright test -g "<pattern-or-tag>"`
@@ -30,9 +30,12 @@
    - CLI Vitest test file: `npm exec -w @zen-reports/zen-cli -- vitest run <path/to/test-file.test.ts>`
    - Reporter Vitest test file: `npm exec -w @zen-reports/zen-reporter-vitest -- vitest run <path/to/test-file.test.ts>`
    - UI Vitest test file: `npm exec -w @zen-reports/zen-ui -- vitest run <path/to/test-file.test.tsx>`
+   - UI Playwright e2e spec file: `npm exec -w @zen-reports/zen-ui -- playwright test <path/to/spec-file.spec.ts>`
      Do not run Playwright tests for changes scoped to Vitest packages, and do not run Vitest tests for changes scoped to `@zen-reports/zen-reporter-playwright`. Do not execute unrelated test specs (such as `packages/reporter-playwright/tests/config.spec.ts`) during verification of unrelated features or UI changes.
-3. **Intentional Test Failures**: When running the full suite via `npm run test:pw` or `npx playwright test`, certain tests are intentionally designed to fail, time out, or flake to generate realistic failure fixtures for the reporter output. Do not attempt to fix or alter intentionally failing tests unless explicitly instructed.
-4. **No Full-Suite Verification**: Never run the full test suite (`npm run test:pw` or `npx playwright test` without arguments) as a pre-change baseline or post-change verification step. Because intentional failures exist and run times are substantial, always rely on targeted tests (only when modifying relevant tests) and static checks (`npm run typecheck`, `npm run lint`, `npm run lint:unused`, `npm run build`, `npm run format`, `npm run spellcheck`).
+3. **Intentional Test Failures**: When running the full reporter suite via `npm run test:pw` (i.e., `npx playwright test` inside `packages/reporter-playwright`), certain tests are intentionally designed to fail, time out, or flake to generate realistic failure fixtures for the reporter output. Do not attempt to fix or alter intentionally failing tests unless explicitly instructed.
+4. **No Full-Suite Verification**: Never run the full reporter test suite (`npm run test:pw`, i.e., `npx playwright test` inside `packages/reporter-playwright` without arguments) as a pre-change baseline or post-change verification step. Because intentional failures exist and run times are substantial, always rely on targeted tests (only when modifying relevant tests) and static checks (`npm run typecheck`, `npm run lint`, `npm run lint:unused`, `npm run build`, `npm run format`, `npm run spellcheck`).
+
+5. **UI E2e Locators**: In `packages/ui/e2e`, prefer role, accessible-name, and visible-text locators. Add a stable `data-testid` attribute (such as `test-run-info`, `status-value-*`, or `sidebar-collapse`) only when the element has no stable accessible name, and never rely on brittle CSS class or XPath selectors.
 
 ## Commit Conventions
 
