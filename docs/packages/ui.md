@@ -15,7 +15,7 @@ report works offline with zero dependencies.
 packages/ui/
 ├── index.html              # Vite HTML entry
 ├── vite.config.ts          # Single-file bundling config
-├── vitest.config.ts        # Vitest unit test config (jsdom environment)
+├── vitest.config.ts        # Vitest unit test config (jsdom environment, @ → src alias)
 ├── tests/                  # Vitest unit tests (hooks, shared components, clipboard util)
 ├── src/
 │   ├── main.tsx            # React application entry point
@@ -50,10 +50,13 @@ npm run test  -w @zen-reports/zen-ui   # run the UI Vitest unit tests (root: `np
   `<script id="report-data">` tag when generating a report.
 - **Unit tests**: `tests/` holds Vitest unit tests (jsdom + Testing Library),
   covering the `usePagination`, `useKeyboardShortcuts`, and `useNotifications`
-  hooks, the `StatusPill`, `StatusCountBadge`, `PaginationFooter`, and
-  `PageSizeControl` components, and the `clipboard` utility, which uses only
-  the async Clipboard API (`navigator.clipboard.writeText`) and resolves
-  `false` when that API is unavailable or rejects.
+  hooks; the `StatusPill`, `StatusCountBadge`, `PaginationFooter`,
+  `PageSizeControl`, `Kbd`, `PassRateBadge`, `StatCard`, `InfoTooltip`,
+  `Toast`, `SearchInput`, `BaseModal`, and `DataTable`/`ExportCsvButton`
+  shared components; and the `clipboard` utility, which uses only the async
+  Clipboard API (`navigator.clipboard.writeText`) and resolves `false` when
+  that API is unavailable or rejects. `vitest.config.ts` maps the `@` alias
+  to `src/` so tests import components exactly as app code does.
 
 ---
 
