@@ -1,5 +1,17 @@
 import { expect, test } from 'vitest';
-import { generateTerminalSummaryTable, truncateMiddlePath } from '../src/index';
+import {
+  calculatePassRate,
+  escapeHTML,
+  formatDate,
+  formatDateLocal,
+  formatDateParts,
+  formatDateRange,
+  formatDuration,
+  formatDurationVerbose,
+  generateTerminalSummaryTable,
+  truncateFileName,
+  truncateMiddlePath,
+} from '../src/index';
 import type { ResultSummary } from '../src/index';
 
 test.describe('Formatters & Windows Path Tests', () => {
@@ -43,5 +55,67 @@ test.describe('Formatters & Windows Path Tests', () => {
     expect(table).toContain('FAILED');
     expect(table).toContain('| Total | Passed | Flaky |');
     expect(table).toContain('| 10    | 8      | 1     | 1      |');
+  });
+
+  test('calculatePassRate handles edge cases without false 0% or 100%', () => {
+    expect(calculatePassRate(0, 0)).toBeNull();
+    expect(calculatePassRate(1999, 2000)).toBe(99);
+    expect(calculatePassRate(1, 2000)).toBe(1);
+    expect(calculatePassRate(3, 4)).toBe(75);
+  });
+
+  test('escapeHTML escapes &, <, >, ", and single quotes', () => {
+    expect(escapeHTML(`<div class="a" data-x='b'>&</div>`)).toBe(
+      '&lt;div class=&quot;a&quot; data-x=&#39;b&#39;&gt;&amp;&lt;/div&gt;'
+    );
+  });
+
+  test('formatDuration and formatDurationVerbose format ms, s, and m+s', () => {
+    expect(formatDuration(450)).toBe('450ms');
+    expect(formatDuration(5000)).toBe('5s');
+    expect(formatDuration(195000)).toBe('3m 15s');
+
+    expect(formatDurationVerbose(null)).toBe('0ms');
+    expect(formatDurationVerbose(undefined)).toBe('0ms');
+    expect(formatDurationVerbose(Number.NaN)).toBe('0ms');
+    expect(formatDurationVerbose(450)).toBe('450ms');
+    expect(formatDurationVerbose(2400)).toBe('2.4s');
+  });
+
+  test('formatDate, formatDateLocal, formatDateParts, and formatDateRange format ISO timestamps', () => {
+    const iso1 = '2026-09-20T05:38:12.000Z';
+    const iso2 = '2026-09-20T05:40:26.000Z';
+    const isoNextDay = '2026-09-21T06:00:00.000Z';
+
+    expect(formatDate(iso1)).toContain('·');
+    expect(formatDateLocal(iso1)).toContain('·');
+
+    const [datePart, timePart] = formatDateParts(iso1);
+    expect(datePart).toMatch(/2026/);
+    expect(timePart).toMatch(/\d{2}:\d{2}/);
+
+    expect(formatDateRange('')).toBe('');
+    expect(formatDateRange('invalid-date')).toBe('invalid-date');
+    expect(formatDateRange(iso1)).toBe(formatDate(iso1));
+    expect(formatDateRange(iso1, 'invalid-end')).toBe(formatDate(iso1));
+    expect(formatDateRange(iso1, iso2)).toContain('•');
+    expect(formatDateRange(iso1, isoNextDay)).toContain('–');
+  });
+
+  test('truncateFileName preserves extension and handles short maxLength', () => {
+    expect(truncateFileName('short.ts', 40)).toBe('short.ts');
+    const truncated = truncateFileName('very-long-authentication-checkout-flow.spec.ts', 25);
+    expect(truncated.length).toBeLessThanOrEqual(25);
+    expect(truncated).toContain('...');
+    expect(truncated.endsWith('.ts')).toBe(true);
+
+    const tiny = truncateFileName('abcdef.spec.ts', 8);
+    expect(tiny).toContain('...');
+    expect(tiny.endsWith('.ts')).toBe(true);
+  });
+
+  test('truncateMiddlePath handles 3-segment paths', () => {
+    expect(truncateMiddlePath('/src/foo.ts')).toBe('/src/foo.ts');
+    expect(truncateMiddlePath('src/mid/foo.ts')).toBe('src/.../foo.ts');
   });
 });
