@@ -220,7 +220,22 @@ export function UniversalPreviewModal({
   const [searchTerm, setSearchTerm] = useState('');
   const [copied, setCopied] = useState(false);
   const [zoomLevel, setZoomLevel] = useState(1);
+  const [mediaErrors, setMediaErrors] = useState<Record<string, boolean>>({});
   const modalContainerRef = useRef<HTMLDivElement>(null);
+
+  /**
+   * Renders a uniform fallback message when an image or video attachment cannot be loaded.
+   * @param mediaKind - Media type label shown in the helper description.
+   * @returns Fallback UI element.
+   */
+  const renderMediaErrorFallback = (mediaKind: 'image' | 'video') => (
+    <div className="flex flex-col items-center justify-center p-6 text-center text-slate-300">
+      <p className="text-sm font-medium text-white">Attachment file could not be loaded</p>
+      <p className="mt-1 text-xs text-slate-400">
+        The {mediaKind} may be missing, moved, or unavailable in standalone mode.
+      </p>
+    </div>
+  );
 
   // Sync initialIndex when modal opens or initialIndex changes
   const [prevSyncProps, setPrevSyncProps] = useState({
@@ -763,63 +778,70 @@ export function UniversalPreviewModal({
             }}
           >
             {/* Zoom Controls Overlay */}
-            <div className="absolute right-4 bottom-4 z-10 flex items-center gap-1 rounded-lg border border-white/10 bg-black/75 p-1 text-white shadow-lg backdrop-blur-xs">
-              <button
-                type="button"
-                onClick={() =>
-                  setZoomLevel((prev) => Math.max(0.25, Math.round((prev - 0.25) * 100) / 100))
-                }
-                disabled={zoomLevel <= 0.25}
-                className="cursor-pointer rounded p-1 transition-colors hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-30"
-                title="Zoom Out (-)"
-              >
-                <svg
-                  className="size-4"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2}
+            {!(!activeItem.url || activeItem.url === '#' || mediaErrors[activeItem.id]) && (
+              <div className="absolute right-4 bottom-4 z-10 flex items-center gap-1 rounded-lg border border-white/10 bg-black/75 p-1 text-white shadow-lg backdrop-blur-xs">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setZoomLevel((prev) => Math.max(0.25, Math.round((prev - 0.25) * 100) / 100))
+                  }
+                  disabled={zoomLevel <= 0.25}
+                  className="cursor-pointer rounded p-1 transition-colors hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-30"
+                  title="Zoom Out (-)"
                 >
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M20 12H4" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                onClick={() => setZoomLevel(1)}
-                className="cursor-pointer rounded px-2 py-0.5 font-mono text-xs font-semibold transition-colors hover:bg-white/20"
-                title="Reset Zoom (100%)"
-              >
-                {Math.round(zoomLevel * 100)}%
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setZoomLevel((prev) => Math.min(4, Math.round((prev + 0.25) * 100) / 100))
-                }
-                disabled={zoomLevel >= 4}
-                className="cursor-pointer rounded p-1 transition-colors hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-30"
-                title="Zoom In (+)"
-              >
-                <svg
-                  className="size-4"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2}
+                  <svg
+                    className="size-4"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M20 12H4" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setZoomLevel(1)}
+                  className="cursor-pointer rounded px-2 py-0.5 font-mono text-xs font-semibold transition-colors hover:bg-white/20"
+                  title="Reset Zoom (100%)"
                 >
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-                </svg>
-              </button>
-            </div>
+                  {Math.round(zoomLevel * 100)}%
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setZoomLevel((prev) => Math.min(4, Math.round((prev + 0.25) * 100) / 100))
+                  }
+                  disabled={zoomLevel >= 4}
+                  className="cursor-pointer rounded p-1 transition-colors hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-30"
+                  title="Zoom In (+)"
+                >
+                  <svg
+                    className="size-4"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+                  </svg>
+                </button>
+              </div>
+            )}
 
             {/* Scaled Image */}
             <div className="flex size-full items-center justify-center overflow-auto">
-              <img
-                src={activeItem.url}
-                alt={activeItem.title}
-                style={{ transform: `scale(${zoomLevel})`, transformOrigin: 'center center' }}
-                className="max-h-[72vh] max-w-full rounded object-contain shadow-2xl transition-transform duration-150 ease-out"
-              />
+              {!activeItem.url || activeItem.url === '#' || mediaErrors[activeItem.id] ? (
+                renderMediaErrorFallback('image')
+              ) : (
+                <img
+                  src={activeItem.url}
+                  alt={activeItem.title}
+                  onError={() => setMediaErrors((prev) => ({ ...prev, [activeItem.id]: true }))}
+                  style={{ transform: `scale(${zoomLevel})`, transformOrigin: 'center center' }}
+                  className="max-h-[72vh] max-w-full rounded object-contain shadow-2xl transition-transform duration-150 ease-out"
+                />
+              )}
             </div>
           </div>
         )}
@@ -827,14 +849,19 @@ export function UniversalPreviewModal({
         {/* VIEWPORT 3: VIDEO VIEWPORT */}
         {activeItem.type === 'video' && (
           <div className="flex h-full items-center justify-center rounded-md border border-border-default bg-slate-950 p-4 dark:border-border-subtle">
-            <video
-              controls
-              autoPlay
-              src={activeItem.url}
-              className="max-h-[72vh] w-auto rounded object-contain shadow-2xl"
-            >
-              Your browser does not support video playback.
-            </video>
+            {!activeItem.url || activeItem.url === '#' || mediaErrors[activeItem.id] ? (
+              renderMediaErrorFallback('video')
+            ) : (
+              <video
+                controls
+                autoPlay
+                src={activeItem.url}
+                onError={() => setMediaErrors((prev) => ({ ...prev, [activeItem.id]: true }))}
+                className="max-h-[72vh] w-auto rounded object-contain shadow-2xl"
+              >
+                Your browser does not support video playback.
+              </video>
+            )}
           </div>
         )}
 

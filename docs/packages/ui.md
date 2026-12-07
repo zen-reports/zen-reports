@@ -67,8 +67,9 @@ npm run test:e2e -w @zen-reports/zen-ui # run the UI Playwright e2e suite (root:
   deep-dive details (error message, stack trace, code snippet, stdout/stderr), the
   notification banner and notification center (unread badge, mark-all-read), keyboard
   shortcuts (tab selection, sidebar toggle, search focus, expand-all, notification
-  center), dark-mode and theme persistence across reloads, file-search filtering, and
-  the offline History/Insights notices. `server-mode.spec.ts` runs against
+  center), dark-mode and theme persistence across reloads, file-search filtering,
+  attachment previews (image, text, and missing-file fallback), and the offline
+  History/Insights notices. `server-mode.spec.ts` runs against
   `e2e/fixtures/fixture-report-server`, which carries the same `report.json` plus a
   matching `history.json` and `history.db` produced by `generate-history-db.mjs` (two
   deterministic fixture runs, one older than the fixture's latest run); regenerate with
@@ -77,7 +78,8 @@ npm run test:e2e -w @zen-reports/zen-ui # run the UI Playwright e2e suite (root:
   it; the script throws if the case list (file + title) has drifted. It
   covers the run history table, run switching from the header quick switcher (click and
   `Q`/`1`/`L` keyboard shortcuts), deep-linking to a historical run on first paint, the
-  not-found state and recovery, and the full run switcher modal (`/` and `Escape`).
+  not-found state and recovery, the full run switcher modal (`/` and `Escape`), and the
+  Insights tab (`Flaky Tests`, `Regressions`, and `Slowest Tests` sections).
   `playwright.config.ts` starts one vite dev server per fixture — port 4499 for the
   offline fixture and port 4500 for the server fixture, each with `ZEN_REPORT_DIR`
   pointed at its committed fixture directory — and maps the two specs to dedicated

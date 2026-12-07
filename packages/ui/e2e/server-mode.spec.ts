@@ -138,4 +138,26 @@ test.describe('Zen Reports dashboard (server mode)', () => {
     await page.keyboard.press('Escape');
     await expect(modal).toHaveCount(0);
   });
+
+  test('renders Insights tab with slowest tests and guide modal in server mode', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expect(page).toHaveTitle('Zen Reports — Playwright Test Results');
+
+    await page.locator('aside nav button', { hasText: 'Insights' }).click();
+
+    // Real insights data replaces the offline-mode notice.
+    await expect(
+      page.getByText('Flaky, regression, and slowest test analytics require server mode')
+    ).toHaveCount(0);
+
+    await expect(page.getByRole('heading', { name: 'Flaky Tests' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Regressions' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Slowest Tests' })).toBeVisible();
+
+    // Slowest tests table renders rows from history.json.
+    await expect(page.getByRole('cell', { name: 'fails with assertion error' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'passes correctly' })).toBeVisible();
+  });
 });

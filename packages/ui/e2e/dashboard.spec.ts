@@ -287,4 +287,36 @@ test.describe('Zen Reports dashboard', () => {
     await expect(page.getByText('passes correctly')).toHaveCount(0);
     await expect(page.getByText('is skipped by tag')).toHaveCount(0);
   });
+
+  test('previews image and text attachments from test failure details', async ({ page }) => {
+    await page.goto('/');
+    await expect(page).toHaveTitle('Zen Reports — Playwright Test Results');
+
+    await page.locator('aside nav button', { hasText: 'Suites' }).click();
+    await page.locator('summary', { hasText: 'Demo Suite' }).click();
+    await page.getByText('fails with assertion error').click();
+
+    await expect(page.getByRole('heading', { name: 'Attachments' })).toBeVisible();
+    await expect(page.getByText('failure-screenshot.png')).toBeVisible();
+    await expect(page.getByText('debug.log')).toBeVisible();
+
+    // Open image attachment preview modal.
+    await page.getByText('failure-screenshot.png').click();
+    const modal = page.locator('div.fixed.inset-0');
+    await expect(modal.locator('img[alt="failure-screenshot.png"]')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(modal).toHaveCount(0);
+
+    // Open text attachment preview modal.
+    await page.getByText('debug.log').click();
+    await expect(modal.getByText('debug line 1')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(modal).toHaveCount(0);
+
+    // Open missing image attachment preview modal and verify fallback state.
+    await page.getByText('missing-screenshot.png').click();
+    await expect(modal.getByText('Attachment file could not be loaded')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(modal).toHaveCount(0);
+  });
 });
