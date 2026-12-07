@@ -40,7 +40,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: 'npm run dev -- --host 127.0.0.1 --port 4499 --strictPort',
+      command: 'npm run dev -- --host 127.0.0.1 --port 4499 --strictPort --bypass-lock',
       url: 'http://127.0.0.1:4499',
       // Resolved against the monorepo root by vite.config.ts (REPORT_DIR).
       env: {
@@ -49,7 +49,7 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
     },
     {
-      command: 'npm run dev -- --host 127.0.0.1 --port 4500 --strictPort',
+      command: 'npm run dev -- --host 127.0.0.1 --port 4500 --strictPort --bypass-lock',
       url: 'http://127.0.0.1:4500',
       // Resolved against the monorepo root by vite.config.ts (REPORT_DIR).
       env: {
