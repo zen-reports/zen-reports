@@ -600,12 +600,14 @@ export class ZenVitestReporter {
         const historyMeta =
           typeof config.history === 'object' && config.history !== null
             ? {
-                mode: config.history.mode,
+                mode: config.history.mode ?? 'local',
                 ...(config.history.mode === 'remote'
                   ? { serverUrl: config.history.serverUrl, projectId: config.history.projectId }
                   : {}),
               }
-            : { mode: config.history ?? 'local' };
+            : {
+                mode: config.history === false ? 'off' : 'local',
+              };
         fs.writeFileSync(
           path.join(outputDir, '.zen-config.json'),
           JSON.stringify({ outputDir: config.outputDir, history: historyMeta }, null, 2)
