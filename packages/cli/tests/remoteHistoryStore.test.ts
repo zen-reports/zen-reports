@@ -95,6 +95,7 @@ test.describe('RemoteHistoryStore Client', () => {
   let serverUrl = process.env.ZEN_SERVER_URL || 'http://localhost:3000';
   const apiKey = process.env.ZEN_REPORTER_API_KEY || 'zr_live_dev_api_key_12345';
   let mockServer: http.Server | null = null;
+  let usedMock = false;
 
   test.beforeAll(async () => {
     // If running in CI or if the local service is not reachable, fall back to an in-memory mock server.
@@ -104,6 +105,7 @@ test.describe('RemoteHistoryStore Client', () => {
       .catch(() => false);
 
     if (process.env.CI || !isLocalServerAvailable) {
+      usedMock = true;
       const inMemoryRuns: MockRunDto[] = [];
       const inMemoryReports: Record<string, MockReportPayload> = {};
 
@@ -384,7 +386,8 @@ test.describe('RemoteHistoryStore Client', () => {
     expect(singleCase?.attempts).toBe(2);
     expect(singleCase?.failedAttempts?.[0]?.status).toBe('failed');
     expect(singleCase?.attachments?.[0]?.name).toBe('screenshot');
-    expect(singleCase?.attachments?.[0]?.path).toContain('mock-download');
+    const attachmentPathPattern = usedMock ? /mock-download/ : /^https?:\/\//;
+    expect(singleCase?.attachments?.[0]?.path).toMatch(attachmentPathPattern);
 
     await store.close();
   });
