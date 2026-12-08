@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { buildRunId } from '../runHistory.js';
+import { buildRunId, normalizeRunner } from '../runHistory.js';
 import { buildSuitesFromCases, computePassRate } from '@zen-reports/zen-core';
 import type { WriteRunHistoryOptions } from '../runHistoryWriter.js';
 import type {
@@ -1389,6 +1389,7 @@ export class SqliteHistoryStore implements HistoryStore {
 
     const configWarnings = parseStringArray(runRow.config_warnings);
     const systemNotices = parseStringArray(runRow.system_notices);
+    const runner = normalizeRunner(runRow.runner, summary);
 
     const testRun: TestRun = {
       summary,
@@ -1398,6 +1399,7 @@ export class SqliteHistoryStore implements HistoryStore {
       rawTestRunName: runRow.raw_test_run_name ? String(runRow.raw_test_run_name) : undefined,
       executorName: runRow.executor_name ? String(runRow.executor_name) : undefined,
       executorEmail: runRow.executor_email ? String(runRow.executor_email) : undefined,
+      runner,
       enableHistory: 'auto',
       configWarnings,
       systemNotices,

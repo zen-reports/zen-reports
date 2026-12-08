@@ -26,7 +26,8 @@ interface MockRunDto {
   gitBranch: string | null;
   gitCommit: string | null;
   gitCommitFull: string | null;
-  playwrightVersion?: string | null;
+  runnerVersion?: string | null;
+  runner?: string | null;
   osName?: string | null;
 }
 
@@ -156,7 +157,8 @@ test.describe('RemoteHistoryStore Client', () => {
               gitBranch: payload.gitBranch ?? null,
               gitCommit: payload.gitCommit ?? null,
               gitCommitFull: payload.gitCommitFull ?? null,
-              playwrightVersion: payload.playwrightVersion ?? null,
+              runnerVersion: payload.runnerVersion ?? null,
+              runner: payload.runner ?? null,
               osName: payload.osName ?? null,
             };
 
@@ -293,6 +295,7 @@ test.describe('RemoteHistoryStore Client', () => {
       testRunName: 'Remote Client Test Run',
       projectName: 'Playwright E2E Suite',
       outputDir: testOutputDir,
+      runner: 'playwright',
       summary: {
         total: 1,
         passed: 1,
@@ -307,6 +310,7 @@ test.describe('RemoteHistoryStore Client', () => {
         endTime: '2026-11-04T17:01:00.000Z',
         workers: 1,
         numberOfProjects: 1,
+        playwrightVersion: '1.65.0',
       },
       testCases: [
         {
@@ -362,11 +366,15 @@ test.describe('RemoteHistoryStore Client', () => {
     const foundRun = historyData.runs.find((r) => r.run_id === savedRunId);
     expect(foundRun).toBeTruthy();
     expect(foundRun?.run_name).toBe('Remote Client Test Run');
+    expect(foundRun?.runner).toBe('playwright');
+    expect(foundRun?.runner_version).toBe('1.65.0');
 
     // 4. Query full run report
     const reportData = await store.getRunReport(savedRunId);
     expect(reportData).toBeTruthy();
     expect(reportData?.testRun.testRunName).toBe('Remote Client Test Run');
+    expect(reportData?.testRun.runner).toBe('playwright');
+    expect(reportData?.testRun.summary.playwrightVersion).toBe('1.65.0');
     expect(reportData?.testRun.summary.total).toBe(1);
 
     // 5. Verify per-test details round-trip (steps, stdout, retries, attachments)

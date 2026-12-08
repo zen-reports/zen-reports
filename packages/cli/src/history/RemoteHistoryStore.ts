@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { buildRunId } from '../runHistory.js';
+import { buildRunId, normalizeRunner } from '../runHistory.js';
 import { getGitBranch, getGitCommit } from '../gitUtils.js';
 import { buildSuitesFromCases } from '@zen-reports/zen-core';
 import type { HistoryStore } from './HistoryStore.js';
@@ -524,6 +524,7 @@ export class RemoteHistoryStore implements HistoryStore {
         git_commit: r.gitCommit ?? undefined,
         git_commit_full: r.gitCommitFull ?? undefined,
         runner_version: r.runnerVersion ?? undefined,
+        runner: r.runner ?? undefined,
         os_name: r.osName ?? undefined,
       })),
       flaky: [],
@@ -624,31 +625,34 @@ export class RemoteHistoryStore implements HistoryStore {
     });
 
     const runnerVersion = run.runnerVersion ?? undefined;
+    const summary = {
+      total: run.runTotal,
+      passed: run.runPassed,
+      flaky: run.runFlaky ?? 0,
+      failed: run.runFailed,
+      skipped: run.runSkipped,
+      timedOut: run.runTimedOut,
+      interrupted: run.runInterrupted,
+      duration: run.runDurationMs,
+      totalSequentialDuration: run.runSequentialDurationMs || 0,
+      startTime: run.startedAt,
+      endTime: run.endedAt,
+      workers: run.runWorkers || 1,
+      numberOfProjects: run.runProjects || 1,
+      gitBranch: run.gitBranch || undefined,
+      gitCommit: run.gitCommit || undefined,
+      gitCommitFull: run.gitCommitFull || undefined,
+      playwrightVersion: run.runner === 'vitest' ? undefined : runnerVersion,
+      vitestVersion: run.runner === 'vitest' ? runnerVersion : undefined,
+      osName: run.osName ?? undefined,
+    };
+    const runner = normalizeRunner(run.runner, summary);
     return {
       testRun: {
         projectName: run.projectName,
         testRunName: run.runName,
-        summary: {
-          total: run.runTotal,
-          passed: run.runPassed,
-          flaky: run.runFlaky ?? 0,
-          failed: run.runFailed,
-          skipped: run.runSkipped,
-          timedOut: run.runTimedOut,
-          interrupted: run.runInterrupted,
-          duration: run.runDurationMs,
-          totalSequentialDuration: run.runSequentialDurationMs || 0,
-          startTime: run.startedAt,
-          endTime: run.endedAt,
-          workers: run.runWorkers || 1,
-          numberOfProjects: run.runProjects || 1,
-          gitBranch: run.gitBranch || undefined,
-          gitCommit: run.gitCommit || undefined,
-          gitCommitFull: run.gitCommitFull || undefined,
-          playwrightVersion: run.runner === 'vitest' ? undefined : runnerVersion,
-          vitestVersion: run.runner === 'vitest' ? runnerVersion : undefined,
-          osName: run.osName ?? undefined,
-        },
+        runner,
+        summary,
         suites: buildSuitesFromCases(testCases),
         theme: 'Bamboo',
       },

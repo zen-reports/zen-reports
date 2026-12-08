@@ -1,4 +1,5 @@
 import type { RemoteHistoryConfig, TestCase } from '@zen-reports/zen-core';
+import { normalizeRunner } from '../runHistory.js';
 import { RemoteHistoryStore } from './RemoteHistoryStore.js';
 import { SqliteHistoryStore } from './SqliteHistoryStore.js';
 
@@ -64,6 +65,8 @@ export async function uploadLocalRunsToRemote(
           }
         }
 
+        const inferredRunner = normalizeRunner(testRun.runner, testRun.summary);
+
         await remoteStore.saveRun({
           startTime: testRun.summary.startTime,
           testRunName: testRun.testRunName || runId,
@@ -72,6 +75,7 @@ export async function uploadLocalRunsToRemote(
           executorEmail: testRun.executorEmail,
           projectName: testRun.projectName || 'Zen Reports',
           outputDir: options.outputDir,
+          runner: inferredRunner,
           summary: testRun.summary,
           endedAt: testRun.summary.endTime,
           testCases,

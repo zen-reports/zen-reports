@@ -1,6 +1,29 @@
 import type { ResultSummary, TestCase } from '@zen-reports/zen-core';
 
 /**
+ * Normalizes a persisted or inferred test runner identifier.
+ *
+ * @param runner - Explicit runner discriminator from storage or payload.
+ * @param summary - Optional run summary used to infer the runner from version fields.
+ * @returns `'playwright'`, `'vitest'`, or `undefined` when unknown.
+ */
+export function normalizeRunner(
+  runner: unknown,
+  summary?: Pick<ResultSummary, 'playwrightVersion' | 'vitestVersion'>
+): 'playwright' | 'vitest' | undefined {
+  if (runner === 'playwright' || runner === 'vitest') {
+    return runner;
+  }
+  if (summary?.vitestVersion) {
+    return 'vitest';
+  }
+  if (summary?.playwrightVersion) {
+    return 'playwright';
+  }
+  return undefined;
+}
+
+/**
  * Exact ordered field list for a single history row (single source of truth
  * for the JSONL row shape that DuckDB's read_json consumes).
  */

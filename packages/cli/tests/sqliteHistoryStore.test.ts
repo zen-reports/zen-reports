@@ -62,6 +62,19 @@ test.describe('SqliteHistoryStore Tests', () => {
 
     expect(fs.existsSync(dbPath)).toBe(true);
     await store.close();
+
+    const { DatabaseSync } = await import('node:sqlite');
+    const db = new DatabaseSync(dbPath);
+    try {
+      const viewCols = db.prepare('PRAGMA table_info(history_view)').all() as Array<{
+        name: string;
+      }>;
+      const colNames = viewCols.map((c) => c.name);
+      expect(colNames).toContain('runner_version');
+      expect(colNames).toContain('runner');
+    } finally {
+      db.close();
+    }
   });
 
   test('saves execution run and retrieves history data', async () => {

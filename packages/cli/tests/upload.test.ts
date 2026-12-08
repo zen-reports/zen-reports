@@ -69,6 +69,7 @@ describe('uploadLocalRunsToRemote', () => {
       testRun: {
         testRunName: `Name ${runId}`,
         projectName: 'Zen',
+        runner: 'vitest',
         summary: createSummary(1),
         suites: [
           {
@@ -101,6 +102,7 @@ describe('uploadLocalRunsToRemote', () => {
     expect(result.failedRuns).toEqual([]);
     expect(mockRemoteStore.saveRun).toHaveBeenCalledTimes(2);
     expect(mockRemoteStore.saveRun.mock.calls[0][0].testRunName).toBe('Name run-1');
+    expect(mockRemoteStore.saveRun.mock.calls[0][0].runner).toBe('vitest');
     expect(mockRemoteStore.saveRun.mock.calls[1][0].testRunName).toBe('Name run-2');
     expect(mockSqliteStore.cleanHistory).toHaveBeenCalledWith({ runId: 'run-1' });
     expect(mockSqliteStore.cleanHistory).toHaveBeenCalledWith({ runId: 'run-2' });
