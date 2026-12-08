@@ -82,12 +82,22 @@ export function slugify(name: string): string {
 }
 
 /**
- * Generates a deterministic run identifier based on start timestamp, test run name, and optional shard configuration.
+ * Generates a run identifier.
+ *
+ * When an explicit `explicitRunId` is provided (e.g. `GITHUB_RUN_ID` or
+ * `ZEN_REPORTER_RUN_ID`), it is used as a *prefix*; the slugified test run
+ * name and shard suffix are still appended so that different suites or
+ * shards within the same CI run do not collide on the server's `runId`
+ * upsert. Otherwise the ID is derived from the start timestamp, run name,
+ * and shard configuration.
+ * The explicit id is slugified so that unsafe characters (spaces, `__`, `/`,
+ * `::`, ...) cannot make the composed id ambiguous; numeric CI ids such as
+ * `GITHUB_RUN_ID` pass through unchanged.
  *
  * @param startedAtIso - The ISO formatted start timestamp of the test run.
  * @param testRunName - The name of the test run.
  * @param shard - Optional shard metadata containing current shard index and total shard count.
- * @param explicitRunId - Optional explicit run identifier to use instead of generating one.
+ * @param explicitRunId - Optional explicit run identifier used as a prefix instead of the start timestamp.
  * @returns The formatted run identifier.
  */
 export function buildRunId(
@@ -96,16 +106,15 @@ export function buildRunId(
   shard: { current: number; total: number } | null | undefined,
   explicitRunId?: string
 ): string {
-  if (explicitRunId) {
-    return explicitRunId;
-  }
-  const base = `${startedAtIso.replace(/[:.]/g, '-')}__${slugify(testRunName)}`;
+  const name = slugify(testRunName) || 'run';
+  const shardSuffix = shard && shard.total > 1 ? `__shard${shard.current}of${shard.total}` : '';
 
-  if (shard && shard.total > 1) {
-    return `${base}__shard${shard.current}of${shard.total}`;
-  }
-
-  return base;
+  // Slugify the explicit id so unsafe/ambiguous characters (spaces, '__',
+  // '::', '/', ...) cannot leak into the composed run id. Numeric CI ids
+  // such as GITHUB_RUN_ID pass through unchanged.
+  const explicit = explicitRunId ? slugify(explicitRunId) : '';
+  const base = explicit || startedAtIso.replace(/[:.]/g, '-');
+  return `${base}__${name}${shardSuffix}`;
 }
 
 /**

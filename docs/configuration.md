@@ -113,7 +113,8 @@ history: {
 3. `process.env.GITHUB_RUN_ID` — set automatically by GitHub Actions
 4. a deterministic ID derived from the run's start time, run name, and shard index
 
-`projectId` works the same way: the config value falls back to `process.env.ZEN_REPORTER_PROJECT_ID`.
+> **Warning — hard-coding `runId` overwrites earlier runs.** The server upserts on `runId`, so reusing the _same_ constant for different executions replaces the earlier run's row and its attachment records in remote history — only the latest run remains. CI run ids (`GITHUB_RUN_ID`, `ZEN_REPORTER_RUN_ID`, or an explicit `runId` config) are slugified and used as a _prefix_; the slugified run name and shard suffix are always appended, so different suites or shards within one CI run stay distinct runs. A fixed value such as `ZEN_REPORTER_RUN_ID=nightly-e2e` therefore deliberately produces a rolling "latest run only" record per suite/environment. To keep full history, leave `runId` unset so the deterministic timestamped ID is used.
+> `projectId` works the same way: the config value falls back to `process.env.ZEN_REPORTER_PROJECT_ID`.
 
 **Disabled**:
 
