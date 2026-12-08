@@ -21,6 +21,7 @@ export interface HtmlReportOptions {
   enableHistory: 'auto' | boolean;
   singleSummaryFile?: boolean;
   openAutomatically: 'always' | 'never' | 'on-failure-only';
+  history?: boolean | { mode?: string };
 }
 
 /**
@@ -63,10 +64,15 @@ export function maybeOpenReport(options: HtmlReportOptions, summary: ResultSumma
  *
  * @param pm - Optional package manager name (defaults to auto-detection).
  * @param cwd - Current working directory.
- * @returns Command string (e.g., `npx zr show` or `pnpm zr show`).
+ * @param remote - Whether to include the `--remote` flag for remote history mode.
+ * @returns Command string (e.g., `npx zr show` or `pnpm zr show --remote`).
  */
-export function getShowReportCommand(pm?: string, cwd: string = process.cwd()): string {
-  return sharedGetShowReportCommand(pm, cwd);
+export function getShowReportCommand(
+  pm?: string,
+  cwd: string = process.cwd(),
+  remote?: boolean
+): string {
+  return sharedGetShowReportCommand(pm, cwd, remote);
 }
 
 /**
@@ -167,7 +173,13 @@ export function generateHtmlReport(
     if (openedAutomatically) {
       console.log('\n✓ Report opened automatically in your web browser as per configuration.\n');
     } else {
-      console.log(`\n💡 Run "${getShowReportCommand(pm)}" to view the report in web browser.\n`);
+      const isRemote =
+        typeof options.history === 'object' &&
+        options.history !== null &&
+        options.history.mode === 'remote';
+      console.log(
+        `\n💡 Run "${getShowReportCommand(pm, process.cwd(), isRemote)}" to view the report in web browser.\n`
+      );
     }
   } catch (err) {
     console.error('Report generation failed, keeping report.json:', err);

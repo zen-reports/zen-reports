@@ -6,6 +6,7 @@ import { RemoteHistoryStore, SqliteHistoryStore } from '../../dist/index.js';
 import {
   checkDatabaseSizeWarning,
   getReportOutputDir,
+  readResolvedZenConfig,
   resolveRemoteHistoryConfig,
 } from './common.js';
 
@@ -70,14 +71,17 @@ export function handleShow(cwd = process.cwd()) {
 
   const dbPath = join(reportDir, 'history.db');
   let historyStore = null;
+  const useRemote = process.argv.includes('--remote');
+  let historyNote = '';
 
-  if (process.argv.includes('--remote')) {
+  if (useRemote) {
     const remoteConfig = resolveRemoteHistoryConfig(cwd, outputDir);
     if (remoteConfig) {
       historyStore = new RemoteHistoryStore({
         ...remoteConfig,
         outputDir,
       });
+      historyNote = `History: remote (${remoteConfig.serverUrl})`;
       historyStore
         .getHistoryData()
         .then((remoteHistory) => {
@@ -86,6 +90,9 @@ export function handleShow(cwd = process.cwd()) {
         .catch(() => {
           /* ignore remote history.json refresh errors */
         });
+    } else {
+      historyNote =
+        'History: local (warning: --remote specified, but remote config or API key is missing)';
     }
   }
 
@@ -95,6 +102,18 @@ export function handleShow(cwd = process.cwd()) {
       historyStore = new SqliteHistoryStore({ dbPath, autoMigrate: false });
     } catch {
       /* ignore db init error */
+    }
+  }
+
+  if (!historyNote) {
+    const resolvedConfig = readResolvedZenConfig(cwd, outputDir);
+    if (resolvedConfig?.history?.mode === 'remote') {
+      historyNote =
+        'History: local (last run used remote mode — run with --remote to browse remote runs)';
+    } else if (historyStore) {
+      historyNote = 'History: local (history.db)';
+    } else {
+      historyNote = 'History: none (no local history.db)';
     }
   }
 
@@ -253,6 +272,7 @@ export function handleShow(cwd = process.cwd()) {
     server.listen(port, host, () => {
       const url = `http://${host}:${port}`;
       console.log(`Serving HTML report at ${url}`);
+      console.log(historyNote);
       console.log('Press Ctrl+C to quit.');
       openBrowser(url);
     });

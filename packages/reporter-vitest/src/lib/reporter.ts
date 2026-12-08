@@ -728,8 +728,12 @@ export class ZenVitestReporter {
       if (openedAutomatically) {
         console.log('\n✓ Report opened automatically in your web browser as per configuration.\n');
       } else {
+        const isRemote =
+          typeof config.history === 'object' &&
+          config.history !== null &&
+          config.history.mode === 'remote';
         console.log(
-          `\n💡 Run "${getShowReportCommand(config.packageManager)}" to view the report in web browser.\n`
+          `\n💡 Run "${getShowReportCommand(config.packageManager, process.cwd(), isRemote)}" to view the report in web browser.\n`
         );
       }
     } catch (err) {

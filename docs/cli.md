@@ -54,13 +54,15 @@ When tests are executed with Zen Reports configured as the Playwright or Vitest 
 
 ### Report & Environment
 
-| Command                     | Description                                                                                                                                            |
-| :-------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npx zr show`               | Launch the local HTTP report server (127.0.0.1) and open `index.html` in your default browser.                                                         |
-| `npx zr show --remote`      | Refresh `history.json` from the configured remote server before serving, then launch the local report server as above.                                 |
-| `npx zr summary`            | Generate a concise Markdown summary snippet of the latest test run with environment info (ideal for CI PR comments or job steps).                      |
-| `npx zr summary --projects` | Print a per-project breakdown table (pass rate, status counts, durations) for the current run. Supports `--limit <N>` and `-e, --export [filename]`.   |
-| `npx zr summary --files`    | Print a per-spec-file breakdown table (pass rate, status counts, durations) for the current run. Supports `--limit <N>` and `-e, --export [filename]`. |
+| Command                     | Description                                                                                                                                                  |
+| :-------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npx zr show`               | Launch the local HTTP report server (127.0.0.1) and open `index.html` in your default browser.                                                               |
+| `npx zr show --remote`      | Proxy `/api/runs` and `/api/runs/:id` to the configured remote server (and refresh `history.json`) so you can browse and switch between remote runs locally. |
+| `npx zr summary`            | Generate a concise Markdown summary snippet of the latest test run with environment info (ideal for CI PR comments or job steps).                            |
+| `npx zr summary --projects` | Print a per-project breakdown table (pass rate, status counts, durations) for the current run. Supports `--limit <N>` and `-e, --export [filename]`.         |
+| `npx zr summary --files`    | Print a per-spec-file breakdown table (pass rate, status counts, durations) for the current run. Supports `--limit <N>` and `-e, --export [filename]`.       |
+
+> **Note (`zr show --remote`):** `zr show` resolves configuration from `<outputDir>/.zen-config.json` first, then falls back to `zen.config.json`. Because `.zen-config.json` does not store secrets, you must provide an API key via `history.apiKey` in `zen.config.json` or the `ZEN_REMOTE_API_KEY` environment variable (e.g., `ZEN_REMOTE_API_KEY=<key> npx zr show --remote`); otherwise `zr show --remote` prints a warning and falls back to local `history.db`.
 
 > **Note:** `--projects` and `--files` are mutually exclusive — passing both aborts with an error.
 

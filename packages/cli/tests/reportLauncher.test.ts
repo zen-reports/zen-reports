@@ -38,6 +38,8 @@ describe('reportLauncher', () => {
     expect(getShowReportCommand('yarn')).toBe('yarn zr show');
     expect(getShowReportCommand('bun')).toBe('bunx zr show');
     expect(getShowReportCommand('npm')).toBe('npx zr show');
+    expect(getShowReportCommand('pnpm', process.cwd(), true)).toBe('pnpm zr show --remote');
+    expect(getShowReportCommand('npm', process.cwd(), true)).toBe('npx zr show --remote');
   });
 
   it('maybeOpenReport returns false inside a test worker', () => {

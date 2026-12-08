@@ -7,6 +7,7 @@ import type {
   TestResult,
 } from '@playwright/test/reporter';
 import * as fs from 'fs';
+import { createRequire } from 'module';
 import * as path from 'path';
 import {
   getGitBranch,
@@ -307,7 +308,8 @@ class ZenReporter implements Reporter {
 
     if (this.reportConfig.enableHistory === true) {
       try {
-        require.resolve('@duckdb/node-api');
+        const req = typeof require !== 'undefined' ? require : createRequire(import.meta.url);
+        req.resolve('@duckdb/node-api');
       } catch {
         throw new Error(
           'Zen Reports: history is explicitly enabled (enableHistory: true), but "@duckdb/node-api" is not installed. Please install "@duckdb/node-api" or set enableHistory to "auto" or false.'
@@ -629,6 +631,7 @@ class ZenReporter implements Reporter {
       enableHistory: this.reportConfig.enableHistory,
       singleSummaryFile: this.reportConfig.singleSummaryFile,
       openAutomatically: this.reportConfig.openAutomatically,
+      history: this.reportConfig.history,
     });
   }
 }

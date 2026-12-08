@@ -53,20 +53,26 @@ export function findBinPath(): string | null {
  *
  * @param pm - Optional package manager name (defaults to auto-detection).
  * @param cwd - Current working directory.
- * @returns Command string (e.g. `npx zr show` or `pnpm zr show`).
+ * @param remote - Whether to include the `--remote` flag for remote history mode.
+ * @returns Command string (e.g. `npx zr show` or `pnpm zr show --remote`).
  */
-export function getShowReportCommand(pm?: string, cwd: string = process.cwd()): string {
+export function getShowReportCommand(
+  pm?: string,
+  cwd: string = process.cwd(),
+  remote?: boolean
+): string {
   const manager = pm || detectPackageManager(cwd);
+  const suffix = remote ? ' --remote' : '';
 
   switch (manager) {
     case 'pnpm':
-      return 'pnpm zr show';
+      return `pnpm zr show${suffix}`;
     case 'yarn':
-      return 'yarn zr show';
+      return `yarn zr show${suffix}`;
     case 'bun':
-      return 'bunx zr show';
+      return `bunx zr show${suffix}`;
     default:
-      return 'npx zr show';
+      return `npx zr show${suffix}`;
   }
 }
 

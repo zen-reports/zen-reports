@@ -14,33 +14,57 @@ export {
 } from '../../dist/index.js';
 
 /**
- * Resolves remote history configuration from `zen.config.json` or `<historyDir>/.zen-config.json`.
+ * Reads the resolved Zen configuration, checking `<historyDir>/.zen-config.json` first and falling back to `zen.config.json`.
+ *
+ * @param {string} cwd - Current working directory.
+ * @param {string} [historyDir='zen-report'] - Output directory name.
+ * @returns {object | null} Parsed Zen configuration object, or null if not found or invalid.
+ */
+export function readResolvedZenConfig(cwd, historyDir = 'zen-report') {
+  try {
+    const cachedConfigPath = resolve(cwd, historyDir, '.zen-config.json');
+    const configPath = resolve(cwd, 'zen.config.json');
+    if (existsSync(cachedConfigPath)) {
+      return JSON.parse(readFileSync(cachedConfigPath, 'utf-8'));
+    }
+    if (existsSync(configPath)) {
+      return JSON.parse(readFileSync(configPath, 'utf-8'));
+    }
+  } catch {
+    /* ignore config parse errors */
+  }
+  return null;
+}
+
+/**
+ * Resolves remote history configuration from `<historyDir>/.zen-config.json` or `zen.config.json`.
  *
  * @param {string} cwd - Current working directory.
  * @param {string} [historyDir='zen-report'] - Output directory name.
  * @returns {object | null} Remote history config if remote mode is configured with serverUrl and apiKey, else null.
  */
 export function resolveRemoteHistoryConfig(cwd, historyDir = 'zen-report') {
-  try {
-    const configPath = resolve(cwd, 'zen.config.json');
-    const cachedConfigPath = resolve(cwd, historyDir, '.zen-config.json');
-    const zenConfig = existsSync(configPath)
-      ? JSON.parse(readFileSync(configPath, 'utf-8'))
-      : existsSync(cachedConfigPath)
-        ? JSON.parse(readFileSync(cachedConfigPath, 'utf-8'))
-        : null;
-
-    if (zenConfig?.history?.mode === 'remote' && zenConfig.history.serverUrl) {
-      const apiKey = zenConfig.history.apiKey || process.env.ZEN_REMOTE_API_KEY;
-      if (apiKey) {
-        return {
-          ...zenConfig.history,
-          apiKey,
-        };
+  const zenConfig = readResolvedZenConfig(cwd, historyDir);
+  if (zenConfig?.history?.mode === 'remote' && zenConfig.history.serverUrl) {
+    let apiKey = zenConfig.history.apiKey;
+    if (!apiKey) {
+      try {
+        const configPath = resolve(cwd, 'zen.config.json');
+        if (existsSync(configPath)) {
+          const projectConfig = JSON.parse(readFileSync(configPath, 'utf-8'));
+          apiKey = projectConfig?.history?.apiKey;
+        }
+      } catch {
+        /* ignore config parse errors */
       }
     }
-  } catch {
-    /* ignore config parse errors */
+    apiKey = apiKey || process.env.ZEN_REMOTE_API_KEY;
+    if (apiKey) {
+      return {
+        ...zenConfig.history,
+        apiKey,
+      };
+    }
   }
   return null;
 }
