@@ -1,5 +1,5 @@
-import type { ResultSummary } from '@zen-reports/zen-core';
-import { formatDurationVerbose } from '@zen-reports/zen-core';
+import type { ResultSummary } from '@zen-reports/zen-core/browser';
+import { formatDurationVerbose } from '@zen-reports/zen-core/browser';
 
 export interface ParallelSpeedupCardProps {
   summary: ResultSummary;

@@ -1,4 +1,4 @@
-import { formatDateParts, STEP_CATEGORIES } from '@zen-reports/zen-core';
+import { formatDateParts, STEP_CATEGORIES } from '@zen-reports/zen-core/browser';
 import { useState } from 'react';
 import {
   Bar,

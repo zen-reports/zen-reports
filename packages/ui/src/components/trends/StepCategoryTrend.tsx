@@ -6,9 +6,9 @@ import {
   generateExportFilename,
   STEP_CATEGORIES,
   StepCategoryKey,
-} from '@zen-reports/zen-core';
-import type { HistoryData } from '@zen-reports/zen-core';
-import type { TestSuite } from '@zen-reports/zen-core';
+} from '@zen-reports/zen-core/browser';
+import type { HistoryData } from '@zen-reports/zen-core/browser';
+import type { TestSuite } from '@zen-reports/zen-core/browser';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StepCategoryChart, type StepCategoryChartPoint } from './step-category/StepCategoryChart';
 

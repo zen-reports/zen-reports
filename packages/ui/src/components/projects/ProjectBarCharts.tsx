@@ -9,10 +9,10 @@ import {
   ResponsiveContainer,
   TooltipContentProps,
 } from 'recharts';
-import { computeProjectStats, collectAllCases } from '@zen-reports/zen-core';
-import type { ResultSummary, TestSuite } from '@zen-reports/zen-core';
+import { computeProjectStats, collectAllCases } from '@zen-reports/zen-core/browser';
+import type { ResultSummary, TestSuite } from '@zen-reports/zen-core/browser';
 import LearnMoreButton from '@/components/shared/LearnMoreButton';
-import { TEST_STATUS_COLOR_MAP } from '@zen-reports/zen-core';
+import { TEST_STATUS_COLOR_MAP } from '@zen-reports/zen-core/browser';
 
 const colorMap = TEST_STATUS_COLOR_MAP;
 

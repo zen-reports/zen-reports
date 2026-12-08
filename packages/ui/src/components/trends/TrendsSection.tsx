@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import type { TestSuite } from '@zen-reports/zen-core';
-import type { HistoryData } from '@zen-reports/zen-core';
+import type { TestSuite } from '@zen-reports/zen-core/browser';
+import type { HistoryData } from '@zen-reports/zen-core/browser';
 import PassRateTrend from '@/components/trends/PassRateTrend';
 import DurationTrend from '@/components/trends/DurationTrend';
 import StepCategoryTrend from '@/components/trends/StepCategoryTrend';

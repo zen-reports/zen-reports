@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import type { TestCase } from '@zen-reports/zen-core';
-import { formatDurationVerbose, computeLatencyPercentiles } from '@zen-reports/zen-core';
+import type { TestCase } from '@zen-reports/zen-core/browser';
+import { formatDurationVerbose, computeLatencyPercentiles } from '@zen-reports/zen-core/browser';
 import InfoTooltip from '@/components/shared/InfoTooltip';
 
 export interface TestSpeedConsistencyCardProps {

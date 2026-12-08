@@ -1,5 +1,5 @@
-import type { ProjectExecutiveKPIs } from '@zen-reports/zen-core';
-import { formatDuration } from '@zen-reports/zen-core';
+import type { ProjectExecutiveKPIs } from '@zen-reports/zen-core/browser';
+import { formatDuration } from '@zen-reports/zen-core/browser';
 import StatCard from '@/components/shared/StatCard';
 
 export interface ProjectsOverviewCardsProps {

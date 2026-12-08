@@ -1,6 +1,6 @@
 import type { TestStep as PwTestStep } from '@playwright/test/reporter';
 import type { existsSync as fsExistsSync, readFileSync as fsReadFileSync } from 'fs';
-import * as nodePath from 'path';
+import type * as nodePathTypes from 'path';
 import { escapeHTML } from './formatters.js';
 import { isPathContained } from './pathUtils.js';
 import type { Location, TestError, TestStep } from './types/report.js';
@@ -20,6 +20,24 @@ const MAX_READ_SIZE = 1024 * 1024;
 /** Maximum number of files kept in `fileSnippetCache`. */
 const MAX_SNIPPET_CACHE_ENTRIES = 200;
 const realpathRootCache = new Map<string, string>();
+
+/**
+ * Lazily loads Node's built-in `path` module when running in Node.js.
+ *
+ * @returns The `path` module, or `null` in browser environments.
+ */
+function getNodePath(): typeof nodePathTypes | null {
+  if (typeof window !== 'undefined') return null;
+  try {
+    const proc =
+      typeof process !== 'undefined'
+        ? (process as unknown as { getBuiltinModule?: (name: string) => typeof nodePathTypes })
+        : undefined;
+    return proc?.getBuiltinModule?.('path') || null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Returns the current working directory if running in Node, or an empty string.
@@ -70,6 +88,8 @@ function readFileWithinLimit(
 function resolveContained(candidate: string, roots: string[], fsModule: FsModule): string | null {
   try {
     const cwd = getCwd();
+    const nodePath = getNodePath();
+    if (!nodePath) return null;
     const sep = nodePath.sep;
     const normalized = nodePath.normalize(candidate);
     const resolved = nodePath.resolve(cwd, normalized);
@@ -214,7 +234,13 @@ export function getStepCodeSnippet(
     const roots = allowedRoots && allowedRoots.length > 0 ? allowedRoots : [cwd];
     // Try the raw location first, then the cwd-relative form (Playwright may
     // report absolute paths for files inside the project).
-    const candidates = [location.file, nodePath.join(cwd, location.file.replace(/^[/\\]+/, ''))];
+    const nodePath = getNodePath();
+    const candidates = [
+      location.file,
+      nodePath
+        ? nodePath.join(cwd, location.file.replace(/^[/\\]+/, ''))
+        : `${cwd}/${location.file.replace(/^[/\\]+/, '')}`,
+    ];
     for (const candidate of candidates) {
       const resolved = resolveContained(candidate, roots, fs);
       if (resolved && fs.existsSync(resolved)) {

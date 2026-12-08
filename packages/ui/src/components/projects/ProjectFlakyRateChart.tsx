@@ -10,7 +10,7 @@ import {
   ResponsiveContainer,
   TooltipContentProps,
 } from 'recharts';
-import type { ProjectStats } from '@zen-reports/zen-core';
+import type { ProjectStats } from '@zen-reports/zen-core/browser';
 import LearnMoreButton from '@/components/shared/LearnMoreButton';
 
 export interface ProjectFlakyRateChartProps {

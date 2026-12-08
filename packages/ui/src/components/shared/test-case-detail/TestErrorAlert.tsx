@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import type { TestError } from '@zen-reports/zen-core';
+import type { TestError } from '@zen-reports/zen-core/browser';
 import {
   highlightCodeSnippet,
   highlightExpectedReceived,
   sanitizeAnsi,
-} from '@zen-reports/zen-core';
+} from '@zen-reports/zen-core/browser';
 import type { AttemptView } from './AttemptView';
 
 export interface TestErrorAlertProps {

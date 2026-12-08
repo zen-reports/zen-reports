@@ -14,8 +14,8 @@ import {
   TooltipPayloadEntry,
 } from 'recharts';
 import { useMemo, type ReactElement, type ReactNode } from 'react';
-import type { ProjectStats } from '@zen-reports/zen-core';
-import { formatDurationVerbose } from '@zen-reports/zen-core';
+import type { ProjectStats } from '@zen-reports/zen-core/browser';
+import { formatDurationVerbose } from '@zen-reports/zen-core/browser';
 import LearnMoreButton from '@/components/shared/LearnMoreButton';
 
 export interface ProjectLatencySpreadChartProps {

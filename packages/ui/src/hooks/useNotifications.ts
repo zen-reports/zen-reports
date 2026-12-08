@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { extractNotificationsFromReport } from '@zen-reports/zen-core';
+import { extractNotificationsFromReport } from '@zen-reports/zen-core/browser';
 import type {
   AppNotification,
   ReportData,
   UserNotificationPreferences,
-} from '@zen-reports/zen-core';
+} from '@zen-reports/zen-core/browser';
 
 const NOTIFICATIONS_STORAGE_KEY = 'zen:notifications:preferences';
 

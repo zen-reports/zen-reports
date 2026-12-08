@@ -1,8 +1,8 @@
 import { Fragment } from 'react';
 import type { ReactNode } from 'react';
-import type { ResultSummary, TestSuite } from '@zen-reports/zen-core';
-import { formatDuration } from '@zen-reports/zen-core';
-import { computeStatusPercentages } from '@zen-reports/zen-core';
+import type { ResultSummary, TestSuite } from '@zen-reports/zen-core/browser';
+import { formatDuration } from '@zen-reports/zen-core/browser';
+import { computeStatusPercentages } from '@zen-reports/zen-core/browser';
 import PassRateRing from './PassRateRing';
 
 /**

@@ -1,4 +1,4 @@
-import { downloadCsv, type CsvColumn, type CsvRowValue } from '@zen-reports/zen-core';
+import { downloadCsv, type CsvColumn, type CsvRowValue } from '@zen-reports/zen-core/browser';
 
 export interface ColumnDef<T> {
   key: string;

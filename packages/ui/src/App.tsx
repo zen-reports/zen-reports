@@ -21,9 +21,9 @@ import {
   normalizeTheme,
   parseDarkMode,
   toThemeMode,
-} from '@zen-reports/zen-core';
-import type { HistoryData, HistoryRun, ThemeMode } from '@zen-reports/zen-core';
-import type { ReportData, TestSuite } from '@zen-reports/zen-core';
+} from '@zen-reports/zen-core/browser';
+import type { HistoryData, HistoryRun, ThemeMode } from '@zen-reports/zen-core/browser';
+import type { ReportData, TestSuite } from '@zen-reports/zen-core/browser';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 const ProjectsSection = lazy(() => import('@/components/projects/ProjectsSection'));

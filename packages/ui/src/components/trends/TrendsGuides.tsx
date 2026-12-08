@@ -1,5 +1,5 @@
 import GuideModal from '@/components/shared/GuideModal';
-import { STEP_CATEGORIES } from '@zen-reports/zen-core';
+import { STEP_CATEGORIES } from '@zen-reports/zen-core/browser';
 
 interface TrendsGuidesProps {
   passRateModalOpen: boolean;

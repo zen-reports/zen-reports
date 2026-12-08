@@ -1,4 +1,4 @@
-import type { Attachment } from '@zen-reports/zen-core';
+import type { Attachment } from '@zen-reports/zen-core/browser';
 import {
   isImageAttachment,
   isVideoAttachment,

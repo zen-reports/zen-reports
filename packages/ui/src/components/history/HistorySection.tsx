@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import HistoryDisabledBanner from '@/components/shared/HistoryDisabledBanner';
 import OfflineHistoryNotice from '@/components/shared/OfflineHistoryNotice';
-import type { HistoryData } from '@zen-reports/zen-core';
+import type { HistoryData } from '@zen-reports/zen-core/browser';
 import HistoryGuides from './HistoryGuides';
 import { HistoryFileSection } from './HistoryFileSection';
 import { HistoryRunsTableSection } from './HistoryRunsTableSection';

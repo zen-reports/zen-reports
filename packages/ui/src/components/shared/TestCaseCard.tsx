@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react';
-import type { TestCase, TestStep, TestError, Attachment } from '@zen-reports/zen-core';
-import { getTagColor, isFlakyTest } from '@zen-reports/zen-core';
+import type { TestCase, TestStep, TestError, Attachment } from '@zen-reports/zen-core/browser';
+import { getTagColor, isFlakyTest } from '@zen-reports/zen-core/browser';
 import TestCaseDetail from './TestCaseDetail';
 
 export interface TestCaseCardProps {

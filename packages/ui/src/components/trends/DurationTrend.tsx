@@ -7,8 +7,8 @@ import {
   formatDateParts,
   formatDuration,
   generateExportFilename,
-} from '@zen-reports/zen-core';
-import type { HistoryData } from '@zen-reports/zen-core';
+} from '@zen-reports/zen-core/browser';
+import type { HistoryData } from '@zen-reports/zen-core/browser';
 import {
   CartesianGrid,
   Legend,

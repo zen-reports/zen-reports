@@ -2,8 +2,8 @@ import { useState, useMemo, useRef, useEffect } from 'react';
 import BaseModal from '../shared/BaseModal';
 import InfoTooltip from '../shared/InfoTooltip';
 import { copyToClipboard } from '@/utils/clipboard';
-import { escapeHTML, highlightSyntaxLine, parseDarkMode } from '@zen-reports/zen-core';
-import type { HistoryConfig, ThemeMode, ThemeName } from '@zen-reports/zen-core';
+import { escapeHTML, highlightSyntaxLine, parseDarkMode } from '@zen-reports/zen-core/browser';
+import type { HistoryConfig, ThemeMode, ThemeName } from '@zen-reports/zen-core/browser';
 
 export interface ConfigGeneratorModalProps {
   isOpen: boolean;

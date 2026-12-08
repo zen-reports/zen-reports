@@ -10,8 +10,8 @@ import {
   collectAllCases,
   computeProjectExecutiveKPIs,
   computeProjectStats,
-} from '@zen-reports/zen-core';
-import type { TestSuite } from '@zen-reports/zen-core';
+} from '@zen-reports/zen-core/browser';
+import type { TestSuite } from '@zen-reports/zen-core/browser';
 
 export interface ProjectsSectionProps {
   suites: TestSuite[];

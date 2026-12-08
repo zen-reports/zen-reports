@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import type { TestStep } from '@zen-reports/zen-core';
-import { getStepCodeSnippet, highlightCodeSnippet } from '@zen-reports/zen-core';
+import type { TestStep } from '@zen-reports/zen-core/browser';
+import { getStepCodeSnippet, highlightCodeSnippet } from '@zen-reports/zen-core/browser';
 import { statusConfig } from './AttemptView';
 
 export interface StepItemProps {

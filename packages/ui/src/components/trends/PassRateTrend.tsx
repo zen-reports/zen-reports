@@ -3,9 +3,13 @@ import LearnMoreButton from '@/components/shared/LearnMoreButton';
 import { ColumnDef, DataTable } from '@/components/shared/DataTable';
 import { PassRateBadge } from '@/components/shared/PassRateBadge';
 import { StatusCountBadge } from '@/components/shared/StatusCountBadge';
-import { formatDateLocal, formatDateParts, generateExportFilename } from '@zen-reports/zen-core';
-import type { HistoryData } from '@zen-reports/zen-core';
-import { computePassRate } from '@zen-reports/zen-core';
+import {
+  formatDateLocal,
+  formatDateParts,
+  generateExportFilename,
+} from '@zen-reports/zen-core/browser';
+import type { HistoryData } from '@zen-reports/zen-core/browser';
+import { computePassRate } from '@zen-reports/zen-core/browser';
 import {
   CartesianGrid,
   Line,

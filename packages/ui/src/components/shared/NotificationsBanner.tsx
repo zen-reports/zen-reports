@@ -1,5 +1,5 @@
 import Kbd from '@/components/shared/Kbd';
-import type { AppNotification } from '@zen-reports/zen-core';
+import type { AppNotification } from '@zen-reports/zen-core/browser';
 
 export interface NotificationsBannerProps {
   notifications: AppNotification[];

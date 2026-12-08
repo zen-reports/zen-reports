@@ -1,10 +1,10 @@
 import { useMemo } from 'react';
-import type { TestSuite } from '@zen-reports/zen-core';
+import type { TestSuite } from '@zen-reports/zen-core/browser';
 import StatCard from '@/components/shared/StatCard';
 import InfoTooltip from '@/components/shared/InfoTooltip';
 
-import { formatDuration, truncateMiddlePath } from '@zen-reports/zen-core';
-import { collectAllCases, computeFileStats, type FileStats } from '@zen-reports/zen-core';
+import { formatDuration, truncateMiddlePath } from '@zen-reports/zen-core/browser';
+import { collectAllCases, computeFileStats, type FileStats } from '@zen-reports/zen-core/browser';
 
 export interface FileMetricsSectionProps {
   suites: TestSuite[];

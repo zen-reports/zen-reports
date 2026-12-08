@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ThemeMode } from '@zen-reports/zen-core';
+import type { ThemeMode } from '@zen-reports/zen-core/browser';
 
 export interface ThemeControlsProps {
   theme: ThemeMode;

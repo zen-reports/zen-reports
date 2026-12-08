@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import CurrentRunMissingNotice from '@/components/shared/CurrentRunMissingNotice';
-import type { HistoryRun } from '@zen-reports/zen-core';
-import { formatDate, formatDuration, computePassRate } from '@zen-reports/zen-core';
+import type { HistoryRun } from '@zen-reports/zen-core/browser';
+import { formatDate, formatDuration, computePassRate } from '@zen-reports/zen-core/browser';
 import { PassRateBadge } from '@/components/shared/PassRateBadge';
 import Kbd from '@/components/shared/Kbd';
 

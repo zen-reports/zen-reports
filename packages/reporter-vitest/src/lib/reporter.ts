@@ -7,6 +7,7 @@ import {
   maybeOpenReport,
   processAttachments,
   pruneReportDataForSummary,
+  RemoteHistoryStore,
   resolveConfig,
   resolveHistoryDbPath,
   SqliteHistoryStore,
@@ -669,19 +670,40 @@ export class ZenVitestReporter {
       }
 
       if (config.enableHistory !== false) {
-        const dbPath = resolveHistoryDbPath(cwd, outputDir, config.history);
-        if (fs.existsSync(dbPath)) {
-          const store = new SqliteHistoryStore({ dbPath });
+        let historyPayload: unknown = null;
+        if (
+          typeof config.history === 'object' &&
+          config.history !== null &&
+          config.history.mode === 'remote'
+        ) {
+          const store = new RemoteHistoryStore(config.history);
           try {
-            const historyPayload = await store.getHistoryData(localHistoryOpts?.windowSize);
-            fs.writeFileSync(
-              path.join(outputDir, 'history.json'),
-              JSON.stringify(historyPayload),
-              'utf8'
+            historyPayload = await store.getHistoryData();
+          } catch (err) {
+            console.warn(
+              `[zen-reporter] Failed to fetch remote history: ${(err as Error).message}`
             );
           } finally {
             await store.close();
           }
+        } else {
+          const dbPath = resolveHistoryDbPath(cwd, outputDir, config.history);
+          if (fs.existsSync(dbPath)) {
+            const store = new SqliteHistoryStore({ dbPath });
+            try {
+              historyPayload = await store.getHistoryData(localHistoryOpts?.windowSize);
+            } finally {
+              await store.close();
+            }
+          }
+        }
+
+        if (historyPayload) {
+          fs.writeFileSync(
+            path.join(outputDir, 'history.json'),
+            JSON.stringify(historyPayload),
+            'utf8'
+          );
         }
       }
 
