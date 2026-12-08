@@ -217,6 +217,10 @@ export async function driveReporter(options: DriveOptions): Promise<ReportData> 
   const reporter = new ZenReporter({
     outputDir: options.outputDir,
     enableHistory: false,
+    // Force history off so harness-driven runs are deterministic and never touch
+    // the consumer's history database or remote server, regardless of the
+    // package's zen.config.json.
+    history: false,
     openAutomatically: 'never',
     ...(options.configOptions ?? {}),
   });

@@ -77,7 +77,8 @@ test.describe('Report artifact snapshot (end-to-end)', () => {
       // .zen-config.json records the resolved output directory and history mode.
       const meta = JSON.parse(fs.readFileSync(path.join(dir, '.zen-config.json'), 'utf8'));
       expect(meta.outputDir).toBe(path.relative(process.cwd(), dir));
-      expect(meta.history.mode).toBe('local');
+      // The harness forces history off, so the meta records the 'off' mode.
+      expect(meta.history.mode).toBe('off');
 
       // History is disabled for this run, so no SQLite file is created.
       expect(fs.existsSync(path.join(dir, 'history.db'))).toBe(false);

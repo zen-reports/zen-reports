@@ -88,6 +88,10 @@ test.describe('Playwright ZenReporter (direct lifecycle)', () => {
       expect(s.gitCommit).toBeTruthy();
       expect(data.testRun.runner).toBe('playwright');
       // zen.config.json at the package root sets testRunName to "Unit Tests Run #{N}"
+      // The harness drives the reporter into a fresh temp outputDir with history
+      // forced off, so no prior runs exist in that directory and resolveRunNumber
+      // always resolves to 1; the package config sets the "Unit Tests Run #{N}"
+      // pattern, so the name is deterministically "Unit Tests Run #1".
       expect(data.testRun.testRunName).toBe('Unit Tests Run #1');
 
       const flakyCase = findCase(data, 'flaky');
@@ -333,7 +337,8 @@ test.describe('Playwright ZenReporter (direct lifecycle)', () => {
 
       const meta = JSON.parse(fs.readFileSync(path.join(dir, '.zen-config.json'), 'utf8'));
       expect(meta.outputDir).toBe(path.relative(process.cwd(), dir));
-      expect(meta.history.mode).toBe('local');
+      // The harness forces history off, so the meta records the 'off' mode.
+      expect(meta.history.mode).toBe('off');
     } finally {
       rm(dir);
     }

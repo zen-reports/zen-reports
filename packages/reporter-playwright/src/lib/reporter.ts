@@ -566,7 +566,7 @@ class ZenReporter implements Reporter {
       const historyMeta =
         typeof this.reportConfig.history === 'object' && this.reportConfig.history !== null
           ? {
-              mode: this.reportConfig.history.mode,
+              mode: this.reportConfig.history.mode ?? 'local',
               ...(this.reportConfig.history.mode === 'remote'
                 ? {
                     serverUrl: this.reportConfig.history.serverUrl,
@@ -574,7 +574,9 @@ class ZenReporter implements Reporter {
                   }
                 : {}),
             }
-          : { mode: this.reportConfig.history ?? 'local' };
+          : {
+              mode: this.reportConfig.history === false ? 'off' : 'local',
+            };
       fs.writeFileSync(
         path.join(resolvedOutDir, '.zen-config.json'),
         JSON.stringify({ outputDir: this.reportConfig.outputDir, history: historyMeta }, null, 2)
