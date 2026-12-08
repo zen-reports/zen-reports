@@ -1,4 +1,4 @@
-import { expect, test } from './coverage-fixture';
+import { expect, expectDashboardTitle, test } from './coverage-fixture';
 
 /**
  * End-to-end tests for the Zen Reports dashboard, run against the committed
@@ -9,8 +9,7 @@ test.describe('Zen Reports dashboard', () => {
   test('renders the overview from the fixture report', async ({ page }) => {
     await page.goto('/');
 
-    // The fixture run uses the Playwright runner, so the document title reflects it.
-    await expect(page).toHaveTitle('Zen Reports — Playwright Test Results');
+    await expectDashboardTitle(page);
 
     // Header shows the fixture project and run names.
     await expect(page.getByText('ui-e2e')).toBeVisible();
@@ -33,7 +32,7 @@ test.describe('Zen Reports dashboard', () => {
 
   test('shows the fixture failure on the Failures tab', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveTitle('Zen Reports — Playwright Test Results');
+    await expectDashboardTitle(page);
 
     await page.locator('aside nav button', { hasText: 'Failures' }).click();
 
@@ -51,7 +50,7 @@ test.describe('Zen Reports dashboard', () => {
 
   test('switches tabs via sidebar navigation', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveTitle('Zen Reports — Playwright Test Results');
+    await expectDashboardTitle(page);
 
     await page.locator('aside nav button', { hasText: 'Suites' }).click();
     await expect(page.getByText('Demo Suite')).toBeVisible();
@@ -136,7 +135,7 @@ test.describe('Zen Reports dashboard', () => {
 
   test('shows failure details with stdout, stderr, and code snippet', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveTitle('Zen Reports — Playwright Test Results');
+    await expectDashboardTitle(page);
 
     await page.locator('aside nav button', { hasText: 'Failures' }).click();
     await page.getByRole('button', { name: 'Expand All' }).click();
@@ -159,7 +158,7 @@ test.describe('Zen Reports dashboard', () => {
 
   test('shows the notification banner and center, and marks all read', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveTitle('Zen Reports — Playwright Test Results');
+    await expectDashboardTitle(page);
 
     // The fixture config warning surfaces as an alert banner in the summary view.
     await page.goto('/?view=summary');
@@ -192,7 +191,7 @@ test.describe('Zen Reports dashboard', () => {
 
   test('navigates tabs and toggles the sidebar with keyboard shortcuts', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveTitle('Zen Reports — Playwright Test Results');
+    await expectDashboardTitle(page);
 
     // Number keys jump to tabs by sidebar position (3 = Suites, 5 = Failures).
     await page.keyboard.press('3');
@@ -212,7 +211,7 @@ test.describe('Zen Reports dashboard', () => {
 
   test('focuses the active tab search input with the F shortcut', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveTitle('Zen Reports — Playwright Test Results');
+    await expectDashboardTitle(page);
 
     await page.locator('aside nav button', { hasText: 'Files' }).click();
     const search = page.locator('input[data-search-input]');
@@ -224,7 +223,7 @@ test.describe('Zen Reports dashboard', () => {
 
   test('expands all failure groups with the X shortcut', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveTitle('Zen Reports — Playwright Test Results');
+    await expectDashboardTitle(page);
 
     await page.locator('aside nav button', { hasText: 'Failures' }).click();
 
@@ -234,7 +233,7 @@ test.describe('Zen Reports dashboard', () => {
 
   test('opens the notification center with the O shortcut', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveTitle('Zen Reports — Playwright Test Results');
+    await expectDashboardTitle(page);
 
     await page.keyboard.press('o');
     await expect(page.getByRole('heading', { name: 'Notifications' })).toBeVisible();
@@ -242,7 +241,7 @@ test.describe('Zen Reports dashboard', () => {
 
   test('persists dark mode and theme palette across reloads', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveTitle('Zen Reports — Playwright Test Results');
+    await expectDashboardTitle(page);
 
     // The theme palette defaults to Bamboo when no preference is stored.
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'bamboo');
@@ -267,7 +266,7 @@ test.describe('Zen Reports dashboard', () => {
 
   test('filters suites by status to show only failed cases', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveTitle('Zen Reports — Playwright Test Results');
+    await expectDashboardTitle(page);
 
     await page.locator('aside nav button', { hasText: 'Suites' }).click();
 
@@ -290,7 +289,7 @@ test.describe('Zen Reports dashboard', () => {
 
   test('previews image and text attachments from test failure details', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveTitle('Zen Reports — Playwright Test Results');
+    await expectDashboardTitle(page);
 
     await page.locator('aside nav button', { hasText: 'Suites' }).click();
     await page.locator('summary', { hasText: 'Demo Suite' }).click();

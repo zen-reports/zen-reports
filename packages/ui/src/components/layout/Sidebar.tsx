@@ -275,8 +275,6 @@ interface SidebarProps {
   interruptedCount: number;
   isHistoryDisabled: boolean;
   isMinimalReport?: boolean;
-  /** Test runner that generated the displayed report (drives the brand subtitle). */
-  runner?: 'playwright' | 'vitest';
   notificationCount?: number;
   totalNotificationCount?: number;
   onOpenNotifications?: () => void;
@@ -298,7 +296,6 @@ interface SidebarProps {
  * @param props.interruptedCount - Total number of interrupted test cases.
  * @param props.isHistoryDisabled - Whether historical features are disabled.
  * @param props.isMinimalReport - Whether report is running in minimal mode.
- * @param props.runner - Test runner that generated the report; selects the subtitle wording.
  * @param props.notificationCount - Number of unread notifications to display on badge.
  * @param props.totalNotificationCount - Total number of notifications across read and unread states.
  * @param props.onOpenNotifications - Callback to open the Notification Center modal.
@@ -316,7 +313,6 @@ export default function Sidebar({
   interruptedCount,
   isHistoryDisabled,
   isMinimalReport,
-  runner,
   notificationCount = 0,
   totalNotificationCount = 0,
   onOpenNotifications,
@@ -445,7 +441,7 @@ export default function Sidebar({
 
             {/* Bottom Row: Subtitle covering optimal width */}
             <div className="truncate text-xs font-semibold tracking-tight text-text-body-mid select-none dark:text-text-muted">
-              Beautiful {runner === 'vitest' ? 'Vitest' : 'Playwright'} Reports
+              Beautiful Test Reports
             </div>
           </>
         )}

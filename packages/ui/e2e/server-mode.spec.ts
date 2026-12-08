@@ -1,4 +1,4 @@
-import { expect, test } from './coverage-fixture';
+import { expect, expectDashboardTitle, test } from './coverage-fixture';
 
 /**
  * Run ID of the older fixture run persisted in
@@ -11,7 +11,7 @@ const OLDER_RUN_ID = '2025-01-01T09-00-00-000Z__ui-e2e-older-run';
 test.describe('Zen Reports dashboard (server mode)', () => {
   test('renders the run history table and switches runs from it', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveTitle('Zen Reports — Playwright Test Results');
+    await expectDashboardTitle(page);
 
     await page.locator('aside nav button', { hasText: 'History' }).click();
 
@@ -40,7 +40,7 @@ test.describe('Zen Reports dashboard (server mode)', () => {
 
   test('switches runs via the header quick switcher', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveTitle('Zen Reports — Playwright Test Results');
+    await expectDashboardTitle(page);
 
     await expect(page.getByRole('button', { name: 'Switch Run' })).toBeVisible();
     await page.getByRole('button', { name: 'Switch Run' }).click();
@@ -63,7 +63,7 @@ test.describe('Zen Reports dashboard (server mode)', () => {
 
   test('deep-links to a historical run on first paint', async ({ page }) => {
     await page.goto(`/?runId=${OLDER_RUN_ID}`);
-    await expect(page).toHaveTitle('Zen Reports — Playwright Test Results');
+    await expectDashboardTitle(page);
 
     // The older run's report loads straight from /api/runs with no interaction.
     await expect(page.getByText('UI E2E Older Run', { exact: true })).toBeVisible();
@@ -79,7 +79,7 @@ test.describe('Zen Reports dashboard (server mode)', () => {
 
   test('shows the not-found state for an unknown run and recovers', async ({ page }) => {
     await page.goto('/?runId=does-not-exist');
-    await expect(page).toHaveTitle('Zen Reports — Playwright Test Results');
+    await expectDashboardTitle(page);
 
     await expect(page.getByText('Test Run Not Found')).toBeVisible();
     await expect(page.locator('code', { hasText: 'does-not-exist' })).toBeVisible();
@@ -94,7 +94,7 @@ test.describe('Zen Reports dashboard (server mode)', () => {
 
   test('selects runs from the quick switcher with keyboard shortcuts', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveTitle('Zen Reports — Playwright Test Results');
+    await expectDashboardTitle(page);
 
     // Wait for the switcher to be ready before using the Q shortcut.
     await expect(page.getByRole('button', { name: 'Switch Run' })).toBeVisible();
@@ -123,7 +123,7 @@ test.describe('Zen Reports dashboard (server mode)', () => {
 
   test('opens the full run switcher modal with the / shortcut', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveTitle('Zen Reports — Playwright Test Results');
+    await expectDashboardTitle(page);
 
     await expect(page.getByRole('button', { name: 'Switch Run' })).toBeVisible();
     await page.keyboard.press('/');
@@ -142,7 +142,7 @@ test.describe('Zen Reports dashboard (server mode)', () => {
     page,
   }) => {
     await page.goto('/');
-    await expect(page).toHaveTitle('Zen Reports — Playwright Test Results');
+    await expectDashboardTitle(page);
 
     await page.locator('aside nav button', { hasText: 'Insights' }).click();
 

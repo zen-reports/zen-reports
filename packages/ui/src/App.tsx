@@ -161,9 +161,8 @@ export default function App() {
   }, [theme]);
 
   useEffect(() => {
-    const runner = reportData?.testRun?.runner;
-    document.title = `Zen Reports — ${runner === 'vitest' ? 'Vitest' : 'Playwright'} Test Results`;
-  }, [reportData?.testRun?.runner]);
+    document.title = 'Zen Reports — Test Results';
+  }, []);
 
   useEffect(() => {
     const applyMode = (isDark: boolean) => {
@@ -938,7 +937,6 @@ export default function App() {
           interruptedCount={interruptedCount}
           isHistoryDisabled={isHistoryDisabled}
           isMinimalReport={isMinimalReport}
-          runner={reportData?.testRun?.runner}
           notificationCount={unreadCount}
           totalNotificationCount={totalCount}
           onOpenNotifications={() => setIsNotificationCenterOpen(true)}

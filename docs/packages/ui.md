@@ -2,10 +2,7 @@
 
 > Package: `packages/ui` · Deps: `@zen-reports/zen-core` · Build: Vite (single-file HTML bundle)
 
-The React dashboard that renders Zen Reports' interactive HTML report. It
-ships as a **self-contained single-file `dist/index.html`** bundle: all
-JavaScript, CSS, and the report/history datasets are inlined, so the generated
-report works offline with zero dependencies.
+The React dashboard that renders Zen Reports' interactive HTML report. It ships as a **self-contained single-file `dist/index.html`** bundle: all JavaScript, CSS, and the report/history datasets are inlined, so the generated report works offline with zero dependencies.
 
 ---
 
@@ -17,7 +14,7 @@ packages/ui/
 ├── vite.config.ts          # Single-file bundling config
 ├── vitest.config.ts        # Vitest unit test config (jsdom environment, @ → src alias)
 ├── playwright.config.ts    # Playwright e2e config (two dev-server webServers + fixture reports)
-├── tests/                  # Vitest unit tests (hooks, shared components, clipboard util)
+├── tests/                  # Vitest unit tests (hooks, tab sections, charts, modals, shared components, clipboard util)
 ├── e2e/                    # Playwright e2e specs (offline + server-mode) and fixture reports
 ├── src/
 │   ├── main.tsx            # React application entry point
@@ -39,54 +36,10 @@ npm run test  -w @zen-reports/zen-ui   # run the UI Vitest unit tests (root: `np
 npm run test:e2e -w @zen-reports/zen-ui # run the UI Playwright e2e suite (root: `npm run test:ui:e2e`)
 ```
 
-- **Dev server**: during `npm run dev`, middleware serves live data from the
-  directory named by `ZEN_REPORT_DIR` (default
-  `packages/reporter-playwright/zen-report`; root scripts set it per reporter,
-  e.g. `dev:vitest` points at `packages/reporter-vitest/zen-report`):
-  `report.json`, `history.json`, `attachments/`, plus `/api/runs` and
-  `/api/tests/:testId` for historical run and test detail lookups.
-- **Template build**: `npm run build` emits the data-free single-file bundle
-  (single-file inlining via `vite-plugin-singlefile`, with bundled
-  third-party licenses written to `dist/THIRD_PARTY_LICENSES.txt`). The
-  **reporter** packages copy this template into their own `dist/`
-  (`build:template`) and inline `report.json` / `history.json` into a
-  `<script id="report-data">` tag when generating a report.
-- **Unit tests**: `tests/` holds Vitest unit tests (jsdom + Testing Library),
-  covering the `usePagination`, `useKeyboardShortcuts`, and `useNotifications`
-  hooks; the `StatusPill`, `StatusCountBadge`, `PaginationFooter`,
-  `PageSizeControl`, `Kbd`, `PassRateBadge`, `StatCard`, `InfoTooltip`,
-  `Toast`, `SearchInput`, `BaseModal`, and `DataTable`/`ExportCsvButton`
-  shared components; and the `clipboard` utility, which uses only the async
-  Clipboard API (`navigator.clipboard.writeText`) and resolves `false` when
-  that API is unavailable or rejects. `vitest.config.ts` maps the `@` alias
-  to `src/` so tests import components exactly as app code does.
-- **E2e tests**: `e2e/` holds the Playwright browser e2e suite, split into two specs
-  driven by two committed fixture reports. `dashboard.spec.ts` runs against the
-  offline fixture in `e2e/fixtures/fixture-report` (a single `report.json` with no
-  history data) and covers overview rendering, the result breakdown stats, failure
-  deep-dive details (error message, stack trace, code snippet, stdout/stderr), the
-  notification banner and notification center (unread badge, mark-all-read), keyboard
-  shortcuts (tab selection, sidebar toggle, search focus, expand-all, notification
-  center), dark-mode and theme persistence across reloads, file-search filtering,
-  attachment previews (image, text, and missing-file fallback), and the offline
-  History/Insights notices. `server-mode.spec.ts` runs against
-  `e2e/fixtures/fixture-report-server`, which carries the same `report.json` plus a
-  matching `history.json` and `history.db` produced by `generate-history-db.mjs` (two
-  deterministic fixture runs, one older than the fixture's latest run); regenerate with
-  `node packages/ui/e2e/fixtures/fixture-report-server/generate-history-db.mjs` — when
-  editing that fixture's `report.json`, keep the script's older-run literal in sync with
-  it; the script throws if the case list (file + title) has drifted. It
-  covers the run history table, run switching from the header quick switcher (click and
-  `Q`/`1`/`L` keyboard shortcuts), deep-linking to a historical run on first paint, the
-  not-found state and recovery, the full run switcher modal (`/` and `Escape`), and the
-  Insights tab (`Flaky Tests`, `Regressions`, and `Slowest Tests` sections).
-  `playwright.config.ts` starts one vite dev server per fixture — port 4499 for the
-  offline fixture and port 4500 for the server fixture, each with `ZEN_REPORT_DIR`
-  pointed at its committed fixture directory — and maps the two specs to dedicated
-  `chromium` / `chromium-server` projects, so the specs drive the real dashboard over
-  HTTP against fixture data. Locators prefer roles, accessible names, and visible text;
-  stable `data-testid` attributes (such as `test-run-info`, `status-value-*`, and
-  `sidebar-collapse`) are exposed on components without a stable accessible name.
+- **Dev server**: during `npm run dev`, middleware serves live data from the directory named by `ZEN_REPORT_DIR` (default `packages/reporter-playwright/zen-report`; root scripts set it per reporter, e.g. `dev:vitest` points at `packages/reporter-vitest/zen-report`): `report.json`, `history.json`, `attachments/`, plus `/api/runs` and `/api/tests/:testId` for historical run and test detail lookups.
+- **Template build**: `npm run build` emits the data-free single-file bundle (single-file inlining via `vite-plugin-singlefile`, with bundled third-party licenses written to `dist/THIRD_PARTY_LICENSES.txt`). The **reporter** packages copy this template into their own `dist/` (`build:template`) and inline `report.json` / `history.json` into a `<script id="report-data">` tag when generating a report.
+- **Unit tests**: `tests/` holds Vitest unit tests (jsdom + Testing Library) covering the root `App` component; the `usePagination`, `useKeyboardShortcuts`, and `useNotifications` hooks; the tab section components (`Overview`, `FailuresSection`, `FilesSection`, `HistorySection`, `InsightsSection`, `ProjectsSection`, `SuitesSection`, and `TrendsSection`); the trend charts (`DurationTrend`, `PassRateTrend`, `StepCategoryChart`, and `TrendTick`); the modals and header controls (`BaseModal`, `ConfigGeneratorModal`, `HeaderRunSwitcher`, `RunSwitcherModal`, and `NotificationCenterModal`); the Test Case Detail components (`TestCaseCard`, `TestCaseDetail`, `TestErrorAlert`, `TestStdOutput`, `TestAttachments`, `StepItem`, `AttemptTabSelector`, and `UniversalPreviewModal`); the suite tree components (`SuiteView` and `TestSuiteNode`); the shared UI components (`Kbd`, `InfoTooltip`, `SearchInput`, `MultiSelectFilter`, `DateFilterControl`, `DatePicker`, `DataTable`/`ExportCsvButton`, `StatusPill`, `StatusCountBadge`, `PassRateBadge`, `StatCard`, `Toast`, and `CurrentRunMissingNotice`); the visual-regression `VisualDiffViewer`; and the `clipboard` utility, which uses only the async Clipboard API (`navigator.clipboard.writeText`) and resolves `false` when that API is unavailable or rejects. `vitest.config.ts` maps the `@` alias to `src/` so tests import components exactly as app code does.
+- **E2e tests**: `e2e/` holds the Playwright browser e2e suite, split into two specs driven by two committed fixture reports. `dashboard.spec.ts` runs against the offline fixture in `e2e/fixtures/fixture-report` (a single `report.json` with no history data) and covers overview rendering, the result breakdown stats, failure deep-dive details (error message, stack trace, code snippet, stdout/stderr), the notification banner and notification center (unread badge, mark-all-read), keyboard shortcuts (tab selection, sidebar toggle, search focus, expand-all, notification center), dark-mode and theme persistence across reloads, file-search filtering, attachment previews (image, text, and missing-file fallback), and the offline History/Insights notices. `server-mode.spec.ts` runs against `e2e/fixtures/fixture-report-server`, which carries a matching `report.json` (identical to the offline fixture apart from the failing test's attachment bodies) plus a `history.json` and `history.db` produced by `generate-history-db.mjs` (two deterministic fixture runs, one older than the fixture's latest run); regenerate with `node packages/ui/e2e/fixtures/fixture-report-server/generate-history-db.mjs` — when editing that fixture's `report.json`, keep the script's older-run literal in sync with it; the script throws if the case list (file + title) has drifted. It covers the run history table, run switching from the header quick switcher (click and `Q`/`1`/`L` keyboard shortcuts), deep-linking to a historical run on first paint, the not-found state and recovery, the full run switcher modal (`/` and `Escape`), and the Insights tab (`Flaky Tests`, `Regressions`, and `Slowest Tests` sections). `playwright.config.ts` starts one vite dev server per fixture — port 4499 for the offline fixture and port 4500 for the server fixture, whose `ZEN_REPORT_DIR` points at a temp copy of the committed fixture at `packages/ui/.tmp-e2e-server-fixture`, re-copied from the committed directory when the config loads — and maps the two specs to dedicated `chromium` / `chromium-server` projects, so the specs drive the real dashboard over HTTP against fixture data. Locators prefer roles, accessible names, and visible text; stable `data-testid` attributes (such as `test-run-info`, `status-value-*`, and `sidebar-collapse`) are exposed on components without a stable accessible name.
 
 ---
 
@@ -168,7 +121,7 @@ src/components/
     │   ├── UniversalPreviewModal.tsx
     │   ├── AttemptTabSelector.tsx
     │   └── AttemptView.ts              # Attempt normalization & attachment helpers
-    ├── BaseModal.tsx, DataTable.tsx, DateFilterControl.tsx, DatePicker.tsx, Kbd.tsx
+    ├── BaseModal.tsx, CurrentRunMissingNotice.tsx, DataTable.tsx, DateFilterControl.tsx, DatePicker.tsx, Kbd.tsx
     ├── GuideModal.tsx, LearnMoreButton.tsx, ShortcutsModal.tsx, InfoTooltip.tsx, StatusPill.tsx
     ├── SearchInput.tsx, MultiSelectFilter.tsx, TagCloudModal.tsx
     ├── StatCard.tsx, PassRateBadge.tsx, StatusCountBadge.tsx, TestCaseCard.tsx
@@ -178,28 +131,15 @@ src/components/
 
 ---
 
-## Runner-Aware Branding
+The report carries a `runner` field (`'playwright'` | `'vitest'`) on the test run. The runner name and version are displayed in the **Test Run Info** strip inside the hero area of the Overview tab, and the Config Generator modal is runner-aware: its title reads `Vitest Config Generator` or `Playwright Config Generator`, and the generated snippet targets `vitest.config.{ts,js}` or `playwright.config.{ts,js}` accordingly.
 
-The report carries a `runner` field (`'playwright'` | `'vitest'`) on the test
-run. The dashboard surfaces it in three places:
-
-- **Sidebar subtitle**: "Beautiful Playwright Reports" or "Beautiful Vitest Reports".
-- **Browser tab title**: `Zen Reports — Playwright Test Results` or `Zen Reports — Vitest Test Results`.
-
-- **Config Generator modal**: the title reads `Vitest Config Generator` or `Playwright Config Generator`, and the generated snippet targets `vitest.config.{ts,js}` or `playwright.config.{ts,js}` accordingly.
-
-Everything else in the dashboard is runner-agnostic.
+The sidebar subtitle ("Beautiful Test Reports") and browser tab title (`Zen Reports — Test Results`) are constant across runners, and everything else in the dashboard is runner-agnostic.
 
 ---
 
 ## Data Sources
 
-- **Local (offline) mode:** `report.json` + `history.json` datasets inlined by
-  the reporter into the single HTML file. All analytics are computed client-side
-  using `@zen-reports/zen-core` utilities.
-- **Remote (server) mode:** heavy per-test details (steps, stdout/stderr,
-  stack traces, attachment URLs) are lazy-loaded from
-  [`@zen-reports/zen-server`](https://github.com/zen-reports/zen-server) (`GET /api/v1/runs/:runId/tests/:testId`), an optional standalone service with an FSL-1.1-MIT license.
+- **Local (offline) mode:** `report.json` + `history.json` datasets inlined by the reporter into the single HTML file. All analytics are computed client-side using `@zen-reports/zen-core` utilities.
+- **Remote (server) mode:** heavy per-test details (steps, stdout/stderr, stack traces, attachment URLs) are lazy-loaded from [`@zen-reports/zen-server`](https://github.com/zen-reports/zen-server) (`GET /api/v1/runs/:runId/tests/:testId`), an optional standalone service with an FSL-1.1-MIT license.
 
-Shared styling, status colors, and KPI math all come from
-[`@zen-reports/zen-core`](core.md) (`theme.ts`, `statsUtils.ts`, etc.).
+Shared styling, status colors, and KPI math all come from [`@zen-reports/zen-core`](core.md) (`theme.ts`, `statsUtils.ts`, etc.).

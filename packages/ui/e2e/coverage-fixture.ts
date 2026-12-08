@@ -1,6 +1,6 @@
 /// <reference types="node" />
 
-import { test as base, expect } from '@playwright/test';
+import { test as base, expect, type Page } from '@playwright/test';
 import { createCoverageReport } from './coverage-config';
 
 const coverageEnabled = process.env.ZEN_UI_COVERAGE === '1';
@@ -28,3 +28,14 @@ export const test = base.extend<{ autoCoverage: void }>({
 });
 
 export { expect };
+
+/**
+ * Asserts that the dashboard page's document title is the runner-agnostic
+ * brand title.
+ *
+ * @param page - Playwright page driving the dashboard.
+ * @returns {Promise<void>} Resolves when the title matches.
+ */
+export async function expectDashboardTitle(page: Page): Promise<void> {
+  await expect(page).toHaveTitle('Zen Reports — Test Results');
+}
