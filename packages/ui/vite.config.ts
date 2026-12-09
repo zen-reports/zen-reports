@@ -22,7 +22,7 @@ const REPORT_DIR = resolve(
     'packages/reporter-playwright/zen-report'
 );
 
-// Dev server middleware that serves report.json, history.json, attachments, and historical run APIs during `npm run dev`
+// Dev server middleware that serves report.json, history.json, zen-config.json, attachments, and historical run APIs during `npm run dev`
 const serveReportAssets: Plugin = {
   name: 'serve-report-assets',
   configureServer(server) {
@@ -141,6 +141,17 @@ const serveReportAssets: Plugin = {
         res.setHeader('content-type', 'application/json; charset=utf-8');
         res.end(JSON.stringify({ error: String((err as Error)?.message || err) }));
       }
+    });
+
+    // Serves the resolved project zen.config.json so the Config Generator can reflect the
+    // active configuration even when no report has been generated yet (no runs, missing
+    // outputDir). The config file lives in the project directory (parent of REPORT_DIR).
+    server.middlewares.use('/zen-config.json', (_req, res, next) => {
+      const file = resolve(dirname(REPORT_DIR), 'zen.config.json');
+      if (!existsSync(file)) return next();
+      res.statusCode = 200;
+      res.setHeader('content-type', 'application/json; charset=utf-8');
+      res.end(readFileSync(file));
     });
 
     server.middlewares.use('/report.json', (_req, res, next) => {

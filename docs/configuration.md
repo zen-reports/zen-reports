@@ -56,7 +56,7 @@ const remoteHistory: RemoteHistoryConfig = {
 };
 ```
 
-> **Interactive Generator**: You can also tune these options visually! Click **Config Generator** at the bottom of the Zen Reports dashboard sidebar to adjust settings interactively and copy the exact TypeScript or JavaScript configuration snippet.
+> **Interactive Generator**: You can also tune these options visually! Click **Config Generator** at the bottom of the Zen Reports dashboard sidebar to adjust settings interactively and copy the exact TypeScript or JavaScript configuration snippet. The modal reflects the active configuration from the last generated report when one exists; when no report has been generated yet (no runs, missing `outputDir`), it falls back to the project `zen.config.json` so the modal still shows your configured values instead of built-in defaults.
 
 ---
 

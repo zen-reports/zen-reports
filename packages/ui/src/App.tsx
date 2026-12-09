@@ -5,7 +5,10 @@ import FilesSection from '@/components/files/FilesSection';
 import HistorySection from '@/components/history/HistorySection';
 import Sidebar, { type TabKey } from '@/components/layout/Sidebar';
 import Header from '@/components/layout/Header';
-import { ConfigGeneratorModal } from '@/components/layout/ConfigGeneratorModal';
+import {
+  ConfigGeneratorModal,
+  type ConfigGeneratorModalProps,
+} from '@/components/layout/ConfigGeneratorModal';
 import NotificationCenterModal from '@/components/layout/NotificationCenterModal';
 import { ShortcutsModal } from '@/components/shared/ShortcutsModal';
 import BackToTopButton from '@/components/shared/BackToTopButton';
@@ -22,7 +25,12 @@ import {
   parseDarkMode,
   toThemeMode,
 } from '@zen-reports/zen-core/browser';
-import type { HistoryData, HistoryRun, ThemeMode } from '@zen-reports/zen-core/browser';
+import type {
+  HistoryConfig,
+  HistoryData,
+  HistoryRun,
+  ThemeMode,
+} from '@zen-reports/zen-core/browser';
 import type { ReportData, TestSuite } from '@zen-reports/zen-core/browser';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -85,6 +93,7 @@ export default function App() {
   const [reportData, setReportData] = useState<ReportData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [historyData, setHistoryData] = useState<HistoryData | null>(null);
+  const [zenConfig, setZenConfig] = useState<Record<string, unknown> | null>(null);
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isRunSwitcherOpen, setIsRunSwitcherOpen] = useState(false);
   const [isConfigGeneratorOpen, setIsConfigGeneratorOpen] = useState(false);
@@ -505,6 +514,26 @@ export default function App() {
     })();
   }, []);
 
+  // Fetch the project zen.config.json so the Config Generator can reflect the active
+  // configuration even when no report has been generated yet (no runs, missing outputDir).
+  useEffect(() => {
+    if (typeof window === 'undefined' || window.location.protocol === 'file:') return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const resp = await fetch('./zen-config.json');
+        if (!resp.ok || cancelled) return;
+        const cfg = (await resp.json()) as Record<string, unknown>;
+        if (!cancelled) setZenConfig(cfg);
+      } catch {
+        // ignore — config fallback is optional
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const { summary, suites, projectName, testRunName, executorName, executorEmail } = useMemo(() => {
     if (!reportData?.testRun)
       return {
@@ -875,6 +904,74 @@ export default function App() {
     });
   }, []);
 
+  // Builds the Config Generator "active configuration". Prefers the resolved run config
+  // from the loaded report data; falls back to the project zen.config.json when no report
+  // has been generated yet (no runs, missing outputDir) so the modal reflects the user's
+  // configured values instead of built-in defaults.
+  const activeConfig = useMemo<ConfigGeneratorModalProps['activeConfig']>(() => {
+    const tr = reportData?.testRun;
+
+    if (tr) {
+      return {
+        outputDir: tr.outputDir,
+        isCustomOutputDir: tr.isCustomOutputDir,
+        projectName: tr.projectName,
+        testRunName: tr.rawTestRunName || tr.testRunName,
+        theme: normalizeTheme(tr.theme) ?? undefined,
+        isCustomTheme: tr.isCustomTheme,
+        darkMode: tr.darkMode,
+        isCustomDarkMode: tr.isCustomDarkMode,
+        singleSummaryFile: tr.singleSummaryFile,
+        minimalReport: tr.minimalReport,
+        enableHistory: tr.enableHistory,
+        history: tr.history,
+        openAutomatically: tr.openAutomatically,
+      };
+    }
+
+    if (zenConfig) {
+      return {
+        outputDir: typeof zenConfig.outputDir === 'string' ? zenConfig.outputDir : undefined,
+        isCustomOutputDir: typeof zenConfig.outputDir === 'string',
+        projectName: typeof zenConfig.projectName === 'string' ? zenConfig.projectName : undefined,
+        testRunName: typeof zenConfig.testRunName === 'string' ? zenConfig.testRunName : undefined,
+        theme:
+          typeof zenConfig.theme === 'string'
+            ? (normalizeTheme(zenConfig.theme) ?? undefined)
+            : undefined,
+        isCustomTheme: typeof zenConfig.theme === 'string' && zenConfig.theme !== 'Bamboo',
+        darkMode:
+          typeof zenConfig.darkMode === 'string' || typeof zenConfig.darkMode === 'boolean'
+            ? (zenConfig.darkMode as 'system' | 'light' | 'dark' | boolean)
+            : undefined,
+        isCustomDarkMode:
+          (typeof zenConfig.darkMode === 'string' || typeof zenConfig.darkMode === 'boolean') &&
+          zenConfig.darkMode !== 'system',
+        singleSummaryFile:
+          typeof zenConfig.singleSummaryFile === 'boolean'
+            ? zenConfig.singleSummaryFile
+            : undefined,
+        minimalReport:
+          typeof zenConfig.minimalReport === 'boolean' ? zenConfig.minimalReport : undefined,
+        enableHistory:
+          typeof zenConfig.enableHistory === 'string' ||
+          typeof zenConfig.enableHistory === 'boolean'
+            ? (zenConfig.enableHistory as 'auto' | boolean)
+            : undefined,
+        history:
+          zenConfig.history && typeof zenConfig.history === 'object'
+            ? (zenConfig.history as HistoryConfig)
+            : undefined,
+        openAutomatically:
+          typeof zenConfig.openAutomatically === 'string'
+            ? (zenConfig.openAutomatically as 'always' | 'never' | 'on-failure-only')
+            : undefined,
+      };
+    }
+
+    return {};
+  }, [reportData, zenConfig]);
+
   const isAnyModalOpen =
     isRunSwitcherOpen || isConfigGeneratorOpen || isShortcutsModalOpen || isNotificationCenterOpen;
 
@@ -1239,21 +1336,7 @@ export default function App() {
         isOpen={isConfigGeneratorOpen}
         onClose={() => setIsConfigGeneratorOpen(false)}
         runner={reportData?.testRun?.runner}
-        activeConfig={{
-          outputDir: reportData?.testRun?.outputDir,
-          isCustomOutputDir: reportData?.testRun?.isCustomOutputDir,
-          projectName,
-          testRunName: reportData?.testRun?.rawTestRunName || testRunName,
-          theme: normalizeTheme(reportData?.testRun?.theme) ?? undefined,
-          isCustomTheme: reportData?.testRun?.isCustomTheme,
-          darkMode: reportData?.testRun?.darkMode,
-          isCustomDarkMode: reportData?.testRun?.isCustomDarkMode,
-          singleSummaryFile: reportData?.testRun?.singleSummaryFile,
-          minimalReport: reportData?.testRun?.minimalReport,
-          enableHistory: reportData?.testRun?.enableHistory,
-          history: reportData?.testRun?.history,
-          openAutomatically: reportData?.testRun?.openAutomatically,
-        }}
+        activeConfig={activeConfig}
       />
 
       <ShortcutsModal

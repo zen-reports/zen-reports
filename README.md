@@ -112,7 +112,7 @@ export default defineConfig({
 
 > ⚙️ **Full Configuration Guide**: For all available options (`singleSummaryFile`, `minimalReport`, `enableHistory`, `consoleProgress`, `openAutomatically`), production recipes, and remote SaaS setup, see the [Configuration Guide](docs/configuration.md).
 >
-> 💡 **Visual Config Generator**: You can also configure all options interactively in the web dashboard! Click **Config Generator** at the bottom of the sidebar to tune settings and copy the generated snippet directly into your config file.
+> 💡 **Visual Config Generator**: You can also configure all options interactively in the web dashboard! Click **Config Generator** at the bottom of the sidebar to tune settings and copy the generated snippet directly into your config file. When a report exists the modal reflects its active configuration; when no report has been generated yet (no runs, missing `outputDir`) it falls back to the project `zen.config.json` so your configured values are shown instead of built-in defaults.
 
 ### Report Output Structure
 
