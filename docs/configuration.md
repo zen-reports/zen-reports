@@ -92,14 +92,15 @@ history: {
 }
 ```
 
-**Remote** (SaaS / multi-cloud — `mode` and `serverUrl` required):
+**Remote** (SaaS / multi-cloud — `mode`, `serverUrl`, and `projectId` or `ZEN_REPORTER_PROJECT_ID` required for ingestion):
 
 ```ts
 history: {
   mode: 'remote',
   serverUrl: process.env.ZEN_SERVER_URL || 'https://zen-reporter.internal',
-  apiKey: process.env.ZEN_REPORTER_API_KEY, // optional; tenant authentication
-  projectId: 'frontend-e2e', // optional; explicit project/repo identifier
+  apiKey: process.env.ZEN_REPORTER_API_KEY, // optional; project-scoped or read-only API key
+  projectId: 'frontend-e2e', // required for ingestion (or via ZEN_REPORTER_PROJECT_ID); scopes remote queries
+  testEnvironment: process.env.ZEN_REPORTER_ENV, // optional; target environment label (e.g. 'staging', 'prod')
   runId: process.env.GITHUB_RUN_ID, // optional; idempotency key; auto-detected from CI env vars if omitted
   fallbackToLocal: true, // optional; default true — keeps a local SQLite copy when the server is unreachable
   timeoutMs: 5000, // optional; default 5000 ms per ingestion request

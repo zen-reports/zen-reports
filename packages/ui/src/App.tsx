@@ -32,6 +32,30 @@ const InsightsSection = lazy(() => import('@/components/insights/InsightsSection
 
 const faviconUri = `data:image/svg+xml;utf8,${encodeURIComponent(faviconRaw)}`;
 
+/**
+ * Formats an HTTP error response when loading a specific historical run into a user-friendly message.
+ *
+ * @param resp - Failed HTTP fetch response.
+ * @param runId - Identifier of the requested run.
+ * @returns Human-readable error message.
+ */
+async function formatRunFetchError(resp: Response, runId: string): Promise<string> {
+  if (resp.status === 404) {
+    return `Execution run "${runId}" not found in history.`;
+  }
+  const errBody = (await resp.json().catch(() => null)) as { error?: string } | null;
+  if (resp.status === 403) {
+    return (
+      errBody?.error ||
+      `Access denied (403): Run "${runId}" belongs to a different project than the configured API key.`
+    );
+  }
+  if (resp.status === 400) {
+    return errBody?.error || `Invalid request (400) for run "${runId}".`;
+  }
+  return `Server returned status ${resp.status} for run ${runId}`;
+}
+
 declare global {
   interface WindowEventMap {
     'zen:expand-all': CustomEvent<void>;
@@ -238,10 +262,7 @@ export default function App() {
             duration: 5000,
           });
         } else {
-          const errorMsg =
-            resp.status === 404
-              ? `Execution run "${runId}" not found in history.`
-              : `Server returned status ${resp.status} for run ${runId}`;
+          const errorMsg = await formatRunFetchError(resp, runId);
           setLoadError({ runId, message: errorMsg });
           setSelectedRunId(runId);
           if (shouldPushState) {
@@ -398,10 +419,7 @@ export default function App() {
                 setLoadError(null);
                 return;
               }
-              const errorMsg =
-                resp.status === 404
-                  ? `Execution run "${targetRunId}" not found in history.`
-                  : `Server returned status ${resp.status} for run ${targetRunId}`;
+              const errorMsg = await formatRunFetchError(resp, targetRunId);
               setLoadError({ runId: targetRunId, message: errorMsg });
               setSelectedRunId(targetRunId);
               return;

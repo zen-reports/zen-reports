@@ -7,6 +7,7 @@ import type {
   Attachment,
   HistoryData,
   HistoryFileRow,
+  HistoryFilterOptions,
   HistoryFlakyRow,
   HistoryRegressionRow,
   HistoryRun,
@@ -361,22 +362,22 @@ export class SqliteHistoryStore implements HistoryStore {
 
     const insertRunStmt = this.db.prepare(`
       INSERT INTO history_runs (
-        run_id, run_name, raw_test_run_name, executor_name, executor_email, project_name, started_at, ended_at,
+        run_id, run_name, raw_test_run_name, executor_name, executor_email, project_id, project_name, started_at, ended_at,
         run_duration_ms, run_sequential_duration_ms, run_total,
         run_passed, run_flaky, run_failed, run_skipped, run_timed_out, run_interrupted,
         run_workers, run_projects, step_assertions, step_actions,
         step_network, step_hooks, step_waits, step_others,
         git_branch, git_commit, git_commit_full,
-        runner_version, runner, os_name,
+        runner_version, runner, os_name, execution_environment, test_environment,
         config_warnings, system_notices
       ) VALUES (
-        ?, ?, ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?,
         ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?,
         ?, ?, ?, ?,
         ?, ?, ?,
-        ?, ?, ?,
+        ?, ?, ?, ?, ?,
         ?, ?
       )
     `);
@@ -387,6 +388,7 @@ export class SqliteHistoryStore implements HistoryStore {
       options.rawTestRunName ?? null,
       options.executorName ?? null,
       options.executorEmail ?? null,
+      options.projectId || options.projectName,
       options.projectName,
       summary.startTime,
       options.endedAt,
@@ -413,6 +415,8 @@ export class SqliteHistoryStore implements HistoryStore {
       summary.playwrightVersion ?? summary.vitestVersion ?? null,
       options.runner ?? null,
       summary.osName ?? null,
+      options.executionEnvironment ?? (process.env.CI ? 'ci' : 'local'),
+      options.testEnvironment ?? process.env.ZEN_REPORTER_ENV ?? null,
       options.configWarnings ? JSON.stringify(options.configWarnings) : null,
       options.systemNotices ? JSON.stringify(options.systemNotices) : null
     );
@@ -902,14 +906,40 @@ export class SqliteHistoryStore implements HistoryStore {
    * Generates aggregated historical data from the SQLite database.
    *
    * @param windowSize - Maximum number of recent runs to return in the trend window.
+   * @param projectIdOrFilters - Optional project ID string or filter options.
    * @returns Aggregated history dataset.
    */
-  async getHistoryData(windowSize = this.windowSize): Promise<HistoryData> {
+  async getHistoryData(
+    windowSize = this.windowSize,
+    projectIdOrFilters?: string | HistoryFilterOptions
+  ): Promise<HistoryData> {
     await this.init();
 
     if (!this.db) {
       throw new Error('Database not initialized');
     }
+
+    const filters: HistoryFilterOptions =
+      typeof projectIdOrFilters === 'string'
+        ? { projectId: projectIdOrFilters }
+        : (projectIdOrFilters ?? {});
+    const whereClauses: string[] = [];
+    const whereParams: Array<string | number> = [];
+
+    if (filters.projectId) {
+      whereClauses.push('r.project_id = ?');
+      whereParams.push(filters.projectId);
+    }
+    if (filters.executionEnvironment) {
+      whereClauses.push('r.execution_environment = ?');
+      whereParams.push(filters.executionEnvironment);
+    }
+    if (filters.testEnvironment) {
+      whereClauses.push('r.test_environment = ?');
+      whereParams.push(filters.testEnvironment);
+    }
+
+    const whereSql = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
 
     const runsStmt = this.db.prepare(`
       SELECT * FROM (
@@ -921,18 +951,22 @@ export class SqliteHistoryStore implements HistoryStore {
           round(100.0 * (r.run_passed + coalesce(r.run_flaky, 0)) / nullif(r.run_total, 0), 1) AS pass_rate,
           r.step_assertions, r.step_actions, r.step_network, r.step_hooks, r.step_waits, r.step_others,
           r.git_branch,
-        r.executor_name,
-        r.executor_email, r.git_commit, r.git_commit_full,
-          r.executor_name, r.executor_email,
-          r.runner_version, r.runner, r.os_name
+          r.executor_name,
+          r.executor_email, r.git_commit, r.git_commit_full,
+          r.runner_version, r.runner, r.os_name,
+          r.execution_environment, r.test_environment
         FROM history_runs r
+        ${whereSql}
         ORDER BY r.started_at DESC
         LIMIT ?
       )
       ORDER BY started_at ASC
     `);
 
-    const rawRuns = runsStmt.all(windowSize) as unknown as (Record<string, unknown> & {
+    const rawRuns = runsStmt.all(...whereParams, windowSize) as unknown as (Record<
+      string,
+      unknown
+    > & {
       run_files: number;
       step_assertions: number;
       step_actions: number;
@@ -977,6 +1011,10 @@ export class SqliteHistoryStore implements HistoryStore {
         runner_version: r.runner_version ? String(r.runner_version) : undefined,
         runner: r.runner ? String(r.runner) : undefined,
         os_name: r.os_name ? String(r.os_name) : undefined,
+        execution_environment: r.execution_environment
+          ? String(r.execution_environment)
+          : undefined,
+        test_environment: r.test_environment ? String(r.test_environment) : undefined,
         step_categories: hasStepCategories
           ? {
               assertions: Number(r.step_assertions || 0),

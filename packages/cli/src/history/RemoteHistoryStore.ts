@@ -9,8 +9,10 @@ import type {
   Attachment,
   FailedAttempt,
   HistoryData,
+  HistoryFilterOptions,
   ReportData,
   RemoteHistoryConfig,
+  RemoteProjectSummary,
   TestCase,
   TestStep,
 } from '@zen-reports/zen-core';
@@ -18,6 +20,7 @@ import type {
 interface RemoteRunDto {
   id: string;
   runName: string;
+  projectId?: string;
   projectName: string;
   startedAt: string;
   endedAt: string;
@@ -40,6 +43,8 @@ interface RemoteRunDto {
   runnerVersion?: string | null;
   runner?: string | null;
   osName?: string | null;
+  executionEnvironment?: string | null;
+  testEnvironment?: string | null;
 }
 
 interface RemoteTestCaseDto {
@@ -104,6 +109,26 @@ export interface RemoteHistoryStoreOptions extends RemoteHistoryConfig {
 }
 
 /**
+ * HTTP error returned by the remote Zen server, preserving the HTTP status code
+ * (e.g. 400 or 403 for project-scope validation errors).
+ */
+export class RemoteHistoryError extends Error {
+  readonly status: number;
+
+  /**
+   * Creates a RemoteHistoryError.
+   *
+   * @param status - HTTP status code returned by the server.
+   * @param message - Human-readable error description.
+   */
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'RemoteHistoryError';
+    this.status = status;
+  }
+}
+
+/**
  * Remote HTTP implementation of `HistoryStore`.
  * Targets a centralized Zen Reports ingestion service (`@zen-reports/zen-server` or SaaS endpoint).
  * Streams test run metadata, lightweight test cases, and uploads binary attachments via presigned S3 URLs.
@@ -112,6 +137,7 @@ export class RemoteHistoryStore implements HistoryStore {
   readonly serverUrl: string;
   readonly apiKey?: string;
   readonly projectId?: string;
+  readonly testEnvironment?: string;
   readonly runId?: string;
   readonly timeoutMs: number;
   readonly outputDir: string;
@@ -130,9 +156,27 @@ export class RemoteHistoryStore implements HistoryStore {
     this.serverUrl = options.serverUrl.replace(/\/+$/, '');
     this.apiKey = options.apiKey || process.env.ZEN_REPORTER_API_KEY;
     this.projectId = options.projectId || process.env.ZEN_REPORTER_PROJECT_ID;
+    this.testEnvironment = options.testEnvironment || process.env.ZEN_REPORTER_ENV;
     this.runId = options.runId || process.env.ZEN_REPORTER_RUN_ID || process.env.GITHUB_RUN_ID;
     this.timeoutMs = options.timeoutMs ?? 10000;
     this.outputDir = options.outputDir ?? 'zen-report';
+  }
+
+  /**
+   * Extracts a human-readable error message from a failed HTTP response.
+   *
+   * @param res - Failed fetch Response object.
+   * @returns Error message text from JSON body or raw response text.
+   */
+  private async readErrorMessage(res: Response): Promise<string> {
+    const text = await res.text().catch(() => '');
+    if (!text) return res.statusText || `HTTP ${res.status}`;
+    try {
+      const parsed = JSON.parse(text) as { error?: string; message?: string };
+      return parsed.error || parsed.message || text;
+    } catch {
+      return text;
+    }
   }
 
   /**
@@ -215,13 +259,15 @@ export class RemoteHistoryStore implements HistoryStore {
    * @param filePath - Local filesystem path of the attachment to upload.
    * @param name - Display name of the attachment.
    * @param contentType - MIME type of the attachment.
+   * @param projectId - Optional canonical project identifier for scope validation.
    * @returns The storage key or null if upload failed.
    */
   private async uploadAttachmentFile(
     runId: string,
     filePath: string,
     name: string,
-    contentType: string
+    contentType: string,
+    projectId?: string
   ): Promise<{ s3Key: string; s3Url?: string } | null> {
     try {
       // 1. Request presigned upload URL from server
@@ -233,11 +279,18 @@ export class RemoteHistoryStore implements HistoryStore {
           body: JSON.stringify({
             fileName: name,
             contentType: contentType || 'application/octet-stream',
+            ...(projectId ? { projectId } : {}),
           }),
         }
       );
 
       if (!presignRes.ok) {
+        if (presignRes.status === 400 || presignRes.status === 403) {
+          const detail = await this.readErrorMessage(presignRes);
+          console.warn(
+            `[RemoteHistoryStore] Attachment presign rejected (${presignRes.status}): ${detail}`
+          );
+        }
         return null;
       }
 
@@ -348,6 +401,16 @@ export class RemoteHistoryStore implements HistoryStore {
       }
     }
 
+    if (!this.projectId) {
+      throw new RemoteHistoryError(
+        400,
+        'Remote history ingestion requires an explicit projectId (configure history.projectId or set ZEN_REPORTER_PROJECT_ID).'
+      );
+    }
+
+    const resolvedProjectId = this.projectId;
+    const resolvedProjectName = options.projectName || this.projectId;
+
     // Upload with bounded concurrency (up to 5 concurrent uploads)
     const CONCURRENCY = 5;
     for (let i = 0; i < pendingUploads.length; i += CONCURRENCY) {
@@ -358,7 +421,8 @@ export class RemoteHistoryStore implements HistoryStore {
             runId,
             item.absPath,
             item.name,
-            item.contentType || 'application/octet-stream'
+            item.contentType || 'application/octet-stream',
+            resolvedProjectId
           );
           if (uploadInfo) {
             return {
@@ -387,7 +451,8 @@ export class RemoteHistoryStore implements HistoryStore {
       rawTestRunName: options.rawTestRunName ?? null,
       executorName: options.executorName ?? null,
       executorEmail: options.executorEmail ?? null,
-      projectName: this.projectId || options.projectName || 'Default',
+      projectId: resolvedProjectId,
+      projectName: resolvedProjectName,
       startedAt: options.startTime,
       endedAt: options.endedAt,
       runDurationMs: options.summary.duration,
@@ -413,6 +478,8 @@ export class RemoteHistoryStore implements HistoryStore {
       runnerVersion: options.summary.playwrightVersion ?? options.summary.vitestVersion ?? null,
       runner: options.runner ?? null,
       osName: options.summary.osName ?? null,
+      executionEnvironment: options.executionEnvironment ?? (process.env.CI ? 'ci' : 'local'),
+      testEnvironment: options.testEnvironment ?? this.testEnvironment ?? null,
       testCases: options.testCases.map((tc: TestCase) => {
         const suite = (tc.describePath?.length ? tc.describePath.join(' > ') : tc.parent) || '';
         const attempts = tc.attempts ?? 1;
@@ -456,8 +523,17 @@ export class RemoteHistoryStore implements HistoryStore {
     });
 
     if (!res.ok) {
-      const errText = await res.text().catch(() => '');
-      throw new Error(`Remote ingestion failed with status ${res.status}: ${errText}`);
+      const detail = await this.readErrorMessage(res);
+      if (res.status === 400 || res.status === 403) {
+        throw new RemoteHistoryError(
+          res.status,
+          `Remote ingestion rejected (${res.status}) for projectId "${resolvedProjectId}": ${detail}`
+        );
+      }
+      throw new RemoteHistoryError(
+        res.status,
+        `Remote ingestion failed with status ${res.status}: ${detail}`
+      );
     }
 
     const resData = (await res.json().catch(() => null)) as { runName?: string } | null;
@@ -469,13 +545,54 @@ export class RemoteHistoryStore implements HistoryStore {
   }
 
   /**
-   * Retrieves aggregated historical runs from the remote server.
+   * Lists projects that have uploaded runs for the tenant (or the bound project for scoped keys).
+   *
+   * @returns Array of project summaries ordered by lastRunAt DESC.
+   */
+  async getProjects(): Promise<RemoteProjectSummary[]> {
+    const res = await fetch(`${this.serverUrl}/api/v1/projects`, {
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) {
+      const detail = await this.readErrorMessage(res);
+      throw new RemoteHistoryError(
+        res.status,
+        `Failed to list projects from remote server (${res.status}): ${detail}`
+      );
+    }
+    const json = (await res.json()) as { data?: RemoteProjectSummary[] };
+    return json.data ?? [];
+  }
+
+  /**
+   * Retrieves aggregated historical runs from the remote server, optionally scoped to a project
+   * and/or execution/test environment.
    *
    * @param windowSize - Maximum number of runs to fetch (default: 50).
+   * @param projectIdOrFilters - Optional project ID string or filter options; projectId defaults to the store's configured projectId.
    * @returns Historical run dataset.
    */
-  async getHistoryData(windowSize = 50): Promise<HistoryData> {
-    const res = await fetch(`${this.serverUrl}/api/v1/history?windowSize=${windowSize}`, {
+  async getHistoryData(
+    windowSize = 50,
+    projectIdOrFilters?: string | HistoryFilterOptions
+  ): Promise<HistoryData> {
+    const filters: HistoryFilterOptions =
+      typeof projectIdOrFilters === 'string'
+        ? { projectId: projectIdOrFilters }
+        : (projectIdOrFilters ?? {});
+    const effectiveProjectId = filters.projectId ?? this.projectId;
+    const historyParams = new URLSearchParams({ windowSize: String(windowSize) });
+    if (effectiveProjectId) {
+      historyParams.set('projectId', effectiveProjectId);
+    }
+    if (filters.executionEnvironment) {
+      historyParams.set('executionEnvironment', filters.executionEnvironment);
+    }
+    if (filters.testEnvironment) {
+      historyParams.set('testEnvironment', filters.testEnvironment);
+    }
+
+    const res = await fetch(`${this.serverUrl}/api/v1/history?${historyParams.toString()}`, {
       headers: this.getHeaders(),
     });
 
@@ -483,13 +600,41 @@ export class RemoteHistoryStore implements HistoryStore {
       return (await res.json()) as HistoryData;
     }
 
+    if (res.status === 400 || res.status === 403) {
+      const detail = await this.readErrorMessage(res);
+      throw new RemoteHistoryError(
+        res.status,
+        `Project scope error querying history (${res.status}): ${detail}`
+      );
+    }
+
     // Fallback for older servers without /api/v1/history
-    const runsRes = await fetch(`${this.serverUrl}/api/v1/runs?limit=${windowSize}`, {
+    const runsParams = new URLSearchParams({ limit: String(windowSize) });
+    if (effectiveProjectId) {
+      runsParams.set('projectId', effectiveProjectId);
+    }
+    if (filters.executionEnvironment) {
+      runsParams.set('executionEnvironment', filters.executionEnvironment);
+    }
+    if (filters.testEnvironment) {
+      runsParams.set('testEnvironment', filters.testEnvironment);
+    }
+    const runsRes = await fetch(`${this.serverUrl}/api/v1/runs?${runsParams.toString()}`, {
       headers: this.getHeaders(),
     });
 
     if (!runsRes.ok) {
-      throw new Error(`Failed to query history from remote server: ${runsRes.status}`);
+      const detail = await this.readErrorMessage(runsRes);
+      if (runsRes.status === 400 || runsRes.status === 403) {
+        throw new RemoteHistoryError(
+          runsRes.status,
+          `Project scope error querying runs (${runsRes.status}): ${detail}`
+        );
+      }
+      throw new RemoteHistoryError(
+        runsRes.status,
+        `Failed to query history from remote server (${runsRes.status}): ${detail}`
+      );
     }
 
     const { data: runsData = [] } = (await runsRes.json()) as { data: RemoteRunDto[] };
@@ -526,6 +671,8 @@ export class RemoteHistoryStore implements HistoryStore {
         runner_version: r.runnerVersion ?? undefined,
         runner: r.runner ?? undefined,
         os_name: r.osName ?? undefined,
+        execution_environment: r.executionEnvironment ?? undefined,
+        test_environment: r.testEnvironment ?? undefined,
       })),
       flaky: [],
       regressions: [],
@@ -548,6 +695,13 @@ export class RemoteHistoryStore implements HistoryStore {
     });
 
     if (!res.ok) {
+      if (res.status === 400 || res.status === 403) {
+        const detail = await this.readErrorMessage(res);
+        throw new RemoteHistoryError(
+          res.status,
+          `Project scope error fetching run "${runId}" (${res.status}): ${detail}`
+        );
+      }
       return null;
     }
 

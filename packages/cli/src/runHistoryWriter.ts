@@ -21,7 +21,10 @@ export interface WriteRunHistoryOptions {
   rawTestRunName?: string;
   executorName?: string;
   executorEmail?: string;
+  projectId?: string;
   projectName: string;
+  executionEnvironment?: string;
+  testEnvironment?: string;
   shard?: ShardConfig | null;
   outputDir: string;
   /** The test runner that generated this report ('playwright' or 'vitest'). */

@@ -27,6 +27,24 @@ export interface HistoryRun {
   runner_version?: string;
   runner?: string;
   os_name?: string;
+  execution_environment?: string;
+  test_environment?: string;
+}
+
+/** Optional filter criteria for querying historical runs. */
+export interface HistoryFilterOptions {
+  projectId?: string;
+  executionEnvironment?: string;
+  testEnvironment?: string;
+}
+
+/** Summary entry returned by `GET /api/v1/projects`. */
+export interface RemoteProjectSummary {
+  projectId: string;
+  projectName: string;
+  runCount: number;
+  lastRunAt: string;
+  lastRunStatus: 'passed' | 'failed' | 'skipped';
 }
 
 export interface HistoryFlakyRow {
@@ -144,6 +162,8 @@ export interface RemoteHistoryConfig {
   apiKey?: string;
   /** Explicit Project / Repo identifier */
   projectId?: string;
+  /** Target test environment label (e.g. 'staging', 'qa', 'prod') */
+  testEnvironment?: string;
   /**
    * Stable CI execution run key for idempotent de-duplication (e.g. process.env.GITHUB_RUN_ID).
    * If omitted, falls back to automatic detection from CI environment variables.

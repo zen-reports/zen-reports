@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { RemoteHistoryStore } from '../src/history/RemoteHistoryStore';
+import { RemoteHistoryError, RemoteHistoryStore } from '../src/history/RemoteHistoryStore';
 import type { WriteRunHistoryOptions } from '../src/runHistoryWriter';
 
 interface MockRunDto {
@@ -280,7 +280,7 @@ test.describe('RemoteHistoryStore Client', () => {
       mode: 'remote',
       serverUrl,
       apiKey,
-      projectId: 'Playwright E2E Suite',
+      projectId: process.env.ZEN_DEV_PROJECT_ID || 'default-project',
     });
 
     await store.init();
@@ -390,5 +390,330 @@ test.describe('RemoteHistoryStore Client', () => {
     expect(singleCase?.attachments?.[0]?.path).toMatch(attachmentPathPattern);
 
     await store.close();
+  });
+});
+
+test.describe('RemoteHistoryStore projectId scoping', () => {
+  test('sends projectId on saveRun and presign, and filters getHistoryData by projectId', async () => {
+    const capturedPosts: Array<{ projectId?: string; projectName?: string }> = [];
+    const capturedPresignBodies: Array<{ projectId?: string }> = [];
+    const capturedHistoryQueries: string[] = [];
+    const capturedRunsQueries: string[] = [];
+
+    const storedRuns: Array<{
+      id: string;
+      runName: string;
+      projectId: string;
+      projectName: string;
+      startedAt: string;
+      endedAt: string;
+      runDurationMs: number;
+      runSequentialDurationMs: number | null;
+      runTotal: number;
+      runPassed: number;
+      runFailed: number;
+      runSkipped: number;
+      runTimedOut: number;
+      runInterrupted: number;
+      runWorkers: number | null;
+      runProjects: number | null;
+      gitBranch: string | null;
+      gitCommit: string | null;
+      gitCommitFull: string | null;
+    }> = [];
+
+    const server = http.createServer((req, res) => {
+      const parsedUrl = new URL(req.url!, `http://${req.headers.host}`);
+      const pathname = parsedUrl.pathname;
+
+      if (pathname.includes('/attachments/presign') && req.method === 'POST') {
+        let body = '';
+        req.on('data', (chunk) => {
+          body += chunk;
+        });
+        req.on('end', () => {
+          capturedPresignBodies.push(JSON.parse(body));
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(
+            JSON.stringify({
+              uploadUrl: `http://${req.headers.host}/mock-put`,
+              storageKey: 'key-1',
+            })
+          );
+        });
+        return;
+      }
+
+      if (pathname === '/mock-put' && req.method === 'PUT') {
+        res.writeHead(200);
+        return res.end();
+      }
+
+      if (pathname === '/api/v1/runs' && req.method === 'POST') {
+        let body = '';
+        req.on('data', (chunk) => {
+          body += chunk;
+        });
+        req.on('end', () => {
+          const payload = JSON.parse(body);
+          capturedPosts.push({ projectId: payload.projectId, projectName: payload.projectName });
+          storedRuns.push({
+            id: payload.runId,
+            runName: payload.runName,
+            projectId: payload.projectId,
+            projectName: payload.projectName,
+            startedAt: payload.startedAt,
+            endedAt: payload.endedAt,
+            runDurationMs: payload.runDurationMs,
+            runSequentialDurationMs: null,
+            runTotal: payload.runTotal,
+            runPassed: payload.runPassed,
+            runFailed: payload.runFailed,
+            runSkipped: payload.runSkipped,
+            runTimedOut: payload.runTimedOut,
+            runInterrupted: payload.runInterrupted,
+            runWorkers: 1,
+            runProjects: 1,
+            gitBranch: null,
+            gitCommit: null,
+            gitCommitFull: null,
+          });
+          res.writeHead(201, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ runId: payload.runId }));
+        });
+        return;
+      }
+
+      if (pathname === '/api/v1/history' && req.method === 'GET') {
+        const pid = parsedUrl.searchParams.get('projectId');
+        capturedHistoryQueries.push(pid ?? '');
+        if (capturedHistoryQueries.length === 2) {
+          // Exercise fallback to /api/v1/runs on 404
+          res.writeHead(404);
+          return res.end();
+        }
+        const filtered = pid ? storedRuns.filter((r) => r.projectId === pid) : storedRuns;
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end(
+          JSON.stringify({
+            generated_at: new Date().toISOString(),
+            runs: filtered.map((r) => ({
+              run_id: r.id,
+              run_name: r.runName,
+              started_at: r.startedAt,
+              run_duration_ms: r.runDurationMs,
+              run_total: r.runTotal,
+              run_passed: r.runPassed,
+              run_flaky: 0,
+              run_failed: r.runFailed,
+              run_skipped: r.runSkipped,
+              run_timed_out: r.runTimedOut,
+              run_interrupted: r.runInterrupted,
+              pass_rate: 100,
+            })),
+            flaky: [],
+            regressions: [],
+            slowest: [],
+            files: [],
+            tests: [],
+          })
+        );
+      }
+
+      if (pathname === '/api/v1/runs' && req.method === 'GET') {
+        const pid = parsedUrl.searchParams.get('projectId');
+        capturedRunsQueries.push(pid ?? '');
+        const filtered = pid ? storedRuns.filter((r) => r.projectId === pid) : storedRuns;
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ data: filtered }));
+      }
+
+      res.writeHead(404);
+      res.end();
+    });
+
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+    const address = server.address() as AddressInfo;
+    const url = `http://127.0.0.1:${address.port}`;
+
+    try {
+      const tmpDir = makeTempDir('remote-proj-');
+      const attPath = path.join(tmpDir, 'att.txt');
+      fs.writeFileSync(attPath, 'hello');
+
+      const baseOptions = (
+        projectName: string,
+        runName: string,
+        start: string
+      ): WriteRunHistoryOptions => ({
+        startTime: start,
+        endedAt: start,
+        testRunName: runName,
+        projectName,
+        outputDir: tmpDir,
+        runner: 'playwright',
+        summary: {
+          total: 1,
+          passed: 1,
+          flaky: 0,
+          failed: 0,
+          skipped: 0,
+          timedOut: 0,
+          interrupted: 0,
+          duration: 100,
+          totalSequentialDuration: 100,
+          startTime: start,
+          endTime: start,
+          workers: 1,
+          numberOfProjects: 1,
+        },
+        testCases: [
+          {
+            fileName: 'a.spec.ts',
+            parent: 'Suite',
+            project: 'chromium',
+            title: 'test',
+            status: 'passed',
+            duration: 100,
+            attachments: [{ name: 'att', contentType: 'text/plain', path: attPath }],
+          },
+        ],
+      });
+
+      const storeA = new RemoteHistoryStore({
+        mode: 'remote',
+        serverUrl: url,
+        apiKey: 'org-key',
+        projectId: 'proj-alpha',
+      });
+      await storeA.saveRun(
+        baseOptions('Alpha Display Name', 'Alpha Run', '2026-11-01T10:00:00.000Z')
+      );
+
+      const storeB = new RemoteHistoryStore({
+        mode: 'remote',
+        serverUrl: url,
+        apiKey: 'org-key',
+        projectId: 'proj-beta',
+      });
+      await storeB.saveRun(baseOptions('proj-beta', 'Beta Run', '2026-11-01T11:00:00.000Z'));
+
+      expect(capturedPosts).toEqual([
+        { projectId: 'proj-alpha', projectName: 'Alpha Display Name' },
+        { projectId: 'proj-beta', projectName: 'proj-beta' },
+      ]);
+      expect(capturedPresignBodies).toEqual([
+        expect.objectContaining({ projectId: 'proj-alpha' }),
+        expect.objectContaining({ projectId: 'proj-beta' }),
+      ]);
+
+      // First query hits /api/v1/history?projectId=proj-alpha
+      const historyA = await storeA.getHistoryData(10);
+      expect(historyA.runs.map((r) => r.run_name)).toEqual(['Alpha Run']);
+      expect(capturedHistoryQueries[0]).toBe('proj-alpha');
+
+      // Second query triggers 404 fallback to /api/v1/runs?projectId=proj-beta
+      const historyB = await storeB.getHistoryData(10);
+      expect(historyB.runs.map((r) => r.run_name)).toEqual(['Beta Run']);
+      expect(capturedRunsQueries[0]).toBe('proj-beta');
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  test('throws RemoteHistoryError on 400 and 403 project-scope responses', async () => {
+    const server = http.createServer((req, res) => {
+      const parsedUrl = new URL(req.url!, `http://${req.headers.host}`);
+      if (parsedUrl.pathname === '/api/v1/history') {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ error: 'API key is scoped to project "proj-a"' }));
+      }
+      if (parsedUrl.pathname.startsWith('/api/v1/runs/') && req.method === 'GET') {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ error: 'Run belongs to another project' }));
+      }
+      if (parsedUrl.pathname === '/api/v1/runs' && req.method === 'POST') {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ error: 'projectId is required for project-scoped keys' }));
+      }
+      res.writeHead(404);
+      res.end();
+    });
+
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+    const address = server.address() as AddressInfo;
+    const url = `http://127.0.0.1:${address.port}`;
+
+    try {
+      const store = new RemoteHistoryStore({
+        mode: 'remote',
+        serverUrl: url,
+        apiKey: 'scoped-key',
+        projectId: 'proj-b',
+      });
+
+      await expect(store.getHistoryData(10)).rejects.toThrow(RemoteHistoryError);
+      await expect(store.getHistoryData(10)).rejects.toThrow(/proj-a/);
+      await expect(store.getRunReport('other-run')).rejects.toThrow(/another project/);
+
+      const missingProjectStore = new RemoteHistoryStore({
+        mode: 'remote',
+        serverUrl: url,
+        apiKey: 'scoped-key',
+      });
+      await expect(
+        missingProjectStore.saveRun({
+          startTime: '2026-11-01T10:00:00.000Z',
+          endedAt: '2026-11-01T10:00:01.000Z',
+          testRunName: 'Run',
+          projectName: 'proj-b',
+          outputDir: os.tmpdir(),
+          summary: {
+            total: 0,
+            passed: 0,
+            flaky: 0,
+            failed: 0,
+            skipped: 0,
+            timedOut: 0,
+            interrupted: 0,
+            duration: 0,
+            totalSequentialDuration: 0,
+            startTime: '2026-11-01T10:00:00.000Z',
+            endTime: '2026-11-01T10:00:01.000Z',
+            workers: 1,
+            numberOfProjects: 1,
+          },
+          testCases: [],
+        })
+      ).rejects.toThrow(/explicit projectId/);
+
+      await expect(
+        store.saveRun({
+          startTime: '2026-11-01T10:00:00.000Z',
+          endedAt: '2026-11-01T10:00:01.000Z',
+          testRunName: 'Run',
+          projectName: 'proj-b',
+          outputDir: os.tmpdir(),
+          summary: {
+            total: 0,
+            passed: 0,
+            flaky: 0,
+            failed: 0,
+            skipped: 0,
+            timedOut: 0,
+            interrupted: 0,
+            duration: 0,
+            totalSequentialDuration: 0,
+            startTime: '2026-11-01T10:00:00.000Z',
+            endTime: '2026-11-01T10:00:01.000Z',
+            workers: 1,
+            numberOfProjects: 1,
+          },
+          testCases: [],
+        })
+      ).rejects.toThrow(/400/);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
   });
 });

@@ -87,8 +87,10 @@ export function handleShow(cwd = process.cwd()) {
         .then((remoteHistory) => {
           writeFileSync(join(reportDir, 'history.json'), JSON.stringify(remoteHistory, null, 2));
         })
-        .catch(() => {
-          /* ignore remote history.json refresh errors */
+        .catch((err) => {
+          if (err?.status === 400 || err?.status === 403) {
+            console.warn(`[zen-reports] ${err.message}`);
+          }
         });
     } else {
       historyNote =
@@ -138,7 +140,8 @@ export function handleShow(cwd = process.cwd()) {
           res.writeHead(200);
           res.end(JSON.stringify({ runs: history.runs }));
         } catch (e) {
-          res.writeHead(500);
+          const statusCode = e?.status === 400 || e?.status === 403 ? e.status : 500;
+          res.writeHead(statusCode);
           res.end(JSON.stringify({ error: String(e?.message || e) }));
         }
         return;
@@ -157,7 +160,8 @@ export function handleShow(cwd = process.cwd()) {
           res.writeHead(200);
           res.end(JSON.stringify(runReport));
         } catch (e) {
-          res.writeHead(500);
+          const statusCode = e?.status === 400 || e?.status === 403 ? e.status : 500;
+          res.writeHead(statusCode);
           res.end(JSON.stringify({ error: String(e?.message || e) }));
         }
         return;
@@ -208,7 +212,8 @@ export function handleShow(cwd = process.cwd()) {
             })
           );
         } catch (e) {
-          res.writeHead(500);
+          const statusCode = e?.status === 400 || e?.status === 403 ? e.status : 500;
+          res.writeHead(statusCode);
           res.end(JSON.stringify({ error: String(e?.message || e) }));
         }
         return;

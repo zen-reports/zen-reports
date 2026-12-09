@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS history_runs (
   raw_test_run_name TEXT,
   executor_name TEXT,
   executor_email TEXT,
+  project_id TEXT,
   project_name TEXT NOT NULL,
   started_at TEXT NOT NULL,
   ended_at TEXT NOT NULL,
@@ -37,6 +38,8 @@ CREATE TABLE IF NOT EXISTS history_runs (
   runner_version TEXT,
   runner TEXT,
   os_name TEXT,
+  execution_environment TEXT,
+  test_environment TEXT,
   config_warnings TEXT,
   system_notices TEXT,
   created_at TEXT DEFAULT CURRENT_TIMESTAMP

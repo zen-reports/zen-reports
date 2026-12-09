@@ -579,7 +579,15 @@ class ZenReporter implements Reporter {
             };
       fs.writeFileSync(
         path.join(resolvedOutDir, '.zen-config.json'),
-        JSON.stringify({ outputDir: this.reportConfig.outputDir, history: historyMeta }, null, 2)
+        JSON.stringify(
+          {
+            outputDir: this.reportConfig.outputDir,
+            projectName: this.reportConfig.projectName,
+            history: historyMeta,
+          },
+          null,
+          2
+        )
       );
     } catch {
       /* ignore non-critical .zen-config.json write errors */

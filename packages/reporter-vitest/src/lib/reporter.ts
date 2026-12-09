@@ -610,7 +610,15 @@ export class ZenVitestReporter {
               };
         fs.writeFileSync(
           path.join(outputDir, '.zen-config.json'),
-          JSON.stringify({ outputDir: config.outputDir, history: historyMeta }, null, 2)
+          JSON.stringify(
+            {
+              outputDir: config.outputDir,
+              projectName: config.projectName,
+              history: historyMeta,
+            },
+            null,
+            2
+          )
         );
       } catch {
         /* ignore non-critical .zen-config.json write errors */
