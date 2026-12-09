@@ -23,7 +23,9 @@ export interface WriteRunHistoryOptions {
   executorEmail?: string;
   projectId?: string;
   projectName: string;
+  /** Execution environment where the run was executed ('ci' or 'local'). */
   executionEnvironment?: string;
+  /** Target environment label for the run; `'Not configured'` when unset. */
   testEnvironment?: string;
   shard?: ShardConfig | null;
   outputDir: string;

@@ -10,7 +10,9 @@
       "startTime": "2025-01-02T10:00:00.000Z",
       "endTime": "2025-01-02T10:00:04.500Z",
       "duration": 4500,
-      "numberOfProjects": 1
+      "numberOfProjects": 1,
+      "executionEnvironment": "ci",
+      "testEnvironment": "staging"
     },
     "projectName": "ui-e2e",
     "testRunName": "UI E2E Fixture Run",

@@ -9,11 +9,17 @@ export interface ConfigGeneratorModalProps {
   isOpen: boolean;
   onClose: () => void;
   runner?: 'playwright' | 'vitest';
+  /**
+   * Source of the active configuration values: the loaded run's resolved config, the project
+   * `zen.config.json` fallback, or built-in defaults when neither is available.
+   */
+  configSource?: 'run' | 'zen-config-json';
   activeConfig?: {
     outputDir?: string;
     isCustomOutputDir?: boolean;
     projectName?: string;
     testRunName?: string;
+    testEnvironment?: string;
     theme?: ThemeMode | ThemeName;
     isCustomTheme?: boolean;
     darkMode?: 'system' | 'light' | 'dark' | boolean;
@@ -39,6 +45,7 @@ interface ConfigState {
   outputDir: string;
   projectName: string;
   testRunName: string;
+  testEnvironment: string;
   theme: 'Bamboo' | 'Lotus' | 'Oasis';
   darkMode: 'system' | 'true' | 'false';
   singleSummaryFile: boolean;
@@ -145,7 +152,7 @@ function pushJsonEntry(
 /**
  * Interactive modal that allows users to configure Zen Reports options and copy ready-to-use Playwright configuration code.
  *
- * @param props - Modal properties including open status, close handler, and active reporter configuration.
+ * @param props - Modal properties including open status, close handler, active reporter configuration, and the source of those configuration values.
  * @returns Config generator modal dialog component.
  */
 export function ConfigGeneratorModal({
@@ -153,6 +160,7 @@ export function ConfigGeneratorModal({
   onClose,
   runner,
   activeConfig,
+  configSource,
 }: ConfigGeneratorModalProps) {
   const isVitest = runner === 'vitest';
   // Baseline initial config from current active test run
@@ -220,6 +228,7 @@ export function ConfigGeneratorModal({
       outputDir: resolvedOutputDir,
       projectName: activeConfig?.projectName || 'Test Automation Project',
       testRunName: activeConfig?.testRunName || 'Nightly Build #{N}',
+      testEnvironment: activeConfig?.testEnvironment || '',
       theme: (activeConfig?.theme as 'Bamboo' | 'Lotus' | 'Oasis') || 'Bamboo',
       darkMode: darkVal,
       singleSummaryFile: activeConfig?.singleSummaryFile ?? true,
@@ -245,6 +254,7 @@ export function ConfigGeneratorModal({
   const [outputDir, setOutputDir] = useState(initialConfig.outputDir);
   const [projectName, setProjectName] = useState(initialConfig.projectName);
   const [testRunName, setTestRunName] = useState(initialConfig.testRunName);
+  const [testEnvironment, setTestEnvironment] = useState(initialConfig.testEnvironment);
   const [theme, setTheme] = useState<'Bamboo' | 'Lotus' | 'Oasis'>(initialConfig.theme);
   const [darkMode, setDarkMode] = useState<'system' | 'true' | 'false'>(initialConfig.darkMode);
   const [singleSummaryFile, setSingleSummaryFile] = useState(initialConfig.singleSummaryFile);
@@ -281,6 +291,7 @@ export function ConfigGeneratorModal({
       setOutputDir(initialConfig.outputDir);
       setProjectName(initialConfig.projectName);
       setTestRunName(initialConfig.testRunName);
+      setTestEnvironment(initialConfig.testEnvironment);
       setTheme(initialConfig.theme);
       setDarkMode(initialConfig.darkMode);
       setSingleSummaryFile(initialConfig.singleSummaryFile);
@@ -303,6 +314,7 @@ export function ConfigGeneratorModal({
     setOutputDir(initialConfig.outputDir);
     setProjectName(initialConfig.projectName);
     setTestRunName(initialConfig.testRunName);
+    setTestEnvironment(initialConfig.testEnvironment);
     setTheme(initialConfig.theme);
     setDarkMode(initialConfig.darkMode);
     setSingleSummaryFile(initialConfig.singleSummaryFile);
@@ -324,6 +336,7 @@ export function ConfigGeneratorModal({
   const isOutputDirChanged = outputDir !== initialConfig.outputDir;
   const isProjectNameChanged = projectName !== initialConfig.projectName;
   const isTestRunNameChanged = testRunName !== initialConfig.testRunName;
+  const isTestEnvironmentChanged = testEnvironment !== initialConfig.testEnvironment;
   const isThemeChanged = theme !== initialConfig.theme;
   const isDarkModeChanged = darkMode !== initialConfig.darkMode;
   const isSingleSummaryFileChanged = singleSummaryFile !== initialConfig.singleSummaryFile;
@@ -435,6 +448,13 @@ export function ConfigGeneratorModal({
         });
       }
 
+      if (testEnvironment) {
+        jsonEntries.push({
+          key: 'testEnvironment',
+          value: testEnvironment,
+          isChanged: isTestEnvironmentChanged,
+        });
+      }
       if (theme && theme !== 'Bamboo') {
         jsonEntries.push({ key: 'theme', value: theme, isChanged: isThemeChanged });
       }
@@ -592,6 +612,13 @@ export function ConfigGeneratorModal({
       });
     }
 
+    // Test Environment
+    if (testEnvironment) {
+      lines.push({
+        text: `        testEnvironment: '${testEnvironment}',`,
+        isChanged: isTestEnvironmentChanged,
+      });
+    }
     // Theme (Bamboo is default, explicit only when non-default or changed)
     if (theme && theme !== 'Bamboo') {
       lines.push({
@@ -738,6 +765,7 @@ export function ConfigGeneratorModal({
     outputDir,
     projectName,
     testRunName,
+    testEnvironment,
     theme,
     darkMode,
     singleSummaryFile,
@@ -755,6 +783,7 @@ export function ConfigGeneratorModal({
     isOutputDirChanged,
     isProjectNameChanged,
     isTestRunNameChanged,
+    isTestEnvironmentChanged,
     isThemeChanged,
     isDarkModeChanged,
     isSingleSummaryFileChanged,
@@ -839,7 +868,13 @@ export function ConfigGeneratorModal({
           ) : (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-border-default/70 bg-surface-200/50 px-2.5 py-0.5 text-[11px] font-medium text-text-body-mid dark:bg-surface-950 dark:text-text-muted">
               <span className="size-1.5 rounded-full bg-success-500" />
-              <span>Active configuration</span>
+              <span>
+                {configSource === 'zen-config-json'
+                  ? 'zen.config.json'
+                  : configSource === 'run'
+                    ? 'Run configuration'
+                    : 'Default configuration'}
+              </span>
             </span>
           )}
         </div>
@@ -856,8 +891,33 @@ export function ConfigGeneratorModal({
               General Settings
             </h4>
 
-            {/* Project Name & Test Run Name (2-column layout) */}
+            {/* General Settings: 2 x 2 grid (Output Directory + Project Name / Test Run Name + Test Environment) */}
             <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="mb-1 flex items-center gap-1.5 font-medium text-text-ink dark:text-text-on-primary">
+                  <span>Output Directory</span>
+                  {!activeConfig?.isCustomOutputDir &&
+                    !isOutputDirChanged &&
+                    outputDir === 'zen-report' && (
+                      <span className="text-[10px] font-normal text-text-muted">
+                        (Using default)
+                      </span>
+                    )}
+                  {isOutputDirChanged && <ModifiedDot />}
+                </label>
+                <input
+                  type="text"
+                  value={outputDir}
+                  onChange={(e) => setOutputDir(e.target.value)}
+                  placeholder="zen-report"
+                  className={`w-full rounded-md border bg-canvas px-2.5 py-1 text-xs text-text-ink transition-colors focus:border-accent-blue focus:outline-hidden dark:text-text-on-primary ${
+                    isOutputDirChanged
+                      ? 'border-accent-blue ring-1 ring-accent-blue/30'
+                      : 'border-border-default'
+                  }`}
+                />
+              </div>
+
               <div>
                 <label className="mb-1 flex items-center gap-1.5 font-medium text-text-ink dark:text-text-on-primary">
                   <span>Project Name</span>
@@ -893,30 +953,29 @@ export function ConfigGeneratorModal({
                   }`}
                 />
               </div>
-            </div>
 
-            {/* Output Directory */}
-            <div>
-              <label className="mb-1 flex items-center gap-1.5 font-medium text-text-ink dark:text-text-on-primary">
-                <span>Output Directory</span>
-                {!activeConfig?.isCustomOutputDir &&
-                  !isOutputDirChanged &&
-                  outputDir === 'zen-report' && (
-                    <span className="text-[10px] font-normal text-text-muted">(Using default)</span>
+              <div>
+                <label className="mb-1 flex items-center gap-1.5 font-medium text-text-ink dark:text-text-on-primary">
+                  <span>Test Environment</span>
+                  {testEnvironment === '' && (
+                    <span className="text-[10px] font-normal text-text-muted">
+                      (Not configured)
+                    </span>
                   )}
-                {isOutputDirChanged && <ModifiedDot />}
-              </label>
-              <input
-                type="text"
-                value={outputDir}
-                onChange={(e) => setOutputDir(e.target.value)}
-                placeholder="zen-report"
-                className={`w-full rounded-md border bg-canvas px-2.5 py-1 text-xs text-text-ink transition-colors focus:border-accent-blue focus:outline-hidden dark:text-text-on-primary ${
-                  isOutputDirChanged
-                    ? 'border-accent-blue ring-1 ring-accent-blue/30'
-                    : 'border-border-default'
-                }`}
-              />
+                  {isTestEnvironmentChanged && <ModifiedDot />}
+                </label>
+                <input
+                  type="text"
+                  value={testEnvironment}
+                  onChange={(e) => setTestEnvironment(e.target.value)}
+                  placeholder="e.g. staging"
+                  className={`w-full rounded-md border bg-canvas px-2.5 py-1 text-xs text-text-ink transition-colors focus:border-accent-blue focus:outline-hidden dark:text-text-on-primary ${
+                    isTestEnvironmentChanged
+                      ? 'border-accent-blue ring-1 ring-accent-blue/30'
+                      : 'border-border-default'
+                  }`}
+                />
+              </div>
             </div>
           </div>
 

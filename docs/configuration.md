@@ -56,7 +56,7 @@ const remoteHistory: RemoteHistoryConfig = {
 };
 ```
 
-> **Interactive Generator**: You can also tune these options visually! Click **Config Generator** at the bottom of the Zen Reports dashboard sidebar to adjust settings interactively and copy the exact TypeScript or JavaScript configuration snippet. The modal reflects the active configuration from the last generated report when one exists; when no report has been generated yet (no runs, missing `outputDir`), it falls back to the project `zen.config.json` so the modal still shows your configured values instead of built-in defaults.
+> **Interactive Generator**: You can also tune these options visually! Click **Config Generator** at the bottom of the Zen Reports dashboard sidebar to adjust settings interactively and copy the exact TypeScript or JavaScript configuration snippet. The modal reflects the configuration of the currently selected run when a report is loaded; when no report has been generated yet (no runs, missing `outputDir`), it falls back to the project `zen.config.json` so the modal still shows your configured values instead of built-in defaults.
 
 ---
 
@@ -67,6 +67,7 @@ const remoteHistory: RemoteHistoryConfig = {
 | `outputDir`         | `string`                                   | `"zen-report"`                                      | Directory where the report bundle, media attachments, and SQLite database are saved. **Must resolve inside the project working directory (`process.cwd()`).** Values that resolve outside cwd (absolute paths, `../` escapes, symlink targets) are rejected with a warning and fall back to `"zen-report"`. For CI, upload the `zen-report/` directory as a build artifact (e.g. `actions/upload-artifact`) rather than pointing `outputDir` at a remote location. |
 | `projectName`       | `string`                                   | _derived from the consumer's `package.json` `name`_ | Project title displayed in the dashboard navigation header. When unset, derived from the consumer project's `package.json` `name`, falling back to the directory name, then the runner-specific project name, and finally `"Test Automation Project"`. Scoped or placeholder package names are skipped in favor of the directory name.                                                                                                                             |
 | `testRunName`       | `string`                                   | `"Test Run #{N}"`                                   | Dynamic run title displayed in the top bar. `{N}` is dynamically replaced with the monotonic run sequence number derived from the most recent run in `history.db`.                                                                                                                                                                                                                                                                                                 |
+| `testEnvironment`   | `string`                                   | `"Not configured"`                                  | Target environment label for the run (e.g. `staging`, `prod`). Works in all history modes. The `ZEN_REPORTER_ENV` environment variable takes precedence when set (useful for per-run overrides in CI); otherwise this option applies as the permanent default. Recorded in the run summary and execution history, and always shown in the dashboard's **Test Run Info** strip.                                                                                     |
 | `theme`             | `'Bamboo' \| 'Lotus' \| 'Oasis'`           | `"Bamboo"`                                          | Initial color theme applied to the web dashboard. Unrecognized or legacy theme names safely fall back to `"Bamboo"` and trigger a dashboard toast notice.                                                                                                                                                                                                                                                                                                          |
 | `darkMode`          | `'system' \| 'light' \| 'dark' \| boolean` | `'system'`                                          | Initial dark/light mode: `'system'` follows the OS preference, `'dark'`/`true` forces dark, `'light'`/`false` forces light                                                                                                                                                                                                                                                                                                                                         |
 | `singleSummaryFile` | `boolean`                                  | `false`                                             | When `true`, generates a standalone `summary.html` and `summary.json` file designed for executive summaries and CI artifact attachments.                                                                                                                                                                                                                                                                                                                           |
@@ -100,7 +101,6 @@ history: {
   serverUrl: process.env.ZEN_SERVER_URL || 'https://zen-reporter.internal',
   apiKey: process.env.ZEN_REPORTER_API_KEY, // optional; project-scoped or read-only API key
   projectId: 'frontend-e2e', // required for ingestion (or via ZEN_REPORTER_PROJECT_ID); scopes remote queries
-  testEnvironment: process.env.ZEN_REPORTER_ENV, // optional; target environment label (e.g. 'staging', 'prod')
   runId: process.env.GITHUB_RUN_ID, // optional; idempotency key; auto-detected from CI env vars if omitted
   fallbackToLocal: true, // optional; default true — keeps a local SQLite copy when the server is unreachable
   timeoutMs: 5000, // optional; default 5000 ms per ingestion request
@@ -254,7 +254,7 @@ When `mode: 'remote'`, the reporter uploads attachments to object storage via pr
 
 With `fallbackToLocal: false`, no local copy is kept and the failure is logged instead. In both cases the run itself still completes and the report is generated normally.
 
-**Local SQLite write failure (pending-runs sidecar)**
+##### Local SQLite write failure (pending-runs sidecar)
 
 Local writes retry up to 3 times with linear backoff to absorb transient database locks. If all attempts fail:
 
@@ -263,7 +263,7 @@ Local writes retry up to 3 times with linear backoff to absorb transient databas
 
 On the next successful local write, every pending sidecar file is re-hydrated into `history.db`, the file is deleted, and a `Rehydrated pending run "..." into execution history.` notice is recorded in the next run's history record.
 
-**Re-uploading fallback runs to the remote server**
+##### Re-uploading fallback runs to the remote server
 
 Runs preserved in the local fallback remain fully queryable in `history.db` and in `history.json` (rebuildable via `npx zr history report`). To catch them up with the remote server once it is reachable again:
 
@@ -344,6 +344,15 @@ The resolved executor is:
 - included in the terminal summary title (`Test Summary: … (Executed by Jane <jane@example.com>)`), and
 - surfaced in `zr history` runs tables, `zr history clean` selection, and `zr history upload` listings.
 
+### 7. Run Environment Tracking (automatic)
+
+Every recorded run captures _where_ it was executed and _which_ environment it targeted:
+
+- **`executionEnvironment`** — derived automatically from the standard `CI` environment variable: `'ci'` when `CI` is set, otherwise `'local'`. Stored in execution history (`history.db` locally, or on the remote server), part of the run summary, and shown in the dashboard header as a **Run on** chip (cloud icon for `CI`, monitor icon for local).
+- **`testEnvironment`** — a root-level option available in **all** history modes (local, remote, or off). Precedence: `ZEN_REPORTER_ENV` environment variable (run-scoped override) → `testEnvironment` config option (permanent default) → default `"Not configured"`. Part of the run summary — so the dashboard's **Test Run Info** strip always shows it, including `Not configured` when nothing is set — and persisted in execution history for historical runs.
+
+> When neither is set, the run records `testEnvironment: 'Not configured'`, which the dashboard shows to signal that the value can be configured.
+
 ---
 
 ## Keeping Options in a Separate File
@@ -355,6 +364,7 @@ When the options object grows — most commonly with remote history and its cred
   "outputDir": "zen-report",
   "projectName": "Web App E2E",
   "testRunName": "CI Build #{N}",
+  "testEnvironment": "staging",
   "singleSummaryFile": true,
   "history": {
     "mode": "remote",

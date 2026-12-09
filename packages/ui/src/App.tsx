@@ -21,6 +21,7 @@ import { copyToClipboard } from '@/utils/clipboard';
 import {
   buildProjectColorMap,
   collectAllCases,
+  DEFAULT_TEST_ENVIRONMENT,
   normalizeTheme,
   parseDarkMode,
   toThemeMode,
@@ -917,6 +918,10 @@ export default function App() {
         isCustomOutputDir: tr.isCustomOutputDir,
         projectName: tr.projectName,
         testRunName: tr.rawTestRunName || tr.testRunName,
+        testEnvironment:
+          tr.summary.testEnvironment && tr.summary.testEnvironment !== DEFAULT_TEST_ENVIRONMENT
+            ? tr.summary.testEnvironment
+            : undefined,
         theme: normalizeTheme(tr.theme) ?? undefined,
         isCustomTheme: tr.isCustomTheme,
         darkMode: tr.darkMode,
@@ -965,6 +970,11 @@ export default function App() {
         openAutomatically:
           typeof zenConfig.openAutomatically === 'string'
             ? (zenConfig.openAutomatically as 'always' | 'never' | 'on-failure-only')
+            : undefined,
+        testEnvironment:
+          typeof zenConfig.testEnvironment === 'string' &&
+          zenConfig.testEnvironment.trim().length > 0
+            ? zenConfig.testEnvironment
             : undefined,
       };
     }
@@ -1337,6 +1347,7 @@ export default function App() {
         onClose={() => setIsConfigGeneratorOpen(false)}
         runner={reportData?.testRun?.runner}
         activeConfig={activeConfig}
+        configSource={reportData?.testRun ? 'run' : zenConfig ? 'zen-config-json' : undefined}
       />
 
       <ShortcutsModal

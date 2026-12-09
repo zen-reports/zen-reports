@@ -1,7 +1,12 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { buildRunId, normalizeRunner } from '../runHistory.js';
-import { buildSuitesFromCases, computePassRate } from '@zen-reports/zen-core';
+import { getExecutionEnvironment } from '../system.js';
+import {
+  buildSuitesFromCases,
+  computePassRate,
+  DEFAULT_TEST_ENVIRONMENT,
+} from '@zen-reports/zen-core';
 import type { WriteRunHistoryOptions } from '../runHistoryWriter.js';
 import type {
   Attachment,
@@ -415,8 +420,8 @@ export class SqliteHistoryStore implements HistoryStore {
       summary.playwrightVersion ?? summary.vitestVersion ?? null,
       options.runner ?? null,
       summary.osName ?? null,
-      options.executionEnvironment ?? (process.env.CI ? 'ci' : 'local'),
-      options.testEnvironment ?? process.env.ZEN_REPORTER_ENV ?? null,
+      options.executionEnvironment ?? getExecutionEnvironment(),
+      options.testEnvironment ?? process.env.ZEN_REPORTER_ENV?.trim() ?? DEFAULT_TEST_ENVIRONMENT,
       options.configWarnings ? JSON.stringify(options.configWarnings) : null,
       options.systemNotices ? JSON.stringify(options.systemNotices) : null
     );
@@ -1423,6 +1428,10 @@ export class SqliteHistoryStore implements HistoryStore {
       playwrightVersion: runRow.runner === 'vitest' ? undefined : runnerVersion,
       vitestVersion: runRow.runner === 'vitest' ? runnerVersion : undefined,
       osName: runRow.os_name ? String(runRow.os_name) : undefined,
+      executionEnvironment: runRow.execution_environment
+        ? String(runRow.execution_environment)
+        : undefined,
+      testEnvironment: runRow.test_environment ? String(runRow.test_environment) : undefined,
     };
 
     const configWarnings = parseStringArray(runRow.config_warnings);

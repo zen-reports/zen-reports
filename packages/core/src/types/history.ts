@@ -162,8 +162,6 @@ export interface RemoteHistoryConfig {
   apiKey?: string;
   /** Explicit Project / Repo identifier */
   projectId?: string;
-  /** Target test environment label (e.g. 'staging', 'qa', 'prod') */
-  testEnvironment?: string;
   /**
    * Stable CI execution run key for idempotent de-duplication (e.g. process.env.GITHUB_RUN_ID).
    * If omitted, falls back to automatic detection from CI environment variables.

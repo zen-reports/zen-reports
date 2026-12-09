@@ -10,6 +10,7 @@ import * as fs from 'fs';
 import { createRequire } from 'module';
 import * as path from 'path';
 import {
+  getExecutionEnvironment,
   getGitBranch,
   getGitCommit,
   getOsName,
@@ -271,6 +272,8 @@ class ZenReporter implements Reporter {
       gitBranch: getGitBranch(),
       gitCommit: gitCommitInfo.short,
       gitCommitFull: gitCommitInfo.full,
+      executionEnvironment: getExecutionEnvironment(),
+      testEnvironment: this.reportConfig.testEnvironment,
     };
   }
 
@@ -537,6 +540,7 @@ class ZenReporter implements Reporter {
         rawTestRunName: this.reportConfig.rawTestRunName,
         executorName: this.reportConfig.executorName,
         executorEmail: this.reportConfig.executorEmail,
+        testEnvironment: this.reportConfig.testEnvironment,
         projectName: this.reportConfig.projectName,
         shard: this.config?.shard,
         outputDir: this.reportConfig.outputDir,

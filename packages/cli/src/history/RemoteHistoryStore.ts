@@ -2,7 +2,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { buildRunId, normalizeRunner } from '../runHistory.js';
 import { getGitBranch, getGitCommit } from '../gitUtils.js';
-import { buildSuitesFromCases } from '@zen-reports/zen-core';
+import { getExecutionEnvironment } from '../system.js';
+import { buildSuitesFromCases, DEFAULT_TEST_ENVIRONMENT } from '@zen-reports/zen-core';
 import type { HistoryStore } from './HistoryStore.js';
 import type { WriteRunHistoryOptions } from '../runHistoryWriter.js';
 import type {
@@ -137,7 +138,6 @@ export class RemoteHistoryStore implements HistoryStore {
   readonly serverUrl: string;
   readonly apiKey?: string;
   readonly projectId?: string;
-  readonly testEnvironment?: string;
   readonly runId?: string;
   readonly timeoutMs: number;
   readonly outputDir: string;
@@ -156,7 +156,6 @@ export class RemoteHistoryStore implements HistoryStore {
     this.serverUrl = options.serverUrl.replace(/\/+$/, '');
     this.apiKey = options.apiKey || process.env.ZEN_REPORTER_API_KEY;
     this.projectId = options.projectId || process.env.ZEN_REPORTER_PROJECT_ID;
-    this.testEnvironment = options.testEnvironment || process.env.ZEN_REPORTER_ENV;
     this.runId = options.runId || process.env.ZEN_REPORTER_RUN_ID || process.env.GITHUB_RUN_ID;
     this.timeoutMs = options.timeoutMs ?? 10000;
     this.outputDir = options.outputDir ?? 'zen-report';
@@ -478,8 +477,9 @@ export class RemoteHistoryStore implements HistoryStore {
       runnerVersion: options.summary.playwrightVersion ?? options.summary.vitestVersion ?? null,
       runner: options.runner ?? null,
       osName: options.summary.osName ?? null,
-      executionEnvironment: options.executionEnvironment ?? (process.env.CI ? 'ci' : 'local'),
-      testEnvironment: options.testEnvironment ?? this.testEnvironment ?? null,
+      executionEnvironment: options.executionEnvironment ?? getExecutionEnvironment(),
+      testEnvironment:
+        options.testEnvironment ?? process.env.ZEN_REPORTER_ENV?.trim() ?? DEFAULT_TEST_ENVIRONMENT,
       testCases: options.testCases.map((tc: TestCase) => {
         const suite = (tc.describePath?.length ? tc.describePath.join(' > ') : tc.parent) || '';
         const attempts = tc.attempts ?? 1;
@@ -799,6 +799,8 @@ export class RemoteHistoryStore implements HistoryStore {
       playwrightVersion: run.runner === 'vitest' ? undefined : runnerVersion,
       vitestVersion: run.runner === 'vitest' ? runnerVersion : undefined,
       osName: run.osName ?? undefined,
+      executionEnvironment: run.executionEnvironment || undefined,
+      testEnvironment: run.testEnvironment || undefined,
     };
     const runner = normalizeRunner(run.runner, summary);
     return {

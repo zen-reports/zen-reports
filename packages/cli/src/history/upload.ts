@@ -71,6 +71,7 @@ export async function uploadLocalRunsToRemote(
           startTime: testRun.summary.startTime,
           testRunName: testRun.testRunName || runId,
           rawTestRunName: testRun.rawTestRunName,
+          testEnvironment: testRun.summary.testEnvironment,
           executorName: testRun.executorName,
           executorEmail: testRun.executorEmail,
           projectName: testRun.projectName || 'Zen Reports',

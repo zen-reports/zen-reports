@@ -87,6 +87,18 @@ function CopyButton({ onClick, copied, title, ariaLabel }: CopyButtonProps) {
 }
 
 /**
+ * Formats a raw execution environment code for display (e.g. 'ci' → 'CI', 'local' → 'Local').
+ *
+ * @param value - Raw execution environment code from the report summary.
+ * @returns Display string with 'ci' uppercased and other values title-cased.
+ */
+function formatExecutionEnvironment(value: string): string {
+  if (value.toLowerCase() === 'ci') {
+    return 'CI';
+  }
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+/**
  * Header top bar: project/run breadcrumb, quick run switcher, run metadata
  * (date range, duration, git branch/commit with copy buttons), and theme controls.
  *
@@ -180,6 +192,42 @@ export default function Header({
               <span className="max-w-60 truncate">
                 <span className="font-normal text-text-muted">Executed by </span>
                 {executorName || executorEmail}
+              </span>
+            </span>
+          )}
+
+          {summary?.executionEnvironment && (
+            <span
+              data-testid="execution-environment"
+              className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border-default bg-surface-100/80 px-2 py-0.5 text-xs font-medium text-text-ink dark:bg-white/10 dark:text-text-on-primary"
+              title={`Execution environment: ${formatExecutionEnvironment(summary.executionEnvironment)}`}
+            >
+              {summary.executionEnvironment === 'ci' ? (
+                <svg
+                  className="size-3 shrink-0 text-text-muted"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                >
+                  <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
+                </svg>
+              ) : (
+                <svg
+                  className="size-3 shrink-0 text-text-muted"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                >
+                  <rect width="20" height="14" x="2" y="3" rx="2" ry="2" />
+                  <line x1="8" x2="16" y1="21" y2="21" />
+                  <line x1="12" x2="12" y1="17" y2="21" />
+                </svg>
+              )}
+              <span className="max-w-40 truncate">
+                <span className="font-normal text-text-muted">Run on </span>
+                {formatExecutionEnvironment(summary.executionEnvironment)}
               </span>
             </span>
           )}

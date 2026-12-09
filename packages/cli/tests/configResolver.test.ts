@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from 'vitest';
+import { afterAll, expect, test, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -224,5 +224,66 @@ test.describe('resolveRunNumber', () => {
     );
 
     expect(resolveRunNumber(outputDir, outputDir)).toBe(8);
+  });
+});
+test.describe('resolveConfig testEnvironment resolution', () => {
+  test.afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  test('defaults to "Not configured" when neither env var nor option is set', () => {
+    const cfg = resolveConfig(undefined, process.cwd());
+    expect(cfg.testEnvironment).toBe('Not configured');
+    expect((cfg.configWarnings ?? []).filter((w) => w.includes('testEnvironment'))).toEqual([]);
+  });
+
+  test('uses the testEnvironment option when no env var is set', () => {
+    const cfg = resolveConfig({ testEnvironment: 'staging' }, process.cwd());
+    expect(cfg.testEnvironment).toBe('staging');
+  });
+
+  test('trims whitespace around the option value', () => {
+    const cfg = resolveConfig({ testEnvironment: '  staging  ' }, process.cwd());
+    expect(cfg.testEnvironment).toBe('staging');
+  });
+
+  test('uses ZEN_REPORTER_ENV when no option is set', () => {
+    vi.stubEnv('ZEN_REPORTER_ENV', 'prod');
+    const cfg = resolveConfig(undefined, process.cwd());
+    expect(cfg.testEnvironment).toBe('prod');
+  });
+
+  test('gives ZEN_REPORTER_ENV precedence over the option', () => {
+    vi.stubEnv('ZEN_REPORTER_ENV', 'prod');
+    const cfg = resolveConfig({ testEnvironment: 'staging' }, process.cwd());
+    expect(cfg.testEnvironment).toBe('prod');
+  });
+
+  test('falls back to the option when ZEN_REPORTER_ENV is blank', () => {
+    vi.stubEnv('ZEN_REPORTER_ENV', '   ');
+    const cfg = resolveConfig({ testEnvironment: 'staging' }, process.cwd());
+    expect(cfg.testEnvironment).toBe('staging');
+  });
+
+  test('trims whitespace around the env var value', () => {
+    vi.stubEnv('ZEN_REPORTER_ENV', '  prod  ');
+    const cfg = resolveConfig(undefined, process.cwd());
+    expect(cfg.testEnvironment).toBe('prod');
+  });
+
+  test('warns and falls back to the default for an empty-string option', () => {
+    const cfg = resolveConfig({ testEnvironment: '' }, process.cwd());
+    expect(cfg.testEnvironment).toBe('Not configured');
+    expect(cfg.configWarnings ?? []).toContain(
+      'Invalid testEnvironment "" (expected non-empty string). Falling back to default.'
+    );
+  });
+
+  test('warns and falls back to the default for a non-string option', () => {
+    const cfg = resolveConfig({ testEnvironment: 42 }, process.cwd());
+    expect(cfg.testEnvironment).toBe('Not configured');
+    expect(cfg.configWarnings ?? []).toContain(
+      'Invalid testEnvironment "42" (expected non-empty string). Falling back to default.'
+    );
   });
 });

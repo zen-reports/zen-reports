@@ -22,7 +22,7 @@ Dark mode:
 
 ## Features
 
-- **High-Level Test Dashboard**: Visual summary metrics featuring pass rate radial indicators (with dual-tone arcs and flakiness warnings when tests pass via retries), executive diagnostics row (Parallel Speedup ratio with time saved vs serial effort, Test Speed & Consistency showing median pace and P95 outlier horizons, and Worker Utilization showing active workload execution versus idle bottleneck wait), test run details (duration, Git branch & commit hash with one-click copy and toast notifications, projects, suites, test counts, worker threads, Playwright version, operating system), and calculation tooltips.
+- **High-Level Test Dashboard**: Visual summary metrics featuring pass rate radial indicators (with dual-tone arcs and flakiness warnings when tests pass via retries), executive diagnostics row (Parallel Speedup ratio with time saved vs serial effort, Test Speed & Consistency showing median pace and P95 outlier horizons, and Worker Utilization showing active workload execution versus idle bottleneck wait), test run details (duration, test environment, Git branch & commit hash with one-click copy and toast notifications, projects, suites, test counts, worker threads, Playwright version, operating system), a **Run on** chip in the header showing where the run was executed (`CI` or local), and calculation tooltips.
 - **Header Run Switcher**: Quick-switch dropdown in the top navigation bar (press `Q`) to seamlessly toggle between recent historical runs without leaving the active view, complemented by the full historical run switcher modal (`/`).
 - **Per-Project Execution Analytics**: Detailed status bar charts, volume and coverage distribution, and project detail cards comparing Playwright project profiles.
 - **Suite & Spec File Explorer**: Interactive, searchable tree view container for nested `describe` suites with collapsible nodes, bulk expand/collapse controls, retry badges, test case cards, and paginated spec file summary tables.
@@ -112,7 +112,7 @@ export default defineConfig({
 
 > ⚙️ **Full Configuration Guide**: For all available options (`singleSummaryFile`, `minimalReport`, `enableHistory`, `consoleProgress`, `openAutomatically`), production recipes, and remote SaaS setup, see the [Configuration Guide](docs/configuration.md).
 >
-> 💡 **Visual Config Generator**: You can also configure all options interactively in the web dashboard! Click **Config Generator** at the bottom of the sidebar to tune settings and copy the generated snippet directly into your config file. When a report exists the modal reflects its active configuration; when no report has been generated yet (no runs, missing `outputDir`) it falls back to the project `zen.config.json` so your configured values are shown instead of built-in defaults.
+> 💡 **Visual Config Generator**: You can also configure all options interactively in the web dashboard! Click **Config Generator** at the bottom of the sidebar to tune settings and copy the generated snippet directly into your config file. When a report is loaded the modal reflects the configuration of the currently selected run; when no report has been generated yet (no runs, missing `outputDir`) it falls back to the project `zen.config.json` so your configured values are shown instead of built-in defaults.
 
 ### Report Output Structure
 

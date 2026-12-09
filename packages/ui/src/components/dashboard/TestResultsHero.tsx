@@ -228,13 +228,27 @@ export default function TestResultsHero({ summary, suites }: TestResultsHeroProp
                 </span>
               </div>
 
-              <div className="h-3.5 w-px bg-border-default dark:bg-white/20" />
+              {summary.testEnvironment && (
+                <>
+                  <div className="h-3.5 w-px bg-border-default dark:bg-white/20" />
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-semibold text-text-body-mid dark:text-text-muted">
+                      Test Environment:
+                    </span>
+                    <span className="text-sm font-extrabold text-text-ink dark:text-text-on-primary">
+                      {summary.testEnvironment}
+                    </span>
+                  </div>
+                </>
+              )}
+            </div>
 
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
               <div className="flex items-center gap-1.5">
                 <span className="font-semibold text-text-body-mid dark:text-text-muted">
                   Workers:
                 </span>
-                <span className="text-sm font-extrabold text-text-ink dark:text-text-on-primary">
+                <span className="font-semibold text-text-body-mid dark:text-text-muted">
                   {isParallel ? `${summary.workers} Workers` : '1 Worker'}
                 </span>
               </div>
@@ -249,12 +263,12 @@ export default function TestResultsHero({ summary, suites }: TestResultsHeroProp
                 ...(summary.osName ? [{ label: 'OS', value: summary.osName }] : []),
               ].map(({ label, value }) => (
                 <Fragment key={label}>
-                  <div className="h-3.5 w-px bg-border-default dark:bg-white/20" />
+                  <div className="h-3 w-px bg-border-default/70 dark:bg-white/10" />
                   <div className="flex items-center gap-1.5">
                     <span className="font-semibold text-text-body-mid dark:text-text-muted">
                       {label}:
                     </span>
-                    <span className="text-sm font-extrabold text-text-ink dark:text-text-on-primary">
+                    <span className="font-semibold text-text-body-mid dark:text-text-muted">
                       {value}
                     </span>
                   </div>

@@ -21,11 +21,13 @@ describe('ConfigGeneratorModal', () => {
           outputDir: './zen-report',
           projectName: 'My App',
         }}
+        configSource="run"
       />
     );
 
     expect(screen.getByText(/Config Generator/i)).toBeInTheDocument();
     expect(screen.getByDisplayValue('./zen-report')).toBeInTheDocument();
+    expect(screen.getByText('Run configuration')).toBeInTheDocument();
 
     fireEvent.click(screen.getByTitle('Close modal'));
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -59,5 +61,64 @@ describe('ConfigGeneratorModal', () => {
     fireEvent.click(copyBtn);
     expect(navigator.clipboard.writeText).toHaveBeenCalled();
     expect(await screen.findByRole('button', { name: /Copied/i })).toBeInTheDocument();
+  });
+  it('emits the testEnvironment option in the generated config', async () => {
+    Object.assign(navigator, {
+      clipboard: { writeText: vi.fn(() => Promise.resolve()) },
+    });
+
+    render(
+      <ConfigGeneratorModal
+        isOpen
+        onClose={() => {}}
+        runner="playwright"
+        activeConfig={{
+          outputDir: './zen-report',
+          projectName: 'My App',
+          testEnvironment: 'staging',
+        }}
+      />
+    );
+
+    expect(screen.getByDisplayValue('staging')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /JSON \(zen\.config\.json\)/i }));
+
+    fireEvent.click(screen.getByRole('button', { name: /Copy/i }));
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
+      expect.stringContaining('"testEnvironment": "staging"')
+    );
+  });
+  it('shows a (Not configured) hint when testEnvironment is empty', () => {
+    render(
+      <ConfigGeneratorModal
+        isOpen
+        onClose={() => {}}
+        runner="playwright"
+        activeConfig={{
+          outputDir: './zen-report',
+          projectName: 'My App',
+        }}
+      />
+    );
+
+    expect(screen.getByText('(Not configured)')).toBeInTheDocument();
+  });
+
+  it('hides the (Not configured) hint when testEnvironment is set', () => {
+    render(
+      <ConfigGeneratorModal
+        isOpen
+        onClose={() => {}}
+        runner="playwright"
+        activeConfig={{
+          outputDir: './zen-report',
+          projectName: 'My App',
+          testEnvironment: 'staging',
+        }}
+      />
+    );
+
+    expect(screen.queryByText('(Not configured)')).not.toBeInTheDocument();
   });
 });

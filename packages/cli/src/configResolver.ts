@@ -3,7 +3,12 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { createRequire } from 'module';
-import { isPathContained, normalizeTheme, parseDarkMode } from '@zen-reports/zen-core';
+import {
+  DEFAULT_TEST_ENVIRONMENT,
+  isPathContained,
+  normalizeTheme,
+  parseDarkMode,
+} from '@zen-reports/zen-core';
 import { resolveHistoryDbPath } from './runHistoryWriter';
 import { detectPackageManager } from './packageManager';
 import type { HistoryConfig } from '@zen-reports/zen-core';
@@ -18,6 +23,12 @@ export interface ReporterConfig {
   projectName: string;
   testRunName: string;
   rawTestRunName?: string;
+  /**
+   * Resolved target environment under test for this run (e.g. 'staging', 'prod').
+   * Precedence: `ZEN_REPORTER_ENV` env var, then the `testEnvironment` option,
+   * then the 'Not configured' default. Always defined.
+   */
+  testEnvironment: string;
   executorName?: string;
   executorEmail?: string;
   singleSummaryFile?: boolean;
@@ -119,6 +130,7 @@ const KNOWN_CONFIG_KEYS = new Set([
   'outputDir',
   'projectName',
   'testRunName',
+  'testEnvironment',
   'singleSummaryFile',
   'minimalReport',
   'theme',
@@ -605,6 +617,21 @@ export function resolveConfig(
     }
   }
 
+  let testEnvironment: string | undefined;
+  if (rawConfig.testEnvironment !== undefined) {
+    if (
+      typeof rawConfig.testEnvironment === 'string' &&
+      rawConfig.testEnvironment.trim().length > 0
+    ) {
+      testEnvironment = rawConfig.testEnvironment.trim();
+    } else {
+      configWarnings.push(
+        `Invalid testEnvironment "${String(rawConfig.testEnvironment)}" (expected non-empty string). Falling back to default.`
+      );
+    }
+  }
+  const envTestEnvironment = process.env.ZEN_REPORTER_ENV?.trim();
+  const resolvedTestEnvironment = envTestEnvironment || testEnvironment || DEFAULT_TEST_ENVIRONMENT;
   let minimalReport = false;
   if (rawConfig.minimalReport !== undefined) {
     if (typeof rawConfig.minimalReport === 'boolean') {
@@ -766,6 +793,7 @@ export function resolveConfig(
     packageManager,
     projectName,
     testRunName,
+    testEnvironment: resolvedTestEnvironment,
     rawTestRunName,
     executorName,
     executorEmail,

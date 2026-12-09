@@ -1,4 +1,5 @@
 import {
+  getExecutionEnvironment,
   getGitBranch,
   getGitCommit,
   getOsName,
@@ -546,6 +547,8 @@ export class ZenVitestReporter {
         gitBranch,
         gitCommit: gitCommitInfo.short,
         gitCommitFull: gitCommitInfo.full,
+        executionEnvironment: getExecutionEnvironment(),
+        testEnvironment: config.testEnvironment,
       };
 
       // Clear the line-mode ticker before the processing banner so its leading
@@ -571,6 +574,7 @@ export class ZenVitestReporter {
           rawTestRunName: config.rawTestRunName,
           executorName: config.executorName,
           executorEmail: config.executorEmail,
+          testEnvironment: config.testEnvironment,
           projectName: config.projectName,
           outputDir: config.outputDir,
           runner: 'vitest' as const,

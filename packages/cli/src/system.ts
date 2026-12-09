@@ -32,6 +32,16 @@ export function getOsName(): string {
 }
 
 /**
+ * Resolves the execution environment of the current run from the `CI` environment
+ * variable.
+ *
+ * @returns 'ci' when the CI environment variable is set, otherwise 'local'.
+ */
+export function getExecutionEnvironment(): string {
+  return process.env.CI ? 'ci' : 'local';
+}
+
+/**
  * Detects installed @playwright/test package version in the project.
  *
  * @param cwd - Project directory path.

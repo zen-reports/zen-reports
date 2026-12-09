@@ -69,6 +69,11 @@ test.describe('Zen Reports dashboard', () => {
     await expect(runInfo.getByText('5s', { exact: true })).toBeVisible();
     await expect(runInfo.getByText('1 Worker', { exact: true })).toBeVisible();
 
+    // Header execution-environment pill and the test environment in the strip.
+    await expect(page.getByTestId('execution-environment')).toHaveText('Run on CI');
+    await expect(runInfo.getByText(/^Test Environment:$/)).toBeVisible();
+    await expect(runInfo.getByText('staging', { exact: true })).toBeVisible();
+
     // Status breakdown cards: Passed / Flaky / Failed / Timed Out / Interrupted / Skipped.
     // Values are asserted via stable test ids so styling changes cannot break them.
     await expect(page.getByTestId('status-value-passed')).toHaveText('1');
