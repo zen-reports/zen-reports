@@ -1,4 +1,5 @@
 import { computePassRate } from './statsUtils.js';
+import { DEFAULT_TEST_ENVIRONMENT } from './types/report.js';
 import type { ResultSummary } from './types/report.js';
 
 /**
@@ -250,13 +251,68 @@ export function truncateMiddlePath(filePath: string): string {
 }
 
 /**
- * Generates an ASCII terminal summary table string summarizing run counts, status, duration, and pass rate.
+ * Formats an execution environment value for display ('ci' → 'CI', 'local' → 'Local').
+ *
+ * @param env - Raw execution environment value from the run summary.
+ * @returns Human-readable environment label, or 'Unknown' when unset or unrecognized.
+ */
+function formatExecutionEnvironment(env?: string): string {
+  if (env === 'ci') return 'CI';
+  if (env === 'local') return 'Local';
+  return 'Unknown';
+}
+
+/**
+ * Builds the terminal hint line shown when no test environment has been configured.
+ *
+ * @param testEnvironment - Resolved target environment label for the run.
+ * @returns Hint string when the environment is not configured, otherwise null.
+ */
+export function getTestEnvironmentHint(testEnvironment?: string): string | null {
+  if ((testEnvironment ?? DEFAULT_TEST_ENVIRONMENT) === DEFAULT_TEST_ENVIRONMENT) {
+    return '💡 Configure the "testEnvironment" option in your reporter configuration (or set the ZEN_REPORTER_ENV environment variable) to provide a Test Environment value.';
+  }
+  return null;
+}
+/**
+ * Builds the grouped terminal footer hint lines for the end-of-run output.
+ *
+ * The test environment hint comes first (only when the environment is not configured),
+ * followed by the optional `zr show` hint, so the hints read as one block at the
+ * bottom of the terminal output.
+ *
+ * @param testEnvironment - The resolved run environment label (`ZEN_REPORTER_ENV` → `testEnvironment` → default).
+ * @param showReportHint - The `zr show` hint line to include, or `undefined` when the report opened automatically.
+ * @returns The footer hint lines, possibly empty.
+ */
+export function buildTerminalFooterHints(
+  testEnvironment: string | undefined,
+  showReportHint?: string
+): string[] {
+  const hints: string[] = [];
+  const testEnvironmentHint = getTestEnvironmentHint(testEnvironment);
+  if (testEnvironmentHint) {
+    hints.push(testEnvironmentHint);
+  }
+  if (showReportHint) {
+    hints.push(showReportHint);
+  }
+  return hints;
+}
+
+/**
+ * Generates an ASCII terminal summary block with a run metadata header and a table summarizing
+ * run counts, status, duration, and pass rate.
+ *
+ * The header block lists the project name, test run name, `Executed by` (omitted when unknown),
+ * `Execution Environment` (`CI`, `Local`, or `Unknown`), and `Test Environment` (defaulting to
+ * `Not configured`), followed by a blank line, then the bordered status table.
  *
  * @param summary - ResultSummary object.
- * @param projectName - Optional project name for title line.
- * @param testRunName - Optional test run name for title line.
- * @param executor - Optional executor name or email for title line.
- * @returns ASCII formatted table string for terminal display.
+ * @param projectName - Optional project name for the header block.
+ * @param testRunName - Optional test run name for the header block.
+ * @param executor - Optional executor name or email for the header block.
+ * @returns ASCII formatted summary block string for terminal display.
  */
 export function generateTerminalSummaryTable(
   summary: ResultSummary,
@@ -275,6 +331,37 @@ export function generateTerminalSummaryTable(
   const statusStr = hasFailures ? 'FAILED' : 'PASSED';
   const passRate = `${computePassRate(summary)}%`;
   const durationStr = formatDuration(summary.duration || 0);
+
+  const titleLine = 'Test Summary';
+  const underline = '='.repeat(titleLine.length);
+  const headerLabels = [
+    'Project',
+    'Test Run Name',
+    'Executed by',
+    'Execution Environment',
+    'Test Environment',
+  ];
+  const labelWidth = Math.max(...headerLabels.map((label) => label.length + 1));
+  const headerLines: string[] = [titleLine, underline];
+
+  /**
+   * Appends a 'Label: value' header line when the value is non-empty.
+   *
+   * @param label - Field label without its colon.
+   * @param value - Field value to display; omitted from the header when empty.
+   * @returns {void}
+   */
+  function addField(label: string, value: string | undefined): void {
+    if (value === undefined || value.trim().length === 0) return;
+    const sanitized = value.replace(/\r?\n/g, ' ');
+    headerLines.push(`${(label + ':').padEnd(labelWidth)} ${sanitized}`);
+  }
+
+  addField('Project', projectName || 'Test Automation Project');
+  addField('Test Run Name', testRunName || 'Test Run');
+  addField('Executed by', executor);
+  addField('Execution Environment', formatExecutionEnvironment(summary.executionEnvironment));
+  addField('Test Environment', summary.testEnvironment || DEFAULT_TEST_ENVIRONMENT);
 
   const headers = [
     'Status',
@@ -307,10 +394,5 @@ export function generateTerminalSummaryTable(
   const formatRow = (cells: string[]) =>
     `| ${cells.map((c, i) => c.padEnd(widths[i])).join(' | ')} |`;
 
-  const titleProject = projectName || 'Test Automation Project';
-  const titleRun = testRunName || 'Test Run';
-  const executorSuffix = executor ? ` (Executed by ${executor})` : '';
-  const titleLine = `Test Summary: ${titleProject} — ${titleRun}${executorSuffix}`;
-
-  return `${titleLine}\n${border}\n${formatRow(headers)}\n${border}\n${formatRow(values)}\n${border}`;
+  return `${headerLines.join('\n')}\n\n${border}\n${formatRow(headers)}\n${border}\n${formatRow(values)}\n${border}`;
 }

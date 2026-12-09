@@ -6,8 +6,10 @@ import {
   computeFileStats,
   computePassRate,
   computeProjectStats,
+  DEFAULT_TEST_ENVIRONMENT,
   formatDuration,
   generateExportFilename,
+  getTestEnvironmentHint,
 } from '@zen-reports/zen-core';
 import { exportTableToCsv, getReportOutputDir, padCenter, printTable } from './common.js';
 
@@ -80,7 +82,25 @@ function collectFailedCases(suites, failedCases = []) {
 }
 
 /**
- * Generates a GitHub-flavored Markdown summary string from processed report data, including run environment metadata and failed tests.
+ * Sanitizes a display value for Markdown output so it cannot break the surrounding
+ * formatting: line breaks are flattened to spaces and backticks and pipes are replaced
+ * with single quotes.
+ *
+ * @param {string} value - Raw value to sanitize.
+ * @returns {string} Single-line value safe to embed in a code span or metadata part.
+ */
+function sanitizeMarkdownValue(value) {
+  return String(value).replace(/\r?\n/g, ' ').replace(/[`|]/g, "'");
+}
+
+/**
+ * Generates a GitHub-flavored Markdown summary string from processed report data, including run
+ * environment metadata and failed tests.
+ *
+ * The summary opens with the run title, then a two-line metadata blockquote mirroring the
+ * dashboard's Test Run Info strip ordering (run scope and environment first, then execution
+ * details), followed by the status table and failed test list. When no `testEnvironment` is
+ * configured, a 💡 hint line is appended below the metadata strip.
  *
  * @param {object} reportData - The JSON report data object.
  * @returns {string} Formatted Markdown summary text.
@@ -100,46 +120,60 @@ export function generateMarkdownSummaryFromReport(reportData) {
   const passRate = `${computePassRate(summary)}%`;
   const durationStr = formatDuration(summary.duration || 0);
 
-  const titleProject = testRun.projectName || 'Test Automation Project';
-  const titleRun = testRun.testRunName || 'Test Run';
+  const titleProject = sanitizeMarkdownValue(testRun.projectName || 'Test Automation Project');
+  const titleRun = sanitizeMarkdownValue(testRun.testRunName || 'Test Run');
 
   let md = `\n### 📊 Test Run Summary: ${titleProject} — ${titleRun}\n\n`;
 
-  const envParts = [];
-  if (summary.osName) {
-    envParts.push(`**OS:** \`${summary.osName}\``);
-  }
-  if (summary.playwrightVersion) {
-    envParts.push(`**Playwright:** \`v${summary.playwrightVersion}\``);
-  } else if (summary.vitestVersion) {
-    envParts.push(`**Vitest:** \`v${summary.vitestVersion}\``);
-  }
-  if (typeof summary.workers === 'number' && summary.workers > 0) {
-    envParts.push(`**Workers:** \`${summary.workers}\``);
-  }
+  const runScopeParts = [];
   if (typeof summary.numberOfProjects === 'number' && summary.numberOfProjects > 0) {
-    envParts.push(`**Projects:** \`${summary.numberOfProjects}\``);
+    runScopeParts.push(`**Projects:** \`${summary.numberOfProjects}\``);
   }
   if (Array.isArray(testRun.suites) && testRun.suites.length > 0) {
-    envParts.push(`**Files:** \`${testRun.suites.length}\``);
+    runScopeParts.push(`**Files:** \`${testRun.suites.length}\``);
+  }
+  runScopeParts.push(
+    `**Test Environment:** \`${sanitizeMarkdownValue(summary.testEnvironment || DEFAULT_TEST_ENVIRONMENT)}\``
+  );
+  if (testRun.executorName || testRun.executorEmail) {
+    runScopeParts.push(
+      `**Executed by:** \`${sanitizeMarkdownValue(testRun.executorName || testRun.executorEmail)}\``
+    );
+  }
+
+  const executionParts = [];
+  if (typeof summary.workers === 'number' && summary.workers > 0) {
+    executionParts.push(`**Workers:** \`${summary.workers}\``);
+  }
+  if (summary.playwrightVersion) {
+    executionParts.push(`**Playwright:** \`v${sanitizeMarkdownValue(summary.playwrightVersion)}\``);
+  } else if (summary.vitestVersion) {
+    executionParts.push(`**Vitest:** \`v${sanitizeMarkdownValue(summary.vitestVersion)}\``);
+  }
+  if (summary.osName) {
+    executionParts.push(`**OS:** \`${sanitizeMarkdownValue(summary.osName)}\``);
   }
   if (summary.gitBranch || summary.gitCommit) {
     if (summary.gitBranch && summary.gitCommit) {
-      envParts.push(`**Branch:** \`${summary.gitBranch}\` (\`${summary.gitCommit}\`)`);
+      executionParts.push(
+        `**Branch:** \`${sanitizeMarkdownValue(summary.gitBranch)}\` (\`${sanitizeMarkdownValue(summary.gitCommit)}\`)`
+      );
     } else if (summary.gitBranch) {
-      envParts.push(`**Branch:** \`${summary.gitBranch}\``);
+      executionParts.push(`**Branch:** \`${sanitizeMarkdownValue(summary.gitBranch)}\``);
     } else {
-      envParts.push(`**Commit:** \`${summary.gitCommit}\``);
+      executionParts.push(`**Commit:** \`${sanitizeMarkdownValue(summary.gitCommit)}\``);
     }
   }
 
-  if (testRun.executorName || testRun.executorEmail) {
-    envParts.push(`**Executed by:** \`${testRun.executorName || testRun.executorEmail}\``);
+  md += `> ${runScopeParts.join(' | ')}\n`;
+  if (executionParts.length > 0) {
+    md += `> ${executionParts.join(' | ')}\n`;
   }
-
-  if (envParts.length > 0) {
-    md += `> ${envParts.join(' | ')}\n\n`;
+  const testEnvironmentHint = getTestEnvironmentHint(summary.testEnvironment);
+  if (testEnvironmentHint) {
+    md += `> ${testEnvironmentHint}\n`;
   }
+  md += '\n';
 
   const headers = [
     'Status',

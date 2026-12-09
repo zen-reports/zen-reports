@@ -31,6 +31,7 @@ import type {
 import {
   countStepCategories,
   generateTerminalSummaryTable,
+  buildTerminalFooterHints,
   ProgressPrinter,
 } from '@zen-reports/zen-core';
 import * as fs from 'fs';
@@ -739,16 +740,26 @@ export class ZenVitestReporter {
         config.outputDir,
         hasFailure
       );
+      const isRemote =
+        typeof config.history === 'object' &&
+        config.history !== null &&
+        config.history.mode === 'remote';
+
+      const footerHints = buildTerminalFooterHints(
+        config.testEnvironment,
+        openedAutomatically
+          ? undefined
+          : `💡 Run "${getShowReportCommand(config.packageManager, process.cwd(), isRemote)}" to view the report in web browser.`
+      );
+
       if (openedAutomatically) {
-        console.log('\n✓ Report opened automatically in your web browser as per configuration.\n');
-      } else {
-        const isRemote =
-          typeof config.history === 'object' &&
-          config.history !== null &&
-          config.history.mode === 'remote';
         console.log(
-          `\n💡 Run "${getShowReportCommand(config.packageManager, process.cwd(), isRemote)}" to view the report in web browser.\n`
+          `\n✓ Report opened automatically in your web browser as per configuration.${footerHints.length === 0 ? '\n' : ''}`
         );
+      }
+
+      if (footerHints.length > 0) {
+        console.log('\n' + footerHints.join('\n') + '\n');
       }
     } catch (err) {
       console.error('Zen Vitest Reporter: report generation failed, keeping partial outputs:', err);

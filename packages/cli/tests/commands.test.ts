@@ -56,12 +56,18 @@ test.describe('Markdown Summary Generator Tests', () => {
 
     expect(md).toContain('### 📊 Test Run Summary: Acme Test Suite — Nightly CI');
     expect(md).toContain(
-      '> **OS:** `Ubuntu Linux` | **Playwright:** `v1.50.0` | **Workers:** `4` | **Projects:** `2` | **Files:** `2` | **Branch:** `feature/ci-summary` (`abc1234`)'
+      '> **Projects:** `2` | **Files:** `2` | **Test Environment:** `Not configured`'
+    );
+    expect(md).toContain(
+      '> **Workers:** `4` | **Playwright:** `v1.50.0` | **OS:** `Ubuntu Linux` | **Branch:** `feature/ci-summary` (`abc1234`)'
+    );
+    expect(md).toContain(
+      '> 💡 Configure the "testEnvironment" option in your reporter configuration (or set the ZEN_REPORTER_ENV environment variable) to provide a Test Environment value.'
     );
     expect(md).toContain('| Status | Duration | Pass Rate | Total | Passed | Flaky | Failed |');
   });
 
-  test('omits environment info strip gracefully when metadata is missing', async () => {
+  test('renders minimal metadata strip when most metadata is missing', async () => {
     const { generateMarkdownSummaryFromReport } = await import('../bin/commands/summary.js');
 
     const reportData = {
@@ -77,10 +83,12 @@ test.describe('Markdown Summary Generator Tests', () => {
 
     const md = generateMarkdownSummaryFromReport(reportData);
     expect(md).toContain('### 📊 Test Run Summary: Test Automation Project — Test Run');
+    expect(md).toContain('> **Test Environment:** `Not configured`');
+    expect(md).toContain('> 💡 Configure the "testEnvironment" option');
     expect(md).not.toContain('> **OS:**');
     expect(md).not.toContain('> **Playwright:**');
     expect(md).not.toContain('> **Vitest:**');
-    expect(md).not.toContain('>');
+    expect(md).not.toContain('> **Workers:**');
   });
 
   test('shows vitest version from summary when report has no playwrightVersion', async () => {
@@ -100,6 +108,53 @@ test.describe('Markdown Summary Generator Tests', () => {
 
     const md = generateMarkdownSummaryFromReport(reportData);
     expect(md).toContain('> **Vitest:** `v3.0.0`');
+  });
+  test('omits the test environment hint when a test environment is configured', async () => {
+    const { generateMarkdownSummaryFromReport } = await import('../bin/commands/summary.js');
+
+    const reportData = {
+      testRun: {
+        summary: {
+          total: 5,
+          passed: 5,
+          failed: 0,
+          duration: 1200,
+          testEnvironment: 'staging',
+        },
+      },
+    };
+
+    const md = generateMarkdownSummaryFromReport(reportData);
+    expect(md).toContain('> **Test Environment:** `staging`');
+    expect(md).not.toContain('💡 Configure');
+  });
+  test('sanitizes unsafe characters in markdown metadata values', async () => {
+    const { generateMarkdownSummaryFromReport } = await import('../bin/commands/summary.js');
+
+    const reportData = {
+      testRun: {
+        projectName: 'My `Project`',
+        testRunName: 'Run | one\ntwo',
+        executorName: 'Jane | Doe',
+        summary: {
+          total: 5,
+          passed: 5,
+          failed: 0,
+          duration: 1200,
+          osName: 'OS `X`',
+          gitBranch: 'release|101',
+          testEnvironment: 'st`aging',
+        },
+      },
+    };
+
+    const md = generateMarkdownSummaryFromReport(reportData);
+    expect(md).toContain("### 📊 Test Run Summary: My 'Project' — Run ' one two");
+    expect(md).toContain("> **Test Environment:** `st'aging`");
+    expect(md).toContain("| **Executed by:** `Jane ' Doe`");
+    expect(md).toContain("> **OS:** `OS 'X'`");
+    expect(md).toContain("| **Branch:** `release'101`");
+    expect(md).not.toContain('Run | one\ntwo');
   });
 });
 

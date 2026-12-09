@@ -14,7 +14,8 @@
     "test-results",
     "**/coverage/**",
     "**/coverage-e2e/**",
-    "**/coverage-combined/**"
+    "**/coverage-combined/**",
+    "**/*.db"
   ],
   "words": [
     "afterall",

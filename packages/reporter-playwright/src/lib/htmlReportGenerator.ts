@@ -8,6 +8,7 @@ import {
   maybeOpenReport as sharedMaybeOpenReport,
   pruneReportDataForSummary,
 } from '@zen-reports/zen-cli';
+import { buildTerminalFooterHints } from '@zen-reports/zen-core';
 import type { ReportData, ResultSummary } from '@zen-reports/zen-core';
 
 export { updateReportHtmlFiles } from '@zen-reports/zen-cli';
@@ -22,6 +23,8 @@ export interface HtmlReportOptions {
   singleSummaryFile?: boolean;
   openAutomatically: 'always' | 'never' | 'on-failure-only';
   history?: boolean | { mode?: string };
+  /** Target environment under test; treated as unset when omitted. */
+  testEnvironment?: string;
 }
 
 /**
@@ -170,16 +173,26 @@ export function generateHtmlReport(
     }
 
     const openedAutomatically = maybeOpenReport(options, summary);
+    const isRemote =
+      typeof options.history === 'object' &&
+      options.history !== null &&
+      options.history.mode === 'remote';
+
+    const footerHints = buildTerminalFooterHints(
+      options.testEnvironment,
+      openedAutomatically
+        ? undefined
+        : `💡 Run "${getShowReportCommand(pm, process.cwd(), isRemote)}" to view the report in web browser.`
+    );
+
     if (openedAutomatically) {
-      console.log('\n✓ Report opened automatically in your web browser as per configuration.\n');
-    } else {
-      const isRemote =
-        typeof options.history === 'object' &&
-        options.history !== null &&
-        options.history.mode === 'remote';
       console.log(
-        `\n💡 Run "${getShowReportCommand(pm, process.cwd(), isRemote)}" to view the report in web browser.\n`
+        `\n✓ Report opened automatically in your web browser as per configuration.${footerHints.length === 0 ? '\n' : ''}`
       );
+    }
+
+    if (footerHints.length > 0) {
+      console.log('\n' + footerHints.join('\n') + '\n');
     }
   } catch (err) {
     console.error('Report generation failed, keeping report.json:', err);

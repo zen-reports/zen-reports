@@ -645,6 +645,7 @@ class ZenReporter implements Reporter {
       enableHistory: this.reportConfig.enableHistory,
       singleSummaryFile: this.reportConfig.singleSummaryFile,
       openAutomatically: this.reportConfig.openAutomatically,
+      testEnvironment: this.reportConfig.testEnvironment,
       history: this.reportConfig.history,
     });
   }

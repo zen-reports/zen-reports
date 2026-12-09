@@ -35,10 +35,17 @@ When run with specific command-line arguments or in non-TTY environments (such a
 When tests are executed with Zen Reports configured as the Playwright or Vitest reporter, Zen Reports streams test status in real-time and prints an ASCII summary table on completion:
 
 - **Live TTY Stream**: Differentiates between initial failure retry attempts (`🔁 [RETRYING] ... (attempt 1/2)`), tests recovered on retry (`🔄 [FLAKY] ... (passed on attempt 2/2)`), and fatal failures (`❌ [FAILED] ...`).
-- **Terminal Summary Table**: Provides complete visibility into all outcomes, ensuring column counts sum to the total:
+- **Terminal Summary Table**: A header block identifying the run is printed above the table, followed by the table providing complete visibility into all outcomes, ensuring column counts sum to the total:
 
   ```text
-  Test Summary: My E2E Project — Test Run #1 (Executed by Jane <jane@example.com>)
+  Test Summary
+  ============
+  Project: My E2E Project
+  Test Run Name: Test Run #1
+  Executed by: Jane <jane@example.com>
+  Execution Environment: CI
+  Test Environment: staging
+
   +--------+----------+-----------+-------+--------+-------+--------+-----------+-------------+---------+
   | Status | Duration | Pass Rate | Total | Passed | Flaky | Failed | Timed Out | Interrupted | Skipped |
   +--------+----------+-----------+-------+--------+-------+--------+-----------+-------------+---------+
@@ -46,7 +53,7 @@ When tests are executed with Zen Reports configured as the Playwright or Vitest 
   +--------+----------+-----------+-------+--------+-------+--------+-----------+-------------+---------+
   ```
 
-  _(Note: `Passed` represents first-run clean passes, while `Flaky` tracks tests that failed initially but passed on retry. The `Executed by` suffix appears when the run's executor could be resolved — see [Executor Tracking](configuration.md#6-executor-tracking-automatic).)_
+  _(Note: `Passed` represents first-run clean passes, while `Flaky` tracks tests that failed initially but passed on retry. The `Executed by` line appears only when the run's executor could be resolved — see [Executor Tracking](configuration.md#6-executor-tracking-automatic). The `Test Environment` line is always shown, falling back to `Not configured` when no value is set.)_
 
 ---
 
@@ -65,6 +72,21 @@ When tests are executed with Zen Reports configured as the Playwright or Vitest 
 > **Note (`zr show --remote`):** `zr show` resolves configuration from `<outputDir>/.zen-config.json` first, then falls back to `zen.config.json`. Because `.zen-config.json` does not store secrets, you must provide an API key via `history.apiKey` in `zen.config.json` or the `ZEN_REMOTE_API_KEY` environment variable (e.g., `ZEN_REMOTE_API_KEY=<key> npx zr show --remote`); otherwise `zr show --remote` prints a warning and falls back to local `history.db`.
 
 > **Note:** `--projects` and `--files` are mutually exclusive — passing both aborts with an error.
+
+> **Example (`zr summary` output):** The Markdown summary opens with the run title, then a two-line metadata blockquote mirroring the dashboard's **Test Run Info** strip ordering (run scope and environment first, then execution details), followed by the status table:
+>
+> ```md
+> ### 📊 Test Run Summary: My E2E Project — Test Run #1
+>
+> > **Projects:** `1` | **Files:** `12` | **Test Environment:** `staging` | **Executed by:** `Jane Doe`
+> > **Workers:** `4` | **Playwright:** `v1.50.0` | **OS:** `Ubuntu Linux` | **Branch:** `main` (`abc1234`)
+>
+> | Status | Duration | Pass Rate | Total | Passed | Flaky | Failed | Timed Out | Interrupted | Skipped |
+> | :----: | :------: | :-------: | :---: | :----: | :---: | :----: | :-------: | :---------: | :-----: |
+> | PASSED |   12s    |   100%    |  25   |   24   |   1   |   0    |     0     |      0      |    0    |
+> ```
+>
+> When no `testEnvironment` is configured, a 💡 hint line is appended below the metadata strip, matching the terminal footer wording.
 
 | `npx zr env` | Print diagnostic system information (Node.js, OS, the detected test runner version (`@playwright/test` or `vitest`), and the `zen-reporter` version). |
 | `npx zr version`, `-v`, `--version` | Print the `@zen-reports/zen-cli` package version. |

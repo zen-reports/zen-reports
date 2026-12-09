@@ -341,7 +341,7 @@ The resolved executor is:
 
 - stored in `history.db` (`executor_name` / `executor_email` columns on `history_runs`),
 - shown in the dashboard header as an **Executed by** chip (next to the run metadata strip),
-- included in the terminal summary title (`Test Summary: … (Executed by Jane <jane@example.com>)`), and
+- included in the terminal summary header block (as an `Executed by: Jane <jane@example.com>` line), and
 - surfaced in `zr history` runs tables, `zr history clean` selection, and `zr history upload` listings.
 
 ### 7. Run Environment Tracking (automatic)
