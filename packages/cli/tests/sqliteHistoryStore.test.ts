@@ -3,6 +3,7 @@ import * as os from 'node:os';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { SqliteHistoryStore } from '../src/history/SqliteHistoryStore';
+import { DatabaseSync } from 'node:sqlite';
 import type { ResultSummary, TestCase } from '@zen-reports/zen-core';
 
 const tempDirs: string[] = [];
@@ -709,6 +710,47 @@ test.describe('SqliteHistoryStore getProjects', () => {
     expect(projects).toHaveLength(1);
     expect(projects[0].projectId).toBe('Zen Core');
     expect(projects[0].projectName).toBe('Zen Core');
+
+    await store.close();
+  });
+
+  test('migrates a legacy database by adding and backfilling project_id', async () => {
+    const dbPath = path.join(makeTempDir('sqlite-legacy-'), 'history.db');
+
+    // Build a current-schema database, then drop project_id to simulate a file created
+    // before project scoping existed.
+    const seedStore = new SqliteHistoryStore({ dbPath });
+    await seedStore.init();
+    await seedStore.saveRun({
+      startTime: '2026-11-02T10:00:00.000Z',
+      testRunName: 'Legacy run',
+      projectName: 'Zen Core',
+      outputDir: path.dirname(dbPath),
+      summary: summary(),
+      endedAt: '2026-11-02T10:01:00.000Z',
+      testCases: [],
+    });
+    await seedStore.close();
+
+    const legacy = new DatabaseSync(dbPath);
+    // Drop every column the legacy schema predates, not just project_id.
+    legacy.exec('ALTER TABLE history_runs DROP COLUMN project_id;');
+    legacy.exec('ALTER TABLE history_runs DROP COLUMN execution_environment;');
+    legacy.exec('ALTER TABLE history_runs DROP COLUMN test_environment;');
+    legacy.close();
+
+    const store = new SqliteHistoryStore({ dbPath });
+    await store.init();
+
+    // The backfilled project stays reachable instead of collapsing into an empty bucket.
+    const projects = await store.getProjects();
+    expect(projects).toHaveLength(1);
+    expect(projects[0].projectId).toBe('Zen Core');
+    expect(projects[0].projectName).toBe('Zen Core');
+
+    // A scoped query matches the backfilled rows rather than silently returning nothing.
+    const scoped = await store.getHistoryData(10, { projectId: 'Zen Core' });
+    expect(scoped.runs).toHaveLength(1);
 
     await store.close();
   });

@@ -66,6 +66,33 @@ async function formatRunFetchError(resp: Response, runId: string): Promise<strin
   return `Server returned status ${resp.status} for run ${runId}`;
 }
 
+/**
+ * Reads the dashboard's project and run filters from the address bar.
+ *
+ * Offline single-file reports have no API to scope by, so both filters read as empty there.
+ *
+ * @returns The `projectId` and `runId` query parameters, or empty strings when absent.
+ */
+function readUrlFilters(): { projectId: string; runId: string } {
+  if (typeof window === 'undefined' || window.location.protocol === 'file:') {
+    return { projectId: '', runId: '' };
+  }
+  const params = new URLSearchParams(window.location.search);
+  return { projectId: params.get('projectId') ?? '', runId: params.get('runId') ?? '' };
+}
+
+/**
+ * Picks the newest run from a history dataset without relying on the array's ordering.
+ *
+ * @param runs - History runs in whatever order the API returned them.
+ * @returns The run with the latest `started_at`, or undefined when the dataset is empty.
+ */
+function pickLatestRun(runs: HistoryRun[] | undefined): HistoryRun | undefined {
+  if (!runs || runs.length === 0) return undefined;
+  return runs.reduce((newest, run) =>
+    String(run.started_at ?? '') > String(newest.started_at ?? '') ? run : newest
+  );
+}
 declare global {
   interface WindowEventMap {
     'zen:expand-all': CustomEvent<void>;
@@ -109,7 +136,9 @@ export default function App() {
   const [isLoading, setIsLoading] = useState(true);
   const [historyData, setHistoryData] = useState<HistoryData | null>(null);
   const [projects, setProjects] = useState<RemoteProjectSummary[]>([]);
-  const [selectedProjectId, setSelectedProjectId] = useState<string>('');
+  const [selectedProjectId, setSelectedProjectId] = useState<string>(
+    () => readUrlFilters().projectId
+  );
   const [zenConfig, setZenConfig] = useState<Record<string, unknown> | null>(null);
   const [isCollapsed, setIsCollapsed] = useState(shouldStartCollapsed);
   const [isRunSwitcherOpen, setIsRunSwitcherOpen] = useState(false);
@@ -262,7 +291,7 @@ export default function App() {
       if (typeof window === 'undefined' || window.location.protocol === 'file:') return;
       try {
         setIsLoading(true);
-        const resp = await fetch(`/api/runs/${encodeURIComponent(runId)}`);
+        const resp = await fetch(`./api/runs/${encodeURIComponent(runId)}`);
         if (resp.ok) {
           const data = (await resp.json()) as ReportData;
           setReportData(data);
@@ -349,6 +378,8 @@ export default function App() {
 
       if (shouldPushState && typeof window !== 'undefined') {
         const url = new URL(window.location.href);
+        // Drops only the run axis; ?projectId= survives so the project filter stays intact
+        // when the user switches back to the latest run.
         url.searchParams.delete('runId');
         window.history.pushState({}, '', url.pathname + (url.search ? url.search : ''));
       }
@@ -412,10 +443,57 @@ export default function App() {
     [historyData, loadRunById, loadLatestRun]
   );
 
+  // Invalidates in-flight project loads: only the most recent request may write to state.
+  const projectLoadGenerationRef = useRef(0);
+
+  /**
+   * Loads the history and report scoped to a project, so the dashboard always shows a run that
+   * belongs to the active filter. Each request is tagged with a generation counter so a slow
+   * response can never overwrite the results of a later one.
+   *
+   * @param projectId - Project id to filter by, or an empty string for all projects.
+   * @param options.includeReport - When false, loads history only and leaves the report untouched.
+   * @returns True when the scoped history loaded, false when the request failed.
+   */
+  const loadProjectScope = useCallback(
+    async (projectId: string, options?: { includeReport?: boolean }) => {
+      if (typeof window === 'undefined' || window.location.protocol === 'file:') return false;
+      const generation = ++projectLoadGenerationRef.current;
+      try {
+        const query = projectId ? `?projectId=${encodeURIComponent(projectId)}` : '';
+        const resp = await fetch(`./api/runs${query}`);
+        if (!resp.ok) return false;
+        const scoped = (await resp.json()) as HistoryData;
+        if (generation !== projectLoadGenerationRef.current) return false;
+        setHistoryData(scoped);
+
+        if (options?.includeReport === false) return true;
+
+        const latest = pickLatestRun(scoped.runs);
+        if (!latest) return true;
+
+        const reportResp = await fetch(`./api/runs/${encodeURIComponent(latest.run_id)}`);
+        if (!reportResp.ok) return true;
+        const report = (await reportResp.json()) as ReportData;
+        if (generation !== projectLoadGenerationRef.current) return true;
+        setReportData(report);
+        applyThemeAndDarkMode(report);
+        setLoadError(null);
+        return true;
+      } catch {
+        // keep the previously loaded data when the scoped reload fails
+        return false;
+      }
+    },
+    []
+  );
+
   useEffect(() => {
     const handlePopState = () => {
       if (typeof window === 'undefined') return;
       const params = new URLSearchParams(window.location.search);
+      // Restore the project axis too, so back/forward keeps the filter in step with the URL.
+      setSelectedProjectId(params.get('projectId') ?? '');
       const targetRunId = params.get('runId');
       if (targetRunId) {
         void loadRunById(targetRunId, false);
@@ -436,7 +514,7 @@ export default function App() {
           const targetRunId = params.get('runId');
           if (targetRunId) {
             try {
-              const resp = await fetch(`/api/runs/${encodeURIComponent(targetRunId)}`);
+              const resp = await fetch(`./api/runs/${encodeURIComponent(targetRunId)}`);
               if (resp.ok) {
                 const data = (await resp.json()) as ReportData;
                 setReportData(data);
@@ -457,6 +535,10 @@ export default function App() {
             }
           }
         }
+
+        // A scoped deep link supplies its own report: ./report.json is the latest run overall and
+        // may belong to a different project than the active filter.
+        if (readUrlFilters().projectId) return;
 
         // First check for embedded inline report data (used in static single-file HTML reports)
         const inlineEl = document.getElementById('report-data');
@@ -505,6 +587,17 @@ export default function App() {
           }
         }
 
+        // Deep-linked project filter: load history and report as a pair from the scoped endpoint,
+        // since both ./report.json and history.json are unscoped and may belong to another project.
+        const { projectId: deepLinkedProjectId, runId: deepLinkedRunId } = readUrlFilters();
+        if (deepLinkedProjectId) {
+          const loaded = await loadProjectScope(deepLinkedProjectId, {
+            includeReport: !deepLinkedRunId,
+          });
+          if (loaded) return;
+          /* fall through to the unscoped snapshot when the scoped query fails */
+        }
+
         // If running over HTTP (server mode), fetch the full history dataset (up to 50 runs or DB query)
         // so the user gets complete historical depth seamlessly
         if (typeof window !== 'undefined' && window.location.protocol !== 'file:') {
@@ -529,7 +622,7 @@ export default function App() {
         setIsLoading(false);
       }
     })();
-  }, []);
+  }, [loadProjectScope]);
 
   // Fetch the project zen.config.json so the Config Generator can reflect the active
   // configuration even when no report has been generated yet (no runs, missing outputDir).
@@ -551,6 +644,26 @@ export default function App() {
     };
   }, []);
 
+  /**
+   * Writes the project filter into the URL query string, clearing the run axis in the same
+   * navigation entry. A project change always returns the dashboard to that project's latest
+   * run, which the address bar represents by the absence of `runId`.
+   *
+   * @param projectId - Project id to record, or an empty string to clear the parameter.
+   * @param replace - When true, replaces the current history entry instead of pushing a new one.
+   * @returns {void}
+   */
+  const syncProjectParam = useCallback((projectId: string, replace = false) => {
+    if (typeof window === 'undefined' || window.location.protocol === 'file:') return;
+    const url = new URL(window.location.href);
+    if (projectId) url.searchParams.set('projectId', projectId);
+    else url.searchParams.delete('projectId');
+    url.searchParams.delete('runId');
+    const target = url.pathname + url.search;
+    if (replace) window.history.replaceState({}, '', target);
+    else window.history.pushState({}, '', target);
+  }, []);
+
   // Discovers projects for the run switcher's project filter. Server-mode only: the offline
   // single-file report has no API to enumerate projects, so the filter row stays hidden.
   useEffect(() => {
@@ -561,7 +674,19 @@ export default function App() {
         const resp = await fetch('./api/projects');
         if (!resp.ok || cancelled) return;
         const payload = (await resp.json()) as { data?: RemoteProjectSummary[] };
-        if (!cancelled && Array.isArray(payload.data)) setProjects(payload.data);
+        if (cancelled || !Array.isArray(payload.data)) return;
+        setProjects(payload.data);
+        // A deep link can outlive its project (renamed, or no longer has runs). Left unchecked,
+        // the filter stays active while its chip is absent from the list, leaving no way to reset
+        // it, so drop the stale parameter instead.
+        const deepLinkedProjectId = new URLSearchParams(window.location.search).get('projectId');
+        if (
+          deepLinkedProjectId &&
+          !payload.data.some((project) => project.projectId === deepLinkedProjectId)
+        ) {
+          setSelectedProjectId('');
+          syncProjectParam('', true);
+        }
       } catch {
         // ignore — project discovery is optional
       }
@@ -569,40 +694,37 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [syncProjectParam]);
 
   /**
-   * Reloads the history dataset scoped to the selected project.
-   *
-   * @param projectId - Project id to filter by, or an empty string to load all projects.
-   * @returns {void}
-   */
-  const loadHistoryForProject = useCallback(async (projectId: string) => {
-    if (typeof window === 'undefined' || window.location.protocol === 'file:') return;
-    try {
-      const query = projectId ? `?projectId=${encodeURIComponent(projectId)}` : '';
-      const resp = await fetch(`./api/runs${query}`);
-      if (!resp.ok) return;
-      const filtered = (await resp.json()) as HistoryData;
-      setHistoryData(filtered);
-    } catch {
-      // keep the previously loaded history when the scoped reload fails
-    }
-  }, []);
-
-  /**
-   * Updates the active project filter and reloads history scoped to that project.
+   * Updates the active project filter, records it in the URL, and lets the filter-change
+   * effect load that project's latest run.
    *
    * @param projectId - Project id to filter by, or an empty string for all projects.
    * @returns {void}
    */
   const handleSelectProject = useCallback(
     (projectId: string) => {
+      if (projectId === selectedProjectId) return;
       setSelectedProjectId(projectId);
-      void loadHistoryForProject(projectId);
+      syncProjectParam(projectId);
     },
-    [loadHistoryForProject]
+    [selectedProjectId, syncProjectParam]
   );
+
+  // Reloads the scoped history and that project's latest run whenever the project filter
+  // changes — user selection, a deep link, or back/forward navigation. Clearing the selected run
+  // is what puts the dashboard back on the latest run, since the latest run carries no `runId`.
+  // The first render is skipped so the mount effect keeps serving the inline/history.json dataset.
+  const initialProjectSelectionHandledRef = useRef(true);
+  useEffect(() => {
+    if (initialProjectSelectionHandledRef.current) {
+      initialProjectSelectionHandledRef.current = false;
+      return;
+    }
+    setSelectedRunId(null);
+    void loadProjectScope(selectedProjectId);
+  }, [selectedProjectId, loadProjectScope]);
 
   const { summary, suites, projectName, testRunName, executorName, executorEmail } = useMemo(() => {
     if (!reportData?.testRun)

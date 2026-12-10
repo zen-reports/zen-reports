@@ -209,6 +209,12 @@ export class SqliteHistoryStore implements HistoryStore {
 
   /**
    * Initializes the SQLite database and executes relational schema migrations.
+   *
+   * Columns introduced after a database was first created are added one at a time, each wrapped so
+   * an existing column is ignored. `project_id` is additionally backfilled from `project_name` so
+   * pre-scoping runs stay reachable by project instead of collapsing into an empty bucket.
+   *
+   * @returns {void} Resolves once the schema is ready for reads and writes.
    */
   async init(): Promise<void> {
     if (this.db) {
@@ -331,6 +337,29 @@ export class SqliteHistoryStore implements HistoryStore {
     }
     try {
       this.db.exec('ALTER TABLE history_runs ADD COLUMN system_notices TEXT;');
+    } catch {
+      /* column already exists */
+    }
+    try {
+      this.db.exec('ALTER TABLE history_runs ADD COLUMN project_id TEXT;');
+    } catch {
+      /* column already exists */
+    }
+    // Databases created before project scoping existed have no project_id column at all, which
+    // breaks both saveRun's INSERT and getProjects(). Backfill from project_name so historical
+    // runs stay reachable by project instead of collapsing into an empty bucket.
+    try {
+      this.db.exec('UPDATE history_runs SET project_id = project_name WHERE project_id IS NULL;');
+    } catch {
+      /* legacy schema without project_name — nothing to backfill from */
+    }
+    try {
+      this.db.exec('ALTER TABLE history_runs ADD COLUMN execution_environment TEXT;');
+    } catch {
+      /* column already exists */
+    }
+    try {
+      this.db.exec('ALTER TABLE history_runs ADD COLUMN test_environment TEXT;');
     } catch {
       /* column already exists */
     }

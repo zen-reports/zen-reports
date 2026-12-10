@@ -86,9 +86,10 @@ export default function TestCaseCard({ testCase, showSteps, runId }: TestCaseCar
 
       setIsLoadingDetails(true);
       try {
-        // Try server endpoint /api/v1/runs/:runId/tests/:testId or dev /api/tests/:runId/:testId
-        const endpoint = `/api/v1/runs/${encodeURIComponent(activeRunId)}/tests/${testIdentifier}`;
-        const devEndpoint = `/api/tests/${encodeURIComponent(activeRunId)}/${encodeURIComponent(detailedCase.title)}`;
+        // Try server endpoint ./api/v1/runs/:runId/tests/:testId or dev ./api/tests/:runId/:testId.
+        // Relative paths keep every request working when the dashboard is mounted under a subpath.
+        const endpoint = `./api/v1/runs/${encodeURIComponent(activeRunId)}/tests/${testIdentifier}`;
+        const devEndpoint = `./api/tests/${encodeURIComponent(activeRunId)}/${encodeURIComponent(detailedCase.title)}`;
 
         let resp = await fetch(endpoint).catch(() => null);
         if (!resp || !resp.ok) {

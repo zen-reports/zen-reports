@@ -65,6 +65,29 @@ const mockReportData = {
   },
 } as unknown as ReportData;
 
+/**
+ * Builds a minimal report payload whose project name shows up in the dashboard header.
+ *
+ * @param projectName - Value rendered as the report's project name.
+ * @returns A report object suitable for stubbing API responses.
+ */
+function makeReport(projectName: string): ReportData {
+  return {
+    testRun: {
+      projectName,
+      summary: {
+        startTime: '2026-01-01T10:00:00.000Z',
+        total: 1,
+        passed: 1,
+        failed: 0,
+        durationMs: 100,
+        passRate: 100,
+      },
+      suites: [],
+    },
+  } as unknown as ReportData;
+}
+
 describe('App', () => {
   beforeEach(() => {
     (window as unknown as Record<string, unknown>).__ZEN_REPORT_DATA__ = mockReportData;
@@ -84,6 +107,7 @@ describe('App', () => {
   afterEach(() => {
     delete (window as unknown as Record<string, unknown>).__ZEN_REPORT_DATA__;
     vi.unstubAllGlobals();
+    window.history.replaceState({}, '', '/');
   });
 
   it('renders App shell with sidebar navigation', async () => {
@@ -107,5 +131,215 @@ describe('App', () => {
 
     fireEvent.keyDown(window, { key: '?' });
     expect((await screen.findAllByText(/Keyboard Shortcuts/i)).length).toBeGreaterThan(0);
+  });
+
+  /**
+   * Stubs fetch so project discovery and scoped history resolve, everything else 404s.
+   *
+   * @param projectIds - Project ids the `/api/projects` response should report.
+   * @returns The fetch mock, so tests can assert on the requested URLs.
+   */
+  function stubProjectFetch(projectIds: string[]) {
+    const fetchMock = vi.fn((input: string) => {
+      if (input.includes('/api/projects')) {
+        return Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve({
+              data: projectIds.map((projectId) => ({
+                projectId,
+                projectName: projectId,
+                runCount: 1,
+              })),
+            }),
+        });
+      }
+      if (input.startsWith('./api/runs')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ runs: [] }) });
+      }
+      return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({}) });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  }
+
+  it('honours a deep-linked projectId by fetching scoped history', async () => {
+    window.history.replaceState({}, '', '/?projectId=frontend-e2e');
+    const fetchMock = stubProjectFetch(['frontend-e2e']);
+
+    render(<App />);
+
+    expect(await screen.findByText('Zen Reports')).toBeInTheDocument();
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith('./api/runs?projectId=frontend-e2e');
+    });
+  });
+
+  it('drops a deep-linked projectId that no longer has runs', async () => {
+    window.history.replaceState({}, '', '/?projectId=ghost-project');
+    stubProjectFetch(['frontend-e2e']);
+
+    render(<App />);
+
+    expect(await screen.findByText('Zen Reports')).toBeInTheDocument();
+    await vi.waitFor(() => {
+      expect(new URLSearchParams(window.location.search).get('projectId')).toBeNull();
+    });
+  });
+
+  it('switches to the latest run and drops runId when the project changes', async () => {
+    window.history.replaceState({}, '', '/?projectId=alpha&runId=old-run');
+
+    const runs = [
+      { run_id: 'run-1', run_name: 'Run 1', started_at: '2026-01-01T10:00:00.000Z' },
+      { run_id: 'run-2', run_name: 'Run 2', started_at: '2026-01-02T10:00:00.000Z' },
+    ];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: string) => {
+        if (input.includes('/api/projects')) {
+          return Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({
+                data: [
+                  { projectId: 'alpha', projectName: 'Alpha', runCount: 2 },
+                  { projectId: 'beta', projectName: 'Beta', runCount: 1 },
+                ],
+              }),
+          });
+        }
+        if (input.startsWith('./api/runs?')) {
+          return Promise.resolve({ ok: true, json: () => Promise.resolve({ runs }) });
+        }
+        if (input.startsWith('./api/runs/')) {
+          return Promise.resolve({ ok: true, json: () => Promise.resolve(mockReportData) });
+        }
+        return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({}) });
+      })
+    );
+
+    render(<App />);
+
+    expect(await screen.findByText('Zen Reports')).toBeInTheDocument();
+    // '/' opens the full run switcher, which is where the project filter lives.
+    fireEvent.keyDown(window, { key: '/' });
+    fireEvent.click(await screen.findByRole('button', { name: /Beta/i }));
+
+    await vi.waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get('projectId')).toBe('beta');
+      expect(params.get('runId')).toBeNull();
+    });
+  });
+
+  it('loads the latest run of a deep-linked project instead of the unscoped report.json', async () => {
+    window.history.replaceState({}, '', '/?projectId=beta');
+
+    const fetchMock = vi.fn((input: string) => {
+      if (input.includes('/api/projects')) {
+        return Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve({
+              data: [{ projectId: 'beta', projectName: 'Beta', runCount: 1 }],
+            }),
+        });
+      }
+      if (input === './api/runs?projectId=beta') {
+        return Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve({ runs: [{ run_id: 'b1', started_at: '2026-01-02T10:00:00.000Z' }] }),
+        });
+      }
+      if (input === './report.json') {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve(makeReport('Unscoped Project')),
+        });
+      }
+      if (input.startsWith('./api/runs/')) {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve(makeReport('Scoped Project')),
+        });
+      }
+      return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({}) });
+    });
+
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<App />);
+
+    // The scoped run wins; ./report.json belongs to no project and must not be shown.
+    expect(await screen.findByText('Scoped Project')).toBeInTheDocument();
+    expect(screen.queryByText('Unscoped Project')).not.toBeInTheDocument();
+    // Deterministic guard: the unscoped snapshot must not be fetched at all.
+    expect(fetchMock).not.toHaveBeenCalledWith('./report.json');
+  });
+
+  it('discards a stale project response when a newer selection lands first', async () => {
+    window.history.replaceState({}, '', '/?projectId=alpha');
+
+    const pending: Record<string, (runs: unknown) => void> = {};
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: string) => {
+        if (input.includes('/api/projects')) {
+          return Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({
+                data: [
+                  { projectId: 'alpha', projectName: 'Alpha', runCount: 1 },
+                  { projectId: 'beta', projectName: 'Beta', runCount: 1 },
+                  { projectId: 'gamma', projectName: 'Gamma', runCount: 1 },
+                ],
+              }),
+          });
+        }
+        if (input === './api/runs?projectId=alpha') {
+          return Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({ runs: [{ run_id: 'a1', started_at: '2026-01-01T10:00:00.000Z' }] }),
+          });
+        }
+        if (input.startsWith('./api/runs?')) {
+          return new Promise((resolve) => {
+            pending[input] = (runs) => resolve({ ok: true, json: () => Promise.resolve({ runs }) });
+          });
+        }
+        if (input.startsWith('./api/runs/')) {
+          const runId = decodeURIComponent(input.split('./api/runs/')[1]);
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(makeReport(`Report ${runId}`)),
+          });
+        }
+        return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({}) });
+      })
+    );
+
+    render(<App />);
+    expect(await screen.findByText('Zen Reports')).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: '/' });
+    fireEvent.click(await screen.findByRole('button', { name: /Beta/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Gamma/i }));
+
+    // Gamma resolves first; the slower beta response arrives last and must be discarded.
+    pending['./api/runs?projectId=gamma']([
+      { run_id: 'g1', started_at: '2026-01-03T10:00:00.000Z' },
+    ]);
+    pending['./api/runs?projectId=beta']([
+      { run_id: 'b1', started_at: '2026-01-01T10:00:00.000Z' },
+    ]);
+
+    await vi.waitFor(() => {
+      expect(screen.getByText('Report g1')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('Report b1')).not.toBeInTheDocument();
   });
 });

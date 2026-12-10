@@ -192,7 +192,7 @@ During migration, each JSONL record line is parsed and mapped directly to SQLite
 
 ### 1. Run Summary (`history_runs`)
 
-The first row of each `.jsonl` file represents run-level aggregate metrics. (Columns added below the JSONL era — `raw_test_run_name`, `config_warnings`, `system_notices`, `created_at`, and `executor_name` / `executor_email` — are populated from the report model / config resolution at write time, not from JSONL; the executor columns are resolved automatically, see [Executor Tracking](configuration.md#6-executor-tracking-automatic).)
+The first row of each `.jsonl` file represents run-level aggregate metrics. (Columns added below the JSONL era — `raw_test_run_name`, `config_warnings`, `system_notices`, `created_at`, `project_id`, and `executor_name` / `executor_email` — are populated from the report model / config resolution at write time, not from JSONL; the executor columns are resolved automatically, see [Executor Tracking](configuration.md#6-executor-tracking-automatic), and `project_id` is backfilled from `project_name` for databases created before project scoping existed.)
 
 | JSONL Field                  | SQLite Column (`history_runs`) | Type               | Default / Fallback    |
 | :--------------------------- | :----------------------------- | :----------------- | :-------------------- |
@@ -295,3 +295,7 @@ In Zen Reports' legacy JSONL format, every record is a flattened test execution 
 ### Does this migrate test attachments or video recordings?
 
 Binary attachments (screenshots, videos, trace files) reside in `<outputDir>/attachments/` and are not stored directly inside JSONL files. Their relative file paths are recorded in SQLite, and disk files remain accessible directly by the report dashboard and viewer.
+
+### What if my database is missing newer columns like `project_id`?
+
+Databases created before project scoping existed have no `project_id`, `execution_environment`, or `test_environment` column at all, which used to break `saveRun` and the dashboard's project filter. Zen Reports adds any missing column automatically the first time the store opens, and backfills `project_id` from each run's `project_name`. Historical runs therefore stay reachable by project rather than collapsing into an empty bucket — no manual migration or rebuild is required.

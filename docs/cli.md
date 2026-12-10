@@ -76,6 +76,8 @@ When tests are executed with Zen Reports configured as the Playwright or Vitest 
 > **Project discovery:** `/api/projects` returns `{ data: [...] }` with one entry per project that has runs (`projectId`, `projectName`, `runCount`, `lastRunAt`, `lastRunStatus`), newest activity first. It is served identically in local and remote mode, and matches the shape of the remote `GET /api/v1/projects` endpoint.
 >
 > **Dashboard project filter:** when `/api/projects` returns at least one project, the run switcher (`zr show` → **Switch Execution Run**) shows a project filter row above the search box. Selecting a project reloads the dashboard scoped to that project; the row stays hidden for offline single-file reports, which have no API to enumerate projects.
+>
+> **Deep links:** the selected project is reflected in the address bar as `?projectId=<id>` (for example `http://127.0.0.1:4173/?projectId=frontend-e2e`), so a filtered dashboard can be bookmarked or shared. It coexists with `?runId=`, which selects the report independently: switching back to the latest run drops `runId` but keeps `projectId`. Changing the project filter resets the report to that project's latest run, so `runId` is dropped in the same step. A `projectId` that no longer has runs is discarded on load rather than left as an invisible filter.
 
 > **Note:** `--projects` and `--files` are mutually exclusive — passing both aborts with an error.
 
