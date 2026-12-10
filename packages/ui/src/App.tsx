@@ -74,6 +74,19 @@ declare global {
   }
 }
 
+/** Tailwind's `lg` breakpoint — viewports narrower than this start with the sidebar collapsed. */
+const LG_BREAKPOINT = 1024;
+
+/**
+ * Decides the initial sidebar state: start collapsed when the viewport is
+ * narrower than the lg breakpoint so small screens get full content width.
+ *
+ * @returns True when the sidebar should start collapsed.
+ */
+function shouldStartCollapsed(): boolean {
+  return typeof window !== 'undefined' && window.innerWidth < LG_BREAKPOINT;
+}
+
 /**
  * Zen Reports root application component. Loads run history, manages tab state, theming,
  * keyboard shortcuts, and renders the dashboard layout.
@@ -95,7 +108,7 @@ export default function App() {
   const [isLoading, setIsLoading] = useState(true);
   const [historyData, setHistoryData] = useState<HistoryData | null>(null);
   const [zenConfig, setZenConfig] = useState<Record<string, unknown> | null>(null);
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(shouldStartCollapsed);
   const [isRunSwitcherOpen, setIsRunSwitcherOpen] = useState(false);
   const [isConfigGeneratorOpen, setIsConfigGeneratorOpen] = useState(false);
   const [isShortcutsModalOpen, setIsShortcutsModalOpen] = useState(false);

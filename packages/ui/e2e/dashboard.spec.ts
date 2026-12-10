@@ -124,6 +124,26 @@ test.describe('Zen Reports dashboard', () => {
     await expect(page.locator('aside nav button', { hasText: 'Overview' })).toHaveCount(0);
   });
 
+  test('starts collapsed at exactly 1023px viewport width', async ({ page }) => {
+    // Just below the lg breakpoint threshold
+    await page.setViewportSize({ width: 1023, height: 768 });
+    await page.goto('/');
+
+    // Sidebar should start collapsed at 1023px (one pixel below threshold)
+    await expect(page.getByRole('button', { name: 'Expand sidebar (\\)' })).toBeVisible();
+    await expect(page.locator('aside nav button', { hasText: 'Overview' })).toHaveCount(0);
+  });
+
+  test('starts expanded at exactly 1024px viewport width', async ({ page }) => {
+    // At the lg breakpoint threshold
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto('/');
+
+    // Sidebar should start expanded at 1024px (the lg breakpoint)
+    await expect(page.getByRole('button', { name: 'Collapse' })).toBeVisible();
+    await expect(page.locator('aside nav button', { hasText: 'Overview' })).toBeVisible();
+  });
+
   test('shows offline notices on History and Insights tabs', async ({ page }) => {
     await page.goto('/');
 

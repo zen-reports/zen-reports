@@ -12,16 +12,16 @@ Zen Reports provides comprehensive, single-key and contextual keyboard shortcuts
 
 These shortcuts are globally accessible from any tab in the report when no modal is open and focus is not inside an editable text field.
 
-| Shortcut                     | Action         | Description                                                                                                                                                         |
-| :--------------------------- | :------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| <kbd>1</kbd> – <kbd>8</kbd>  | Jump to Tab    | Instantly jump to any navigation tab by its index (`1`: Overview, `2`: Projects, `3`: Suites, `4`: Files, `5`: Failures, `6`: History, `7`: Insights, `8`: Trends). |
-| <kbd>[</kbd>                 | Previous Tab   | Switch to the previous tab in the sidebar navigation order.                                                                                                         |
-| <kbd>]</kbd>                 | Next Tab       | Switch to the next tab in the sidebar navigation order.                                                                                                             |
-| <kbd>\\</kbd>                | Toggle Sidebar | Toggle the sidebar between expanded (with labels) and collapsed (icons-only) states.                                                                                |
-| <kbd>P</kbd> or <kbd>←</kbd> | Previous Page  | Navigate to the previous page in paginated tables (e.g. Files, History, Insights) or modals (Run Switcher).                                                         |
-| <kbd>N</kbd> or <kbd>→</kbd> | Next Page      | Navigate to the next page in paginated tables or modals.                                                                                                            |
-| <kbd>R</kbd>                 | Scroll to Top  | Smoothly scroll the main report viewport back to the top of the page.                                                                                               |
-| <kbd>Z</kbd>                 | Documentation  | Open the official Zen Reports website documentation in a new browser tab.                                                                                           |
+| Shortcut                     | Action         | Description                                                                                                                                                                                                 |
+| :--------------------------- | :------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| <kbd>1</kbd> – <kbd>8</kbd>  | Jump to Tab    | Instantly jump to any navigation tab by its index (`1`: Overview, `2`: Projects, `3`: Suites, `4`: Files, `5`: Failures, `6`: History, `7`: Insights, `8`: Trends).                                         |
+| <kbd>[</kbd>                 | Previous Tab   | Switch to the previous tab in the sidebar navigation order.                                                                                                                                                 |
+| <kbd>]</kbd>                 | Next Tab       | Switch to the next tab in the sidebar navigation order.                                                                                                                                                     |
+| <kbd>\\</kbd>                | Toggle Sidebar | Toggle the sidebar between expanded (with labels) and collapsed (icons-only) states. The sidebar starts collapsed on viewports narrower than 1024px to maximize content width on mobile and tablet devices. |
+| <kbd>P</kbd> or <kbd>←</kbd> | Previous Page  | Navigate to the previous page in paginated tables (e.g. Files, History, Insights) or modals (Run Switcher).                                                                                                 |
+| <kbd>N</kbd> or <kbd>→</kbd> | Next Page      | Navigate to the next page in paginated tables or modals.                                                                                                                                                    |
+| <kbd>R</kbd>                 | Scroll to Top  | Smoothly scroll the main report viewport back to the top of the page.                                                                                                                                       |
+| <kbd>Z</kbd>                 | Documentation  | Open the official Zen Reports website documentation in a new browser tab.                                                                                                                                   |
 
 ---
 
