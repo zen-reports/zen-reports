@@ -5,7 +5,9 @@ import { DataTable, ExportCsvButton, type ColumnDef } from '../src/components/sh
 
 const downloadCsv = vi.hoisted(() => vi.fn());
 
-vi.mock('@zen-reports/zen-core', () => ({
+// DataTable imports downloadCsv from the browser entry, so the mock must target that specifier;
+// mocking '@zen-reports/zen-core' leaves the real implementation in place and the spy unused.
+vi.mock('@zen-reports/zen-core/browser', () => ({
   downloadCsv,
 }));
 
