@@ -169,6 +169,21 @@ export function handleShow(cwd = process.cwd()) {
         return;
       }
 
+      // Route: /api/projects - project discovery for the dashboard project selector.
+      // Mirrors the remote GET /api/v1/projects response shape ({ data: [...] }).
+      if (pathname === '/api/projects' && req.method === 'GET') {
+        try {
+          const projects = await historyStore.getProjects();
+          res.writeHead(200);
+          res.end(JSON.stringify({ data: projects }));
+        } catch (e) {
+          const statusCode = e?.status === 400 || e?.status === 403 ? e.status : 500;
+          res.writeHead(statusCode);
+          res.end(JSON.stringify({ error: String(e?.message || e) }));
+        }
+        return;
+      }
+
       if (pathname === '/api/runs' && req.method === 'GET') {
         try {
           const { windowSize, filters } = parseHistoryQueryFilters(urlObj.searchParams);

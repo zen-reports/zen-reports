@@ -1,4 +1,8 @@
-import type { HistoryData } from '@zen-reports/zen-core';
+import type {
+  HistoryData,
+  HistoryFilterOptions,
+  RemoteProjectSummary,
+} from '@zen-reports/zen-core';
 import type { WriteRunHistoryOptions } from '../runHistoryWriter.js';
 
 /**
@@ -24,9 +28,23 @@ export interface HistoryStore {
    * Queries aggregated historical metrics for HTML report embedding or CLI display.
    *
    * @param windowSize - Maximum number of recent runs to include in the trend window.
+   * @param projectIdOrFilters - Optional project ID string or filter options scoping the query.
    * @returns Formatted historical dataset containing runs, flaky tests, regressions, and slowest tests.
    */
-  getHistoryData(windowSize?: number): Promise<HistoryData>;
+  getHistoryData(
+    windowSize?: number,
+    projectIdOrFilters?: string | HistoryFilterOptions
+  ): Promise<HistoryData>;
+
+  /**
+   * Lists projects that have recorded runs, newest activity first.
+   *
+   * Implemented by both storage engines so project discovery behaves identically
+   * for local SQLite history and remote Zen server history.
+   *
+   * @returns Per-project summaries with run counts and the latest run outcome.
+   */
+  getProjects(): Promise<RemoteProjectSummary[]>;
 
   /**
    * Reconstructs full ReportData for a specific historical test run from the database.

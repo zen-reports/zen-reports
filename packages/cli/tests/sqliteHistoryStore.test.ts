@@ -587,3 +587,129 @@ test.describe('SqliteHistoryStore Tests', () => {
     await store.close();
   });
 });
+
+test.describe('SqliteHistoryStore getProjects', () => {
+  /**
+   * Builds a minimal result summary for project discovery tests.
+   *
+   * @param overrides - Field overrides applied on top of the defaults.
+   * @returns A complete ResultSummary for saveRun.
+   */
+  function summary(overrides: Partial<ResultSummary> = {}): ResultSummary {
+    return {
+      total: 2,
+      passed: 2,
+      failed: 0,
+      skipped: 0,
+      timedOut: 0,
+      startTime: '2026-11-02T20:00:00.000Z',
+      endTime: '2026-11-02T20:01:00.000Z',
+      duration: 60000,
+      numberOfProjects: 1,
+      workers: 2,
+      ...overrides,
+    };
+  }
+
+  test('groups runs by project, newest activity first, with latest outcome', async () => {
+    const dbPath = path.join(makeTempDir('sqlite-projects-'), 'history.db');
+    const store = new SqliteHistoryStore({ dbPath });
+    await store.init();
+
+    const runs = [
+      {
+        testRunName: 'Old frontend run',
+        projectId: 'frontend-e2e',
+        projectName: 'Frontend',
+        startedAt: '2026-11-01T10:00:00.000Z',
+        summary: summary({
+          startTime: '2026-11-01T10:00:00.000Z',
+          endTime: '2026-11-01T10:01:00.000Z',
+        }),
+      },
+      {
+        testRunName: 'New failing frontend run',
+        projectId: 'frontend-e2e',
+        projectName: 'Frontend',
+        startedAt: '2026-11-03T10:00:00.000Z',
+        summary: summary({
+          startTime: '2026-11-03T10:00:00.000Z',
+          endTime: '2026-11-03T10:01:00.000Z',
+          passed: 1,
+          failed: 1,
+        }),
+      },
+      {
+        testRunName: 'Backend run',
+        projectId: 'backend-api',
+        projectName: 'Backend',
+        startedAt: '2026-11-02T10:00:00.000Z',
+        summary: summary({
+          startTime: '2026-11-02T10:00:00.000Z',
+          endTime: '2026-11-02T10:01:00.000Z',
+        }),
+      },
+    ];
+
+    for (const run of runs) {
+      await store.saveRun({
+        startTime: run.startedAt,
+        testRunName: run.testRunName,
+        projectName: run.projectName,
+        projectId: run.projectId,
+        outputDir: path.dirname(dbPath),
+        summary: run.summary,
+        endedAt: run.summary.endTime,
+        testCases: [],
+      });
+    }
+
+    const projects = await store.getProjects();
+
+    expect(projects).toHaveLength(2);
+    // Newest activity first: frontend (2026-11-03) then backend (2026-11-02).
+    expect(projects[0]).toEqual({
+      projectId: 'frontend-e2e',
+      projectName: 'Frontend',
+      runCount: 2,
+      lastRunAt: '2026-11-03T10:00:00.000Z',
+      lastRunStatus: 'failed',
+    });
+    expect(projects[1]).toEqual({
+      projectId: 'backend-api',
+      projectName: 'Backend',
+      runCount: 1,
+      lastRunAt: '2026-11-02T10:00:00.000Z',
+      lastRunStatus: 'passed',
+    });
+
+    await store.close();
+  });
+
+  test('falls back to the project name when no project id is recorded', async () => {
+    const dbPath = path.join(makeTempDir('sqlite-projects-'), 'history.db');
+    const store = new SqliteHistoryStore({ dbPath });
+    await store.init();
+
+    await store.saveRun({
+      startTime: '2026-11-02T10:00:00.000Z',
+      testRunName: 'Local run',
+      projectName: 'Zen Core',
+      outputDir: path.dirname(dbPath),
+      summary: summary({
+        startTime: '2026-11-02T10:00:00.000Z',
+        endTime: '2026-11-02T10:01:00.000Z',
+      }),
+      endedAt: '2026-11-02T10:01:00.000Z',
+      testCases: [],
+    });
+
+    const projects = await store.getProjects();
+
+    expect(projects).toHaveLength(1);
+    expect(projects[0].projectId).toBe('Zen Core');
+    expect(projects[0].projectName).toBe('Zen Core');
+
+    await store.close();
+  });
+});

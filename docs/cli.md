@@ -72,6 +72,8 @@ When tests are executed with Zen Reports configured as the Playwright or Vitest 
 > **Note (`zr show --remote`):** `zr show` resolves configuration from `<outputDir>/.zen-config.json` first, then falls back to `zen.config.json`. Because `.zen-config.json` does not store secrets, you must provide an API key via `history.apiKey` in `zen.config.json` or the `ZEN_REMOTE_API_KEY` / `ZEN_REPORTER_API_KEY` environment variable (e.g., `ZEN_REMOTE_API_KEY=<key> npx zr show --remote`); otherwise `zr show --remote` prints a warning and falls back to local `history.db`.
 >
 > **Query filters:** the proxied `/api/runs` endpoint accepts `projectId`, `executionEnvironment`, `testEnvironment`, and `windowSize` query parameters (e.g. `/api/runs?projectId=frontend-e2e&windowSize=25`). They are forwarded to the active history store — remote or local SQLite — so callers can scope the run list to a single project or environment.
+>
+> **Project discovery:** `/api/projects` returns `{ data: [...] }` with one entry per project that has runs (`projectId`, `projectName`, `runCount`, `lastRunAt`, `lastRunStatus`), newest activity first. It is served identically in local and remote mode, and matches the shape of the remote `GET /api/v1/projects` endpoint.
 
 > **Note:** `--projects` and `--files` are mutually exclusive — passing both aborts with an error.
 

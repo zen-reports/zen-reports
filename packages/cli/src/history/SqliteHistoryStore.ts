@@ -19,6 +19,7 @@ import type {
   HistorySlowRow,
   HistoryTestRow,
   ReportData,
+  RemoteProjectSummary,
   ResultSummary,
   TestRun,
 } from '@zen-reports/zen-core';
@@ -151,6 +152,38 @@ export interface CleanHistoryResult {
   dryRun: boolean;
   /** Whether a full VACUUM was executed. */
   vacuumed: boolean;
+}
+
+/** Row shape returned by the `getProjects` ranking query. */
+interface ProjectSummaryRow {
+  project_id: string;
+  project_name: string;
+  run_count: number;
+  last_run_at: string;
+  run_passed: number;
+  run_flaky: number;
+  run_failed: number;
+  run_timed_out: number;
+  run_interrupted: number;
+}
+
+/**
+ * Derives a single summary status for the latest run of a project.
+ *
+ * Mirrors the Zen server's `GET /api/v1/projects` status derivation so local and remote
+ * history report identically.
+ *
+ * @param row - Latest run outcome counts for the project.
+ * @returns `'failed'`, `'passed'`, or `'skipped'`.
+ */
+function deriveRunStatus(row: ProjectSummaryRow): 'failed' | 'passed' | 'skipped' {
+  if (row.run_failed > 0 || row.run_timed_out > 0 || row.run_interrupted > 0) {
+    return 'failed';
+  }
+  if (row.run_passed > 0 || row.run_flaky > 0) {
+    return 'passed';
+  }
+  return 'skipped';
 }
 
 /**
@@ -904,6 +937,59 @@ export class SqliteHistoryStore implements HistoryStore {
               interrupted: r.run_interrupted,
             })
           : 0,
+    }));
+  }
+
+  /**
+   * Lists projects that have recorded runs, newest activity first.
+   *
+   * Mirrors the remote `GET /api/v1/projects` contract so callers can discover projects
+   * identically whether history is stored locally or remotely.
+   *
+   * @returns Per-project summaries with run counts and the latest run outcome.
+   */
+  async getProjects(): Promise<RemoteProjectSummary[]> {
+    await this.init();
+
+    if (!this.db) {
+      throw new Error('Database not initialized');
+    }
+
+    const rows = this.db
+      .prepare(
+        `
+        WITH ranked AS (
+          SELECT
+            COALESCE(r.project_id, '') AS project_id,
+            COALESCE(r.project_name, '') AS project_name,
+            r.started_at AS last_run_at,
+            r.run_passed,
+            COALESCE(r.run_flaky, 0) AS run_flaky,
+            r.run_failed,
+            r.run_timed_out,
+            r.run_interrupted,
+            ROW_NUMBER() OVER (
+              PARTITION BY COALESCE(r.project_id, '') ORDER BY r.started_at DESC
+            ) AS rn,
+            COUNT(*) OVER (PARTITION BY COALESCE(r.project_id, '')) AS run_count
+          FROM history_runs r
+        )
+        SELECT
+          project_id, project_name, run_count, last_run_at,
+          run_passed, run_flaky, run_failed, run_timed_out, run_interrupted
+        FROM ranked
+        WHERE rn = 1
+        ORDER BY last_run_at DESC
+      `
+      )
+      .all<ProjectSummaryRow>();
+
+    return rows.map((row) => ({
+      projectId: row.project_id,
+      projectName: row.project_name,
+      runCount: Number(row.run_count) || 0,
+      lastRunAt: row.last_run_at,
+      lastRunStatus: deriveRunStatus(row),
     }));
   }
 
