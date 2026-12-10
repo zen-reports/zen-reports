@@ -70,7 +70,7 @@ test.describe('Zen Reports dashboard', () => {
     await expect(runInfo.getByText('1 Worker', { exact: true })).toBeVisible();
 
     // Header execution-environment pill and the test environment in the strip.
-    await expect(page.getByTestId('execution-environment')).toHaveText('Run on CI');
+    await expect(page.getByTestId('execution-environment')).toHaveText('CI');
     await expect(runInfo.getByText(/^Test Environment:$/)).toBeVisible();
     await expect(runInfo.getByText('staging', { exact: true })).toBeVisible();
 

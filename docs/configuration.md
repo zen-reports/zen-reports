@@ -348,7 +348,7 @@ The resolved executor is:
 
 Every recorded run captures _where_ it was executed and _which_ environment it targeted:
 
-- **`executionEnvironment`** — derived automatically from the standard `CI` environment variable: `'ci'` when `CI` is set, otherwise `'local'`. Stored in execution history (`history.db` locally, or on the remote server), part of the run summary, and shown in the dashboard header as a **Run on** chip (cloud icon for `CI`, monitor icon for local).
+- **`executionEnvironment`** — derived automatically from the standard `CI` environment variable: `'ci'` when `CI` is set, otherwise `'local'`. Stored in execution history (`history.db` locally, or on the remote server), part of the run summary, and shown in the dashboard header as an execution environment chip (cloud icon for `CI`, monitor icon for local).
 - **`testEnvironment`** — a root-level option available in **all** history modes (local, remote, or off). Precedence: `ZEN_REPORTER_ENV` environment variable (run-scoped override) → `testEnvironment` config option (permanent default) → default `"Not configured"`. Part of the run summary — so the dashboard's **Test Run Info** strip always shows it, including `Not configured` when nothing is set — and persisted in execution history for historical runs.
 
 > When neither is set, the run records `testEnvironment: 'Not configured'`, which the dashboard shows to signal that the value can be configured.

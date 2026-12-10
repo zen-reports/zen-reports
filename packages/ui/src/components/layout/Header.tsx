@@ -226,7 +226,6 @@ export default function Header({
                 </svg>
               )}
               <span className="max-w-40 truncate">
-                <span className="font-normal text-text-muted">Run on </span>
                 {formatExecutionEnvironment(summary.executionEnvironment)}
               </span>
             </span>
