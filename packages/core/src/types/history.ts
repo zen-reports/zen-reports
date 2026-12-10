@@ -132,6 +132,13 @@ export interface HistoryData {
 export interface LocalHistoryConfig {
   mode?: 'local';
   /**
+   * Explicit Project / Repo identifier used to group history runs.
+   *
+   * When omitted, runs are grouped by the resolved project name, so renaming the repository or
+   * package would split one project's history across two entries in the dashboard filter.
+   */
+  projectId?: string;
+  /**
    * Custom filename for the SQLite database within `<outputDir>`.
    * Defaults to `'history.db'`.
    */

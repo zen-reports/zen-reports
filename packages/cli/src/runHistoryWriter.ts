@@ -224,18 +224,42 @@ async function writeLocalHistory(
 }
 
 /**
+ * Resolves the stable project identifier that groups history runs.
+ *
+ * Local runs otherwise fall back to the project name, so renaming the repository or package
+ * would split one project's history across two entries in the dashboard filter. An explicit id
+ * survives a rename, and the CI environment variable keeps it stable across checkouts.
+ *
+ * @param options - Write options carrying the history configuration and any explicit id.
+ * @returns The options with `projectId` resolved, unchanged when an id is already set.
+ */
+function withResolvedProjectId(options: WriteRunHistoryOptions): WriteRunHistoryOptions {
+  if (options.projectId) return options;
+  const history = options.historyConfig;
+  const configuredId =
+    typeof history === 'object' && history !== null && 'projectId' in history
+      ? history.projectId
+      : undefined;
+  return {
+    ...options,
+    projectId: configuredId || process.env.ZEN_REPORTER_PROJECT_ID || undefined,
+  };
+}
+
+/**
  * Writes the execution history for a completed test run to SQLite (local or remote).
  * Failure policy: catch-and-log only — history writing must never break report/HTML
  * generation. If the local write ultimately fails, the run is preserved in the
  * pending-runs sidecar and a system notice is added to the report.
  *
- * @param options - Execution results and summary details.
+ * @param incoming - Execution results and summary details.
  * @returns Array of system notice strings if any were added during the write (e.g.,
  * fallback to local or failed persistence), otherwise undefined.
  */
 export async function writeRunHistory(
-  options: WriteRunHistoryOptions
+  incoming: WriteRunHistoryOptions
 ): Promise<string[] | undefined> {
+  const options = withResolvedProjectId(incoming);
   const cwd = process.cwd();
   const normalizedCwd = cwd.endsWith('/') ? cwd.slice(0, -1) : cwd;
   const outputDir = path.resolve(normalizedCwd, options.outputDir);

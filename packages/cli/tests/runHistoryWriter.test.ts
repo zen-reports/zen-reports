@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from 'vitest';
+import { afterAll, afterEach, beforeEach, expect, test } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -156,5 +156,67 @@ test.describe('writeRunHistory persistence fallback', () => {
     const notices = await writeRunHistory(options);
 
     expect(notices).toEqual(['pre-existing notice']);
+  });
+});
+
+test.describe('writeRunHistory project id resolution', () => {
+  const envKey = 'ZEN_REPORTER_PROJECT_ID';
+  let savedEnvId: string | undefined;
+
+  beforeEach(() => {
+    savedEnvId = process.env[envKey];
+    delete process.env[envKey];
+  });
+
+  afterEach(() => {
+    if (savedEnvId === undefined) delete process.env[envKey];
+    else process.env[envKey] = savedEnvId;
+  });
+
+  /**
+   * Reads the distinct project ids recorded in a history database.
+   * @param dbPath - Path to the SQLite history database.
+   * @returns {Promise<string[]>} The project ids present in history_runs.
+   */
+  async function readProjectIds(dbPath: string): Promise<string[]> {
+    const store = new SqliteHistoryStore({ dbPath });
+    try {
+      const projects = await store.getProjects();
+      return projects.map((project) => project.projectId);
+    } finally {
+      await store.close();
+    }
+  }
+
+  test('groups local runs by the configured projectId rather than the project name', async () => {
+    const outputDir = makeTempDir('writer-project-');
+
+    await writeRunHistory(
+      makeOptions({
+        outputDir,
+        projectName: 'vitest',
+        historyConfig: { mode: 'local', projectId: 'stable-team-id' },
+      })
+    );
+
+    // A rename of the package or directory must not split history in two.
+    expect(await readProjectIds(path.join(outputDir, 'history.db'))).toEqual(['stable-team-id']);
+  });
+
+  test('falls back to ZEN_REPORTER_PROJECT_ID when the config omits projectId', async () => {
+    const outputDir = makeTempDir('writer-project-env-');
+    process.env[envKey] = 'env-project-id';
+
+    await writeRunHistory(makeOptions({ outputDir, projectName: 'vitest' }));
+
+    expect(await readProjectIds(path.join(outputDir, 'history.db'))).toEqual(['env-project-id']);
+  });
+
+  test('keeps grouping by project name when no stable id is configured', async () => {
+    const outputDir = makeTempDir('writer-project-default-');
+
+    await writeRunHistory(makeOptions({ outputDir, projectName: 'vitest' }));
+
+    expect(await readProjectIds(path.join(outputDir, 'history.db'))).toEqual(['vitest']);
   });
 });
