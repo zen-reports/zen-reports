@@ -1,6 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { HistoryRun } from '@zen-reports/zen-core';
+import type { HistoryRun, RemoteProjectSummary } from '@zen-reports/zen-core';
 
 import RunSwitcherModal from '../src/components/shared/RunSwitcherModal';
 
@@ -94,5 +94,62 @@ describe('RunSwitcherModal', () => {
     const searchInput = screen.getByPlaceholderText(/search/i);
     fireEvent.change(searchInput, { target: { value: 'nonexistent-run-xyz' } });
     expect(screen.getByText(/No runs match/i)).toBeInTheDocument();
+  });
+
+  it('hides the project filter when no projects are provided', () => {
+    render(
+      <RunSwitcherModal
+        isOpen
+        onClose={() => {}}
+        runs={mockRuns}
+        currentRunId="run-1"
+        onSelectRun={() => {}}
+      />
+    );
+
+    expect(screen.queryByRole('group', { name: /filter runs by project/i })).toBeNull();
+  });
+
+  it('renders project filters, marks the active one, and reports selections', () => {
+    const onSelectProject = vi.fn();
+    const projects: RemoteProjectSummary[] = [
+      {
+        projectId: 'frontend-e2e',
+        projectName: 'Frontend',
+        runCount: 12,
+        lastRunAt: '',
+        lastRunStatus: 'passed',
+      },
+      {
+        projectId: 'backend-api',
+        projectName: 'Backend',
+        runCount: 5,
+        lastRunAt: '',
+        lastRunStatus: 'failed',
+      },
+    ];
+
+    render(
+      <RunSwitcherModal
+        isOpen
+        onClose={() => {}}
+        runs={mockRuns}
+        currentRunId="run-1"
+        onSelectRun={() => {}}
+        projects={projects}
+        selectedProjectId="frontend-e2e"
+        onSelectProject={onSelectProject}
+      />
+    );
+
+    const group = screen.getByRole('group', { name: /filter runs by project/i });
+    const frontend = within(group).getByRole('button', { name: /^Frontend/ });
+    const backend = within(group).getByRole('button', { name: /^Backend/ });
+
+    expect(frontend).toHaveAttribute('aria-pressed', 'true');
+    expect(backend).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(backend);
+    expect(onSelectProject).toHaveBeenCalledWith('backend-api');
   });
 });

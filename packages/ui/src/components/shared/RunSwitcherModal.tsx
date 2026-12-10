@@ -6,7 +6,7 @@ import { PassRateBadge } from '@/components/shared/PassRateBadge';
 import Kbd from '@/components/shared/Kbd';
 import { usePagination } from '@/components/pagination/usePagination';
 import { PaginationFooter } from '@/components/pagination/PaginationFooter';
-import type { HistoryRun } from '@zen-reports/zen-core/browser';
+import type { HistoryRun, RemoteProjectSummary } from '@zen-reports/zen-core/browser';
 import { formatDate, formatDuration, computePassRate } from '@zen-reports/zen-core/browser';
 
 export interface RunSwitcherModalProps {
@@ -16,6 +16,9 @@ export interface RunSwitcherModalProps {
   currentRunId: string | null;
   onSelectRun: (runId: string) => void;
   onActiveRunSelected?: (run: HistoryRun) => void;
+  projects?: RemoteProjectSummary[];
+  selectedProjectId?: string;
+  onSelectProject?: (projectId: string) => void;
 }
 
 /**
@@ -28,6 +31,9 @@ export interface RunSwitcherModalProps {
  * @param props.currentRunId - Unique identifier of the currently active test run.
  * @param props.onSelectRun - Callback triggered when the user switches to a run.
  * @param props.onActiveRunSelected - Optional callback triggered when the user selects the currently active run.
+ * @param props.projects - Optional list of projects available to filter runs by; the filter row is hidden when empty.
+ * @param props.selectedProjectId - Currently selected project id, or an empty string to show all projects.
+ * @param props.onSelectProject - Optional callback triggered when the user picks a project to filter by.
  * @returns The rendered modal element, or null if isOpen is false.
  */
 export default function RunSwitcherModal({
@@ -37,6 +43,9 @@ export default function RunSwitcherModal({
   currentRunId,
   onSelectRun,
   onActiveRunSelected,
+  projects = [],
+  selectedProjectId = '',
+  onSelectProject,
 }: RunSwitcherModalProps) {
   const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
   const [searchTerm, setSearchTerm] = useState('');
@@ -269,6 +278,37 @@ export default function RunSwitcherModal({
     >
       <div ref={modalContainerRef} className="space-y-4">
         {isCurrentRunMissing && <CurrentRunMissingNotice className="rounded-lg px-3 py-2" />}
+        {projects.length > 0 && (
+          <div
+            className="flex flex-wrap items-center gap-2"
+            role="group"
+            aria-label="Filter runs by project"
+          >
+            <span className="text-xs font-semibold tracking-wide text-text-body-mid uppercase">
+              Project
+            </span>
+            {projects.map((project) => {
+              const isActive = project.projectId === selectedProjectId;
+              return (
+                <button
+                  key={project.projectId}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => onSelectProject?.(project.projectId)}
+                  className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                    isActive
+                      ? 'border-accent-blue bg-accent-blue text-text-on-primary'
+                      : 'border-border-default bg-surface-200 text-text-body-mid'
+                  }`}
+                >
+                  {project.projectName}
+                  <span className="ml-1.5 opacity-70">{project.runCount}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         {/* Search */}
         <div className="flex items-center justify-between gap-3">
           <SearchInput

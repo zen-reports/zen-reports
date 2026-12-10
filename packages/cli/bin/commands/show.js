@@ -189,7 +189,9 @@ export function handleShow(cwd = process.cwd()) {
           const { windowSize, filters } = parseHistoryQueryFilters(urlObj.searchParams);
           const history = await historyStore.getHistoryData(windowSize, filters);
           res.writeHead(200);
-          res.end(JSON.stringify({ runs: history.runs }));
+          // Returns the full filtered HistoryData (runs, trends, slowest, regressions).
+          // `runs` remains a top-level field, so callers reading `.runs` are unaffected.
+          res.end(JSON.stringify(history));
         } catch (e) {
           const statusCode = e?.status === 400 || e?.status === 403 ? e.status : 500;
           res.writeHead(statusCode);

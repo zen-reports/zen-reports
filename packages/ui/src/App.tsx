@@ -30,6 +30,7 @@ import type {
   HistoryConfig,
   HistoryData,
   HistoryRun,
+  RemoteProjectSummary,
   ThemeMode,
 } from '@zen-reports/zen-core/browser';
 import type { ReportData, TestSuite } from '@zen-reports/zen-core/browser';
@@ -107,6 +108,8 @@ export default function App() {
   const [reportData, setReportData] = useState<ReportData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [historyData, setHistoryData] = useState<HistoryData | null>(null);
+  const [projects, setProjects] = useState<RemoteProjectSummary[]>([]);
+  const [selectedProjectId, setSelectedProjectId] = useState<string>('');
   const [zenConfig, setZenConfig] = useState<Record<string, unknown> | null>(null);
   const [isCollapsed, setIsCollapsed] = useState(shouldStartCollapsed);
   const [isRunSwitcherOpen, setIsRunSwitcherOpen] = useState(false);
@@ -547,6 +550,59 @@ export default function App() {
       cancelled = true;
     };
   }, []);
+
+  // Discovers projects for the run switcher's project filter. Server-mode only: the offline
+  // single-file report has no API to enumerate projects, so the filter row stays hidden.
+  useEffect(() => {
+    if (typeof window === 'undefined' || window.location.protocol === 'file:') return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const resp = await fetch('./api/projects');
+        if (!resp.ok || cancelled) return;
+        const payload = (await resp.json()) as { data?: RemoteProjectSummary[] };
+        if (!cancelled && Array.isArray(payload.data)) setProjects(payload.data);
+      } catch {
+        // ignore — project discovery is optional
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  /**
+   * Reloads the history dataset scoped to the selected project.
+   *
+   * @param projectId - Project id to filter by, or an empty string to load all projects.
+   * @returns {void}
+   */
+  const loadHistoryForProject = useCallback(async (projectId: string) => {
+    if (typeof window === 'undefined' || window.location.protocol === 'file:') return;
+    try {
+      const query = projectId ? `?projectId=${encodeURIComponent(projectId)}` : '';
+      const resp = await fetch(`./api/runs${query}`);
+      if (!resp.ok) return;
+      const filtered = (await resp.json()) as HistoryData;
+      setHistoryData(filtered);
+    } catch {
+      // keep the previously loaded history when the scoped reload fails
+    }
+  }, []);
+
+  /**
+   * Updates the active project filter and reloads history scoped to that project.
+   *
+   * @param projectId - Project id to filter by, or an empty string for all projects.
+   * @returns {void}
+   */
+  const handleSelectProject = useCallback(
+    (projectId: string) => {
+      setSelectedProjectId(projectId);
+      void loadHistoryForProject(projectId);
+    },
+    [loadHistoryForProject]
+  );
 
   const { summary, suites, projectName, testRunName, executorName, executorEmail } = useMemo(() => {
     if (!reportData?.testRun)
@@ -1352,6 +1408,9 @@ export default function App() {
             setIsRunSwitcherOpen(false);
           }}
           onActiveRunSelected={handleActiveRunSelected}
+          projects={projects}
+          selectedProjectId={selectedProjectId}
+          onSelectProject={handleSelectProject}
         />
       )}
 

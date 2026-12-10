@@ -43,10 +43,21 @@ const serveReportAssets: Plugin = {
 
         // Route: /api/runs (empty or "/")
         if (req.url === '' || req.url === '/') {
-          const history = await store.getHistoryData();
+          const searchParams = new URL(req.url, 'http://localhost').searchParams;
+          const parsedWindowSize = Number.parseInt(searchParams.get('windowSize') || '', 10);
+          const windowSize =
+            Number.isFinite(parsedWindowSize) && parsedWindowSize > 0
+              ? parsedWindowSize
+              : undefined;
+          const history = await store.getHistoryData(windowSize, {
+            projectId: searchParams.get('projectId') || undefined,
+            executionEnvironment: searchParams.get('executionEnvironment') || undefined,
+            testEnvironment: searchParams.get('testEnvironment') || undefined,
+          });
           res.statusCode = 200;
           res.setHeader('content-type', 'application/json; charset=utf-8');
-          res.end(JSON.stringify({ runs: history.runs }));
+          // Full filtered HistoryData; `runs` stays a top-level field for existing callers.
+          res.end(JSON.stringify(history));
           await store.close();
           return;
         }
