@@ -1005,10 +1005,14 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
           process.env.ZEN_REMOTE_SERVER_URL ||
           configRemote.serverUrl;
         let apiKey =
-          getArgValue('--api-key') || process.env.ZEN_REMOTE_API_KEY || configRemote.apiKey;
+          getArgValue('--api-key') ||
+          process.env.ZEN_REMOTE_API_KEY ||
+          process.env.ZEN_REPORTER_API_KEY ||
+          configRemote.apiKey;
         const projectId =
           getArgValue('--project-id') ||
           process.env.ZEN_REMOTE_PROJECT_ID ||
+          process.env.ZEN_REPORTER_PROJECT_ID ||
           configRemote.projectId;
 
         if (!serverUrl) {

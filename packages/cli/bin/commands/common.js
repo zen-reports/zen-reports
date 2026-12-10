@@ -38,6 +38,7 @@ export function readResolvedZenConfig(cwd, historyDir = 'zen-report') {
 
 /**
  * Resolves remote history configuration from `<historyDir>/.zen-config.json` or `zen.config.json`.
+ * The API key falls back to `ZEN_REMOTE_API_KEY`, then `ZEN_REPORTER_API_KEY`, when unset in config.
  *
  * @param {string} cwd - Current working directory.
  * @param {string} [historyDir='zen-report'] - Output directory name.
@@ -58,7 +59,7 @@ export function resolveRemoteHistoryConfig(cwd, historyDir = 'zen-report') {
         /* ignore config parse errors */
       }
     }
-    apiKey = apiKey || process.env.ZEN_REMOTE_API_KEY;
+    apiKey = apiKey || process.env.ZEN_REMOTE_API_KEY || process.env.ZEN_REPORTER_API_KEY;
     if (apiKey) {
       return {
         ...zenConfig.history,

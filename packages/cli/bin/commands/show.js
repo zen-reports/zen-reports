@@ -54,6 +54,27 @@ function openBrowser(url) {
 }
 
 /**
+ * Parses history query filters from the search parameters of an incoming report-server request.
+ *
+ * @param {URLSearchParams} searchParams - Query parameters of the request URL.
+ * @returns {{ windowSize: number | undefined, filters: { projectId?: string, executionEnvironment?: string, testEnvironment?: string } }} Parsed window size and filter options for `getHistoryData`.
+ */
+export function parseHistoryQueryFilters(searchParams) {
+  const parsedWindowSize = Number.parseInt(searchParams.get('windowSize') || '', 10);
+  const windowSize =
+    Number.isFinite(parsedWindowSize) && parsedWindowSize > 0 ? parsedWindowSize : undefined;
+
+  return {
+    windowSize,
+    filters: {
+      projectId: searchParams.get('projectId')?.trim() || undefined,
+      executionEnvironment: searchParams.get('executionEnvironment')?.trim() || undefined,
+      testEnvironment: searchParams.get('testEnvironment')?.trim() || undefined,
+    },
+  };
+}
+
+/**
  * Serves and displays the generated HTML report using an internal Node.js static server bound to 127.0.0.1.
  *
  * @param {string} [cwd=process.cwd()] - Current working directory.
@@ -150,7 +171,8 @@ export function handleShow(cwd = process.cwd()) {
 
       if (pathname === '/api/runs' && req.method === 'GET') {
         try {
-          const history = await historyStore.getHistoryData();
+          const { windowSize, filters } = parseHistoryQueryFilters(urlObj.searchParams);
+          const history = await historyStore.getHistoryData(windowSize, filters);
           res.writeHead(200);
           res.end(JSON.stringify({ runs: history.runs }));
         } catch (e) {

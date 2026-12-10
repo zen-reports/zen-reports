@@ -362,3 +362,49 @@ test.describe('History Files/Tests Summary SQL Builders', () => {
     expect(filtered.params).toEqual(['chromium']);
   });
 });
+
+test.describe('Report Server History Query Filters', () => {
+  test('returns undefined window size and empty filters when no query params are present', async () => {
+    const { parseHistoryQueryFilters } = await import('../bin/commands/show.js');
+
+    const parsed = parseHistoryQueryFilters(new URLSearchParams());
+
+    expect(parsed.windowSize).toBeUndefined();
+    expect(parsed.filters).toEqual({
+      projectId: undefined,
+      executionEnvironment: undefined,
+      testEnvironment: undefined,
+    });
+  });
+
+  test('forwards projectId, environments, and window size to the history store', async () => {
+    const { parseHistoryQueryFilters } = await import('../bin/commands/show.js');
+
+    const parsed = parseHistoryQueryFilters(
+      new URLSearchParams({
+        projectId: 'frontend-e2e',
+        executionEnvironment: 'ci',
+        testEnvironment: 'staging',
+        windowSize: '25',
+      })
+    );
+
+    expect(parsed.windowSize).toBe(25);
+    expect(parsed.filters).toEqual({
+      projectId: 'frontend-e2e',
+      executionEnvironment: 'ci',
+      testEnvironment: 'staging',
+    });
+  });
+
+  test('ignores blank values and non-positive window sizes', async () => {
+    const { parseHistoryQueryFilters } = await import('../bin/commands/show.js');
+
+    const parsed = parseHistoryQueryFilters(
+      new URLSearchParams({ projectId: '  ', windowSize: '0' })
+    );
+
+    expect(parsed.windowSize).toBeUndefined();
+    expect(parsed.filters.projectId).toBeUndefined();
+  });
+});
