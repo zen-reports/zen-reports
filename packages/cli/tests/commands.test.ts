@@ -408,3 +408,48 @@ test.describe('Report Server History Query Filters', () => {
     expect(parsed.filters.projectId).toBeUndefined();
   });
 });
+
+test.describe('Remote History Query Flag Parser', () => {
+  test('returns undefined overrides when no flags are passed', async () => {
+    const { parseRemoteQueryOptions } = await import('../bin/commands/history.js');
+
+    expect(parseRemoteQueryOptions(['runs', '--remote'])).toEqual({
+      projectId: undefined,
+      windowSize: undefined,
+    });
+  });
+
+  test('parses --project and --window-size into query overrides', async () => {
+    const { parseRemoteQueryOptions } = await import('../bin/commands/history.js');
+
+    expect(
+      parseRemoteQueryOptions([
+        'report',
+        '--remote',
+        '--project',
+        'frontend-e2e',
+        '--window-size',
+        '25',
+      ])
+    ).toEqual({ projectId: 'frontend-e2e', windowSize: 25 });
+  });
+
+  test('rejects a non-positive or non-numeric window size', async () => {
+    const { parseRemoteQueryOptions } = await import('../bin/commands/history.js');
+
+    expect(() => parseRemoteQueryOptions(['runs', '--window-size', '0'])).toThrow(
+      /Invalid value for --window-size/
+    );
+    expect(() => parseRemoteQueryOptions(['runs', '--window-size', 'abc'])).toThrow(
+      /Invalid value for --window-size/
+    );
+  });
+
+  test('throws when a flag is missing its value', async () => {
+    const { parseRemoteQueryOptions } = await import('../bin/commands/history.js');
+
+    expect(() => parseRemoteQueryOptions(['runs', '--project'])).toThrow(
+      /Missing value for --project/
+    );
+  });
+});

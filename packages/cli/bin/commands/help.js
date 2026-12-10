@@ -14,6 +14,7 @@ Usage:
   npx zr version, -v, --version         Print CLI version
   npx zr help, -h, --help               Print this help message
   npx zr history [--remote]             List historic runs (default 25; use --all, --limit <N>, --remote)
+                                          [--project <ID>] [--window-size <N>] with --remote
   npx zr history runs                   Same as above
   npx zr history flaky                  Tests that failed in some runs and passed in others
   npx zr history regressions            Tests that passed in one run, failed in the next (latest regression per test)
@@ -25,6 +26,7 @@ Usage:
   npx zr history trends [passrate]      Per-run pass rate over time (default 25; use --all or --limit <N>)
   npx zr history trends duration        Per-run execution duration trend over time
   npx zr history report                 Generate history.json and sync index.html for report history inspection
+                                          [--project <ID>] [--window-size <N>] with --remote
   npx zr history clean [options]        Clean SQLite history runs and delete orphaned disk attachments
                                           --all                 Remove all historical runs
                                           --recent <N>          Delete the most recent N runs

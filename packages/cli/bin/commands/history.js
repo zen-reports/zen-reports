@@ -136,6 +136,30 @@ function getFlagValue(args, flag) {
 }
 
 /**
+ * Parses the `--project` and `--window-size` overrides accepted by remote history commands.
+ *
+ * @param {string[]} args - Raw CLI arguments to scan for flag values.
+ * @returns {{ projectId: string | undefined, windowSize: number | undefined }} Parsed query overrides.
+ */
+export function parseRemoteQueryOptions(args) {
+  const projectId = getFlagValue(args, '--project');
+  const rawWindowSize = getFlagValue(args, '--window-size');
+
+  if (rawWindowSize === undefined) {
+    return { projectId: projectId || undefined, windowSize: undefined };
+  }
+
+  const windowSize = Number.parseInt(rawWindowSize, 10);
+  if (!Number.isFinite(windowSize) || windowSize <= 0) {
+    throw new Error(
+      `Invalid value for --window-size: "${rawWindowSize}". Expected a positive integer.`
+    );
+  }
+
+  return { projectId: projectId || undefined, windowSize };
+}
+
+/**
  * Builds the shared filter object used by the `files` and `tests` history subcommands.
  *
  * @param {string[]} args - Raw CLI arguments.
@@ -175,7 +199,11 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
       const { RemoteHistoryStore } = await import('../../dist/index.js');
       const remoteStore = new RemoteHistoryStore({ ...remoteConfig, outputDir: historyDir });
       try {
-        const historyData = await remoteStore.getHistoryData();
+        const { projectId, windowSize } = parseRemoteQueryOptions(subArgs);
+        const historyData = await remoteStore.getHistoryData(
+          windowSize,
+          projectId ? { projectId } : undefined
+        );
         syncHistoryArtifacts(historyData, historyDir, cwd);
         return;
       } finally {
@@ -716,7 +744,11 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
           const { RemoteHistoryStore } = await import('../../dist/index.js');
           const remoteStore = new RemoteHistoryStore({ ...remoteConfig, outputDir: historyDir });
           try {
-            const history = await remoteStore.getHistoryData();
+            const { projectId, windowSize } = parseRemoteQueryOptions(subArgs);
+            const history = await remoteStore.getHistoryData(
+              windowSize,
+              projectId ? { projectId } : undefined
+            );
             const columns = [
               'run_name',
               'executed_by',

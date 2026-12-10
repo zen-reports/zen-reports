@@ -221,7 +221,9 @@ export function handleShow(cwd = process.cwd()) {
       }
 
       // Route: /api/runs/:runId/tests/:testId
-      const testMatch = pathname.match(/^\/api\/runs\/([^/]+)\/tests\/([^/]+)$/);
+      // Accepts both the local `/api/runs/...` form and the `/api/v1/runs/...` form the
+      // dashboard actually requests, so test detail deep-dives resolve under `zr show`.
+      const testMatch = pathname.match(/^\/api\/(?:v1\/)?runs\/([^/]+)\/tests\/([^/]+)$/);
       if (testMatch && req.method === 'GET') {
         const runId = decodeURIComponent(testMatch[1]);
         const testId = decodeURIComponent(testMatch[2]);
