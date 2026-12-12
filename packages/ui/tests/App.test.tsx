@@ -163,6 +163,60 @@ describe('App', () => {
     return fetchMock;
   }
 
+  /**
+   * Stubs fetch with the shared project-switch scaffold: project discovery, the "alpha" project's
+   * run set, per-id run reports, and pending resolvers for other scoped queries. `overrides` is
+   * consulted first, so a test can make a specific URL fail or resolve differently.
+   *
+   * @param overrides - Fetch behavior keyed by exact request URL, checked before the scaffold.
+   * @param projectIds - Project ids reported by `/api/projects`.
+   * @returns The fetch mock and the pending-resolver map keyed by scoped-query URL.
+   */
+  function stubProjectSwitchFetch(
+    overrides: Record<string, () => Promise<unknown>> = {},
+    projectIds = ['alpha', 'beta']
+  ) {
+    const pending: Record<string, (runs: unknown[]) => void> = {};
+    const fetchMock = vi.fn((input: string) => {
+      if (overrides[input]) return overrides[input]();
+      if (input.includes('/api/projects')) {
+        return Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve({
+              data: projectIds.map((projectId) => ({
+                projectId,
+                projectName: projectId,
+                runCount: 1,
+              })),
+            }),
+        });
+      }
+      if (input === './api/runs?projectId=alpha') {
+        return Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve({ runs: [{ run_id: 'a1', started_at: '2026-01-01T10:00:00.000Z' }] }),
+        });
+      }
+      if (input.startsWith('./api/runs?')) {
+        return new Promise((resolve) => {
+          pending[input] = (runs) => resolve({ ok: true, json: () => Promise.resolve({ runs }) });
+        });
+      }
+      if (input.startsWith('./api/runs/')) {
+        const runId = decodeURIComponent(input.split('./api/runs/')[1]);
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve(makeReport(`Report ${runId}`)),
+        });
+      }
+      return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({}) });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    return { fetchMock, pending };
+  }
+
   it('honours a deep-linked projectId by fetching scoped history', async () => {
     window.history.replaceState({}, '', '/?projectId=frontend-e2e');
     const fetchMock = stubProjectFetch(['frontend-e2e']);
@@ -171,7 +225,10 @@ describe('App', () => {
 
     expect(await screen.findByText('Zen Reports')).toBeInTheDocument();
     await vi.waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledWith('./api/runs?projectId=frontend-e2e');
+      expect(fetchMock).toHaveBeenCalledWith(
+        './api/runs?projectId=frontend-e2e',
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
+      );
     });
   });
 
@@ -282,51 +339,15 @@ describe('App', () => {
   it('discards a stale project response when a newer selection lands first', async () => {
     window.history.replaceState({}, '', '/?projectId=alpha');
 
-    const pending: Record<string, (runs: unknown) => void> = {};
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((input: string) => {
-        if (input.includes('/api/projects')) {
-          return Promise.resolve({
-            ok: true,
-            json: () =>
-              Promise.resolve({
-                data: [
-                  { projectId: 'alpha', projectName: 'Alpha', runCount: 1 },
-                  { projectId: 'beta', projectName: 'Beta', runCount: 1 },
-                  { projectId: 'gamma', projectName: 'Gamma', runCount: 1 },
-                ],
-              }),
-          });
-        }
-        if (input === './api/runs?projectId=alpha') {
-          return Promise.resolve({
-            ok: true,
-            json: () =>
-              Promise.resolve({ runs: [{ run_id: 'a1', started_at: '2026-01-01T10:00:00.000Z' }] }),
-          });
-        }
-        if (input.startsWith('./api/runs?')) {
-          return new Promise((resolve) => {
-            pending[input] = (runs) => resolve({ ok: true, json: () => Promise.resolve({ runs }) });
-          });
-        }
-        if (input.startsWith('./api/runs/')) {
-          const runId = decodeURIComponent(input.split('./api/runs/')[1]);
-          return Promise.resolve({
-            ok: true,
-            json: () => Promise.resolve(makeReport(`Report ${runId}`)),
-          });
-        }
-        return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({}) });
-      })
-    );
+    const { pending } = stubProjectSwitchFetch({}, ['alpha', 'beta', 'gamma']);
 
     render(<App />);
     expect(await screen.findByText('Zen Reports')).toBeInTheDocument();
 
     fireEvent.keyDown(window, { key: '/' });
     fireEvent.click(await screen.findByRole('button', { name: /Beta/i }));
+    // Selecting a project closes the switcher; reopen it for the second pick.
+    fireEvent.keyDown(window, { key: '/' });
     fireEvent.click(await screen.findByRole('button', { name: /Gamma/i }));
 
     // Gamma resolves first; the slower beta response arrives last and must be discarded.
@@ -341,5 +362,50 @@ describe('App', () => {
       expect(screen.getByText('Report g1')).toBeInTheDocument();
     });
     expect(screen.queryByText('Report b1')).not.toBeInTheDocument();
+  });
+
+  it('shows a project-switch overlay while the scoped load is pending', async () => {
+    window.history.replaceState({}, '', '/?projectId=alpha');
+
+    const { pending } = stubProjectSwitchFetch();
+
+    render(<App />);
+    expect(await screen.findByText('Zen Reports')).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: '/' });
+    fireEvent.click(await screen.findByRole('button', { name: /Beta/i }));
+
+    // The overlay only appears after the anti-flicker delay while the load is still pending.
+    expect(await screen.findByText('Switching project…')).toBeInTheDocument();
+
+    pending['./api/runs?projectId=beta']([
+      { run_id: 'b1', started_at: '2026-01-02T10:00:00.000Z' },
+    ]);
+
+    await vi.waitFor(() => {
+      expect(screen.queryByText('Switching project…')).not.toBeInTheDocument();
+    });
+    expect(await screen.findByText('Report b1')).toBeInTheDocument();
+  });
+
+  it('reverts the project filter and toasts when a switch fails', async () => {
+    window.history.replaceState({}, '', '/?projectId=alpha');
+
+    stubProjectSwitchFetch({
+      './api/runs?projectId=beta': () =>
+        Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({}) }),
+    });
+
+    render(<App />);
+    expect(await screen.findByText('Zen Reports')).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: '/' });
+    fireEvent.click(await screen.findByRole('button', { name: /Beta/i }));
+
+    // The failed switch must not leave the URL pointing at a project whose data is not shown.
+    await vi.waitFor(() => {
+      expect(new URLSearchParams(window.location.search).get('projectId')).toBe('alpha');
+    });
+    expect(await screen.findByText('Failed to Switch Project')).toBeInTheDocument();
   });
 });

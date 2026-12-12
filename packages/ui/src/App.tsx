@@ -13,6 +13,7 @@ import NotificationCenterModal from '@/components/layout/NotificationCenterModal
 import { ShortcutsModal } from '@/components/shared/ShortcutsModal';
 import BackToTopButton from '@/components/shared/BackToTopButton';
 import RunSwitcherModal from '@/components/shared/RunSwitcherModal';
+import { SwitchOverlay } from '@/components/shared/SwitchOverlay';
 import Toast, { type ToastNotification } from '@/components/shared/Toast';
 import SuitesSection from '@/components/suites/SuitesSection';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
@@ -41,6 +42,9 @@ const TrendsSection = lazy(() => import('@/components/trends/TrendsSection'));
 const InsightsSection = lazy(() => import('@/components/insights/InsightsSection'));
 
 const faviconUri = `data:image/svg+xml;utf8,${encodeURIComponent(faviconRaw)}`;
+
+/** Anti-flicker delay: the busy overlay only appears if a load is still pending after this. */
+const SWITCH_OVERLAY_DELAY_MS = 200;
 
 /**
  * Formats an HTTP error response when loading a specific historical run into a user-friendly message.
@@ -179,6 +183,9 @@ export default function App() {
   const [loadError, setLoadError] = useState<{ runId: string; message: string } | null>(null);
   const flashTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Monotonic toast id source; avoids Date.now() collisions when two toasts fire in one millisecond.
+  const toastIdRef = useRef(0);
+
   const [theme, setTheme] = useState<ThemeMode>(() => {
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem('zen-theme');
@@ -310,7 +317,7 @@ export default function App() {
             historyData?.runs?.find((r) => r.run_id === runId)?.run_name ||
             'Selected Run';
           setToastNotification({
-            id: String(Date.now()),
+            id: String(++toastIdRef.current),
             type: 'success',
             title: 'Execution Run Switched',
             message: `Now viewing ${targetRunName}. All report data and dashboards are updated.`,
@@ -326,7 +333,7 @@ export default function App() {
             window.history.pushState({ runId }, '', url.toString());
           }
           setToastNotification({
-            id: String(Date.now()),
+            id: String(++toastIdRef.current),
             type: 'error',
             title: 'Failed to Switch Run',
             message: errorMsg,
@@ -338,7 +345,7 @@ export default function App() {
         setLoadError({ runId, message: errorMsg });
         setSelectedRunId(runId);
         setToastNotification({
-          id: String(Date.now()),
+          id: String(++toastIdRef.current),
           type: 'error',
           title: 'Failed to Switch Run',
           message: errorMsg,
@@ -363,7 +370,7 @@ export default function App() {
     setSelectedRunId(null);
     setIsLoading(false);
     setToastNotification({
-      id: String(Date.now()),
+      id: String(++toastIdRef.current),
       type: 'success',
       title: 'Switched to Latest Execution Run',
       message: `Now viewing the latest run: ${data.testRun?.testRunName || 'Latest Run'}. All report data and dashboards are updated.`,
@@ -443,36 +450,129 @@ export default function App() {
     [historyData, loadRunById, loadLatestRun]
   );
 
+  /**
+   * Writes the project filter into the URL query string, clearing the run axis in the same
+   * navigation entry. A project change always returns the dashboard to that project's latest
+   * run, which the address bar represents by the absence of `runId`.
+   *
+   * @param projectId - Project id to record, or an empty string to clear the parameter.
+   * @param replace - When true, replaces the current history entry instead of pushing a new one.
+   * @returns {void}
+   */
+  const syncProjectParam = useCallback((projectId: string, replace = false) => {
+    if (typeof window === 'undefined' || window.location.protocol === 'file:') return;
+    const url = new URL(window.location.href);
+    if (projectId) url.searchParams.set('projectId', projectId);
+    else url.searchParams.delete('projectId');
+    url.searchParams.delete('runId');
+    const target = url.pathname + url.search;
+    if (replace) window.history.replaceState({}, '', target);
+    else window.history.pushState({}, '', target);
+  }, []);
+
   // Invalidates in-flight project loads: only the most recent request may write to state.
   const projectLoadGenerationRef = useRef(0);
+
+  // Aborts the previous project load when a newer selection supersedes it.
+  const projectLoadAbortRef = useRef<AbortController | null>(null);
+  // Last project whose scoped load succeeded; a failed switch reverts to it so the URL and the
+  // displayed data never disagree.
+  const lastGoodProjectIdRef = useRef(selectedProjectId);
+  // Holds the project a failed switch is reverting to, so the project-change effect can skip the
+  // redundant reload of that project (its data is already on screen) without a consume-once flag.
+  const revertTargetProjectRef = useRef<string | null>(null);
+  // True while a project-scoped load is pending; drives the dimmed content and the overlay.
+  const [isProjectSwitching, setIsProjectSwitching] = useState(false);
+  // True once a pending load has outlasted the anti-flicker delay; drives the busy overlay.
+  const [showBusyOverlay, setShowBusyOverlay] = useState(false);
+
+  // Anti-flicker: surface the overlay only if a load is still pending after a beat.
+  useEffect(() => {
+    if (!isLoading && !isProjectSwitching) return;
+    const timer = setTimeout(() => setShowBusyOverlay(true), SWITCH_OVERLAY_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+      setShowBusyOverlay(false);
+    };
+  }, [isLoading, isProjectSwitching]);
+  /**
+   * Reports a failed project switch: shows an error toast and, when the failed project is not
+   * the last known good one, reverts the filter so the URL and the displayed data never disagree.
+   *
+   * @param projectId - Project id whose scoped load failed.
+   * @param message - Human-readable failure reason shown in the toast.
+   * @param generation - Load generation; feedback only fires while this load is still the latest.
+   * @returns {void}
+   */
+  const failProjectSwitch = useCallback(
+    (projectId: string, message: string, generation: number) => {
+      if (generation !== projectLoadGenerationRef.current) return;
+      setToastNotification({
+        id: String(++toastIdRef.current),
+        type: 'error',
+        title: 'Failed to Switch Project',
+        message,
+      });
+      if (lastGoodProjectIdRef.current !== projectId) {
+        // Record the revert target so the project-change effect skips the redundant reload of
+        // the project we are returning to, whose data is already on screen.
+        revertTargetProjectRef.current = lastGoodProjectIdRef.current;
+        setSelectedProjectId(lastGoodProjectIdRef.current);
+        syncProjectParam(lastGoodProjectIdRef.current, true);
+      }
+    },
+    [syncProjectParam]
+  );
 
   /**
    * Loads the history and report scoped to a project, so the dashboard always shows a run that
    * belongs to the active filter. Each request is tagged with a generation counter so a slow
-   * response can never overwrite the results of a later one.
+   * response can never overwrite the results of a later one, and the previous in-flight load is
+   * aborted when a newer selection supersedes it. While a load is pending the dashboard dims its
+   * content and, after a short anti-flicker delay, shows a switching overlay.
    *
    * @param projectId - Project id to filter by, or an empty string for all projects.
    * @param options.includeReport - When false, loads history only and leaves the report untouched.
+   * @param options.notifyFailure - When true, a failed switch shows an error toast and reverts
+   *   the project filter; used for user-initiated switches, not the silent mount-time deep link.
    * @returns True when the scoped history loaded, false when the request failed.
    */
   const loadProjectScope = useCallback(
-    async (projectId: string, options?: { includeReport?: boolean }) => {
+    async (projectId: string, options?: { includeReport?: boolean; notifyFailure?: boolean }) => {
       if (typeof window === 'undefined' || window.location.protocol === 'file:') return false;
       const generation = ++projectLoadGenerationRef.current;
+      projectLoadAbortRef.current?.abort();
+      const controller = new AbortController();
+      projectLoadAbortRef.current = controller;
+
+      setIsProjectSwitching(true);
+
       try {
         const query = projectId ? `?projectId=${encodeURIComponent(projectId)}` : '';
-        const resp = await fetch(`./api/runs${query}`);
-        if (!resp.ok) return false;
+        const resp = await fetch(`./api/runs${query}`, { signal: controller.signal });
+        if (!resp.ok) {
+          if (options?.notifyFailure) {
+            failProjectSwitch(
+              projectId,
+              `The history server responded with status ${resp.status}.`,
+              generation
+            );
+          }
+          return false;
+        }
         const scoped = (await resp.json()) as HistoryData;
         if (generation !== projectLoadGenerationRef.current) return false;
         setHistoryData(scoped);
+        lastGoodProjectIdRef.current = projectId;
 
         if (options?.includeReport === false) return true;
 
         const latest = pickLatestRun(scoped.runs);
         if (!latest) return true;
 
-        const reportResp = await fetch(`./api/runs/${encodeURIComponent(latest.run_id)}`);
+        const reportResp = await fetch(`./api/runs/${encodeURIComponent(latest.run_id)}`, {
+          signal: controller.signal,
+        });
         if (!reportResp.ok) return true;
         const report = (await reportResp.json()) as ReportData;
         if (generation !== projectLoadGenerationRef.current) return true;
@@ -480,31 +580,50 @@ export default function App() {
         applyThemeAndDarkMode(report);
         setLoadError(null);
         return true;
-      } catch {
+      } catch (err) {
+        // Superseded by a newer selection: the newer load owns the overlay and the data.
+        if ((err as Error | undefined)?.name === 'AbortError') return false;
+        if (options?.notifyFailure) {
+          failProjectSwitch(
+            projectId,
+            err instanceof Error ? err.message : 'Could not reach the history server.',
+            generation
+          );
+        }
         // keep the previously loaded data when the scoped reload fails
         return false;
+      } finally {
+        // A superseded load must not clear the overlay the newer load owns.
+        if (generation === projectLoadGenerationRef.current) {
+          setIsProjectSwitching(false);
+        }
       }
     },
-    []
+    [failProjectSwitch]
   );
 
   useEffect(() => {
     const handlePopState = () => {
       if (typeof window === 'undefined') return;
       const params = new URLSearchParams(window.location.search);
+      const nextProjectId = params.get('projectId') ?? '';
       // Restore the project axis too, so back/forward keeps the filter in step with the URL.
-      setSelectedProjectId(params.get('projectId') ?? '');
+      setSelectedProjectId(nextProjectId);
       const targetRunId = params.get('runId');
       if (targetRunId) {
         void loadRunById(targetRunId, false);
-      } else {
+      } else if (nextProjectId === selectedProjectId) {
+        // Same project: the filter-change effect will not refire, so load the latest run here.
         void loadLatestRun(false);
       }
+      // A different project with no explicit run is owned by the filter-change effect, which loads
+      // that project's latest run behind the switch overlay; loading it here too would double-fetch
+      // and flash the full-page loader.
     };
 
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [loadRunById, loadLatestRun]);
+  }, [loadRunById, loadLatestRun, selectedProjectId]);
 
   useEffect(() => {
     void (async () => {
@@ -644,26 +763,6 @@ export default function App() {
     };
   }, []);
 
-  /**
-   * Writes the project filter into the URL query string, clearing the run axis in the same
-   * navigation entry. A project change always returns the dashboard to that project's latest
-   * run, which the address bar represents by the absence of `runId`.
-   *
-   * @param projectId - Project id to record, or an empty string to clear the parameter.
-   * @param replace - When true, replaces the current history entry instead of pushing a new one.
-   * @returns {void}
-   */
-  const syncProjectParam = useCallback((projectId: string, replace = false) => {
-    if (typeof window === 'undefined' || window.location.protocol === 'file:') return;
-    const url = new URL(window.location.href);
-    if (projectId) url.searchParams.set('projectId', projectId);
-    else url.searchParams.delete('projectId');
-    url.searchParams.delete('runId');
-    const target = url.pathname + url.search;
-    if (replace) window.history.replaceState({}, '', target);
-    else window.history.pushState({}, '', target);
-  }, []);
-
   // Discovers projects for the run switcher's project filter. Server-mode only: the offline
   // single-file report has no API to enumerate projects, so the filter row stays hidden.
   useEffect(() => {
@@ -722,8 +821,16 @@ export default function App() {
       initialProjectSelectionHandledRef.current = false;
       return;
     }
+    // A failed switch reverts the filter to the last known good project; its data is already on
+    // screen, so skip the redundant reload. The target is cleared on every run, so a stale value
+    // can never swallow a later legitimate load.
+    const revertTarget = revertTargetProjectRef.current;
+    revertTargetProjectRef.current = null;
+    if (revertTarget !== null && revertTarget === selectedProjectId) {
+      return;
+    }
     setSelectedRunId(null);
-    void loadProjectScope(selectedProjectId);
+    void loadProjectScope(selectedProjectId, { notifyFailure: true });
   }, [selectedProjectId, loadProjectScope]);
 
   const { summary, suites, projectName, testRunName, executorName, executorEmail } = useMemo(() => {
@@ -1297,217 +1404,225 @@ export default function App() {
           }}
         />
 
-        <div ref={contentContainerRef} className="flex-1 overflow-auto">
-          <div className="mx-auto max-w-full px-6 pt-6 pb-8 sm:px-8 sm:pt-8">
-            {isLoading && (
-              <div className="flex items-center justify-center py-24">
-                <div className="text-center">
-                  <div className="mx-auto mb-4 size-8 animate-spin rounded-full border-4 border-surface-200 border-t-accent-blue"></div>
-                  <p className="text-sm text-text-body-mid">Loading report…</p>
-                </div>
-              </div>
-            )}
-
-            {!isLoading && loadError && (
-              <div className="flex items-center justify-center py-16 text-center">
-                <div className="w-full max-w-md rounded-xl border border-danger-500/30 bg-surface-50 p-8 shadow-sm dark:bg-surface-100/40">
-                  <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-full bg-danger-500/10 text-danger-500 ring-1 ring-danger-500/20">
-                    <svg
-                      className="size-7"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      strokeWidth={1.75}
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"
-                      />
-                    </svg>
-                  </div>
-                  <h3 className="text-lg font-bold text-text-ink dark:text-text-on-primary">
-                    Test Run Not Found
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-text-body-mid">
-                    Could not load execution run{' '}
-                    <code className="rounded bg-surface-200/60 px-1.5 py-0.5 font-mono text-xs text-text-ink dark:bg-surface-200 dark:text-text-on-primary">
-                      {loadError.runId}
-                    </code>
-                    . {loadError.message}
-                  </p>
-                  <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => void loadLatestRun(true)}
-                      className="inline-flex cursor-pointer items-center gap-2 rounded-md bg-accent-blue px-4 py-2 text-xs font-bold text-text-on-primary shadow-xs transition-colors hover:bg-accent-blue/90 dark:text-surface-950"
-                    >
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          <div
+            ref={contentContainerRef}
+            aria-busy={isProjectSwitching}
+            className={`flex-1 overflow-auto transition-opacity duration-150${
+              isLoading || isProjectSwitching ? ' pointer-events-none opacity-50' : ''
+            }`}
+          >
+            <div className="mx-auto max-w-full px-6 pt-6 pb-8 sm:px-8 sm:pt-8">
+              {!isLoading && loadError && (
+                <div className="flex items-center justify-center py-16 text-center">
+                  <div className="w-full max-w-md rounded-xl border border-danger-500/30 bg-surface-50 p-8 shadow-sm dark:bg-surface-100/40">
+                    <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-full bg-danger-500/10 text-danger-500 ring-1 ring-danger-500/20">
                       <svg
-                        className="size-3.5"
+                        className="size-7"
                         fill="none"
                         viewBox="0 0 24 24"
                         stroke="currentColor"
-                        strokeWidth={2}
+                        strokeWidth={1.75}
                       >
                         <path
                           strokeLinecap="round"
                           strokeLinejoin="round"
-                          d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                          d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"
                         />
                       </svg>
-                      <span>Return to Latest Run</span>
-                    </button>
-                    {historyData && historyData.runs && historyData.runs.length > 1 && (
+                    </div>
+                    <h3 className="text-lg font-bold text-text-ink dark:text-text-on-primary">
+                      Test Run Not Found
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-text-body-mid">
+                      Could not load execution run{' '}
+                      <code className="rounded bg-surface-200/60 px-1.5 py-0.5 font-mono text-xs text-text-ink dark:bg-surface-200 dark:text-text-on-primary">
+                        {loadError.runId}
+                      </code>
+                      . {loadError.message}
+                    </p>
+                    <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
                       <button
                         type="button"
-                        onClick={() => setIsRunSwitcherOpen(true)}
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border-default bg-surface-100 px-3.5 py-2 text-xs font-semibold text-text-ink transition-colors hover:bg-surface-200 dark:bg-surface-200 dark:text-text-on-primary dark:hover:bg-surface-100"
+                        onClick={() => void loadLatestRun(true)}
+                        className="inline-flex cursor-pointer items-center gap-2 rounded-md bg-accent-blue px-4 py-2 text-xs font-bold text-text-on-primary shadow-xs transition-colors hover:bg-accent-blue/90 dark:text-surface-950"
                       >
-                        <span>Choose From History</span>
+                        <svg
+                          className="size-3.5"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                          strokeWidth={2}
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                          />
+                        </svg>
+                        <span>Return to Latest Run</span>
                       </button>
-                    )}
+                      {historyData && historyData.runs && historyData.runs.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => setIsRunSwitcherOpen(true)}
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border-default bg-surface-100 px-3.5 py-2 text-xs font-semibold text-text-ink transition-colors hover:bg-surface-200 dark:bg-surface-200 dark:text-text-on-primary dark:hover:bg-surface-100"
+                        >
+                          <span>Choose From History</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            {!isLoading && !loadError && !reportData && (
-              <div className="flex items-center justify-center py-24 text-center">
-                <div>
-                  <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-md bg-surface-100">
-                    <svg
-                      className="size-8 text-text-body-mid"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      strokeWidth={1.5}
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"
-                      />
-                    </svg>
+              {!isLoading && !loadError && !reportData && (
+                <div className="flex items-center justify-center py-24 text-center">
+                  <div>
+                    <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-md bg-surface-100">
+                      <svg
+                        className="size-8 text-text-body-mid"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        strokeWidth={1.5}
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"
+                        />
+                      </svg>
+                    </div>
+                    <h3 className="text-base font-semibold text-text-ink">No report data</h3>
+                    <p className="mt-1 text-sm text-text-body-mid">
+                      Run your tests with the Zen Reports to generate a report, or place a{' '}
+                      <code className="rounded bg-surface-100 px-1 py-0.5 font-mono text-xs">
+                        report/report.json
+                      </code>{' '}
+                      in the project.
+                    </p>
                   </div>
-                  <h3 className="text-base font-semibold text-text-ink">No report data</h3>
-                  <p className="mt-1 text-sm text-text-body-mid">
-                    Run your tests with the Zen Reports to generate a report, or place a{' '}
-                    <code className="rounded bg-surface-100 px-1 py-0.5 font-mono text-xs">
-                      report/report.json
-                    </code>{' '}
-                    in the project.
-                  </p>
                 </div>
-              </div>
-            )}
-
-            {!isLoading &&
-              !loadError &&
-              reportData &&
-              (isSummaryView || activeTab === 'overview') &&
-              summary && (
-                <Overview
-                  summary={summary}
-                  suites={suites}
-                  isMinimalReport={isMinimalReport}
-                  notifications={isSummaryView ? notifications : undefined}
-                  unreadNotificationCount={unreadCount}
-                  onOpenNotifications={() => setIsNotificationCenterOpen(true)}
-                />
               )}
 
-            {!isLoading &&
-              !loadError &&
-              !isSummaryView &&
-              !isMinimalReport &&
-              reportData &&
-              activeTab === 'projects' && (
-                <Suspense
-                  fallback={
-                    <div className="flex items-center justify-center py-24 text-sm text-text-body-mid">
-                      Loading projects…
-                    </div>
-                  }
-                >
-                  <ProjectsSection suites={suites} />
-                </Suspense>
-              )}
-
-            {!isLoading && !loadError && !isSummaryView && reportData && activeTab === 'suites' && (
-              <SuitesSection suites={suites} />
-            )}
-
-            {!isLoading && !loadError && !isSummaryView && reportData && activeTab === 'files' && (
-              <FilesSection
-                suites={suites}
-                isMinimalReport={isMinimalReport}
-                testRunName={testRunName}
-              />
-            )}
-
-            {!isLoading &&
-              !loadError &&
-              !isSummaryView &&
-              reportData &&
-              activeTab === 'failures' && (
-                <FailuresSection
-                  suites={suites}
-                  failedCount={failedCount}
-                  timedOutCount={timedOutCount}
-                  interruptedCount={interruptedCount}
-                />
-              )}
-
-            {!isLoading &&
-              !loadError &&
-              !isSummaryView &&
-              !isMinimalReport &&
-              activeTab === 'trends' && (
-                <Suspense
-                  fallback={
-                    <div className="flex items-center justify-center py-24 text-sm text-text-body-mid">
-                      Loading trends…
-                    </div>
-                  }
-                >
-                  <TrendsSection
-                    history={historyData}
+              {!isLoading &&
+                !loadError &&
+                reportData &&
+                (isSummaryView || activeTab === 'overview') &&
+                summary && (
+                  <Overview
+                    summary={summary}
                     suites={suites}
-                    projectColorMap={projectColorMap}
-                    isHistoryDisabled={isHistoryDisabled}
+                    isMinimalReport={isMinimalReport}
+                    notifications={isSummaryView ? notifications : undefined}
+                    unreadNotificationCount={unreadCount}
+                    onOpenNotifications={() => setIsNotificationCenterOpen(true)}
                   />
-                </Suspense>
-              )}
+                )}
 
-            {!isLoading &&
-              !loadError &&
-              !isSummaryView &&
-              !isMinimalReport &&
-              activeTab === 'insights' && (
-                <Suspense
-                  fallback={
-                    <div className="flex items-center justify-center py-24 text-sm text-text-body-mid">
-                      Loading insights…
-                    </div>
-                  }
-                >
-                  <InsightsSection history={historyData} isHistoryDisabled={isHistoryDisabled} />
-                </Suspense>
-              )}
+              {!isLoading &&
+                !loadError &&
+                !isSummaryView &&
+                !isMinimalReport &&
+                reportData &&
+                activeTab === 'projects' && (
+                  <Suspense
+                    fallback={
+                      <div className="flex items-center justify-center py-24 text-sm text-text-body-mid">
+                        Loading projects…
+                      </div>
+                    }
+                  >
+                    <ProjectsSection suites={suites} />
+                  </Suspense>
+                )}
 
-            {!isLoading &&
-              !loadError &&
-              !isSummaryView &&
-              !isMinimalReport &&
-              activeTab === 'history' && (
-                <HistorySection
-                  history={historyData}
-                  isHistoryDisabled={isHistoryDisabled}
-                  onSelectRun={handleSelectRun}
-                  selectedRunId={effectiveRunId}
-                />
-              )}
+              {!isLoading &&
+                !loadError &&
+                !isSummaryView &&
+                reportData &&
+                activeTab === 'suites' && <SuitesSection suites={suites} />}
+
+              {!isLoading &&
+                !loadError &&
+                !isSummaryView &&
+                reportData &&
+                activeTab === 'files' && (
+                  <FilesSection
+                    suites={suites}
+                    isMinimalReport={isMinimalReport}
+                    testRunName={testRunName}
+                  />
+                )}
+
+              {!isLoading &&
+                !loadError &&
+                !isSummaryView &&
+                reportData &&
+                activeTab === 'failures' && (
+                  <FailuresSection
+                    suites={suites}
+                    failedCount={failedCount}
+                    timedOutCount={timedOutCount}
+                    interruptedCount={interruptedCount}
+                  />
+                )}
+
+              {!isLoading &&
+                !loadError &&
+                !isSummaryView &&
+                !isMinimalReport &&
+                activeTab === 'trends' && (
+                  <Suspense
+                    fallback={
+                      <div className="flex items-center justify-center py-24 text-sm text-text-body-mid">
+                        Loading trends…
+                      </div>
+                    }
+                  >
+                    <TrendsSection
+                      history={historyData}
+                      suites={suites}
+                      projectColorMap={projectColorMap}
+                      isHistoryDisabled={isHistoryDisabled}
+                    />
+                  </Suspense>
+                )}
+
+              {!isLoading &&
+                !loadError &&
+                !isSummaryView &&
+                !isMinimalReport &&
+                activeTab === 'insights' && (
+                  <Suspense
+                    fallback={
+                      <div className="flex items-center justify-center py-24 text-sm text-text-body-mid">
+                        Loading insights…
+                      </div>
+                    }
+                  >
+                    <InsightsSection history={historyData} isHistoryDisabled={isHistoryDisabled} />
+                  </Suspense>
+                )}
+
+              {!isLoading &&
+                !loadError &&
+                !isSummaryView &&
+                !isMinimalReport &&
+                activeTab === 'history' && (
+                  <HistorySection
+                    history={historyData}
+                    isHistoryDisabled={isHistoryDisabled}
+                    onSelectRun={handleSelectRun}
+                    selectedRunId={effectiveRunId}
+                  />
+                )}
+            </div>
           </div>
+          {showBusyOverlay && (isLoading || isProjectSwitching) && (
+            <SwitchOverlay message={isLoading ? 'Loading report…' : 'Switching project…'} />
+          )}
         </div>
       </main>
 
@@ -1532,7 +1647,11 @@ export default function App() {
           onActiveRunSelected={handleActiveRunSelected}
           projects={projects}
           selectedProjectId={selectedProjectId}
-          onSelectProject={handleSelectProject}
+          onSelectProject={(projectId) => {
+            handleSelectProject(projectId);
+            // Close the switcher so the project transition is visible right away.
+            setIsRunSwitcherOpen(false);
+          }}
         />
       )}
 
