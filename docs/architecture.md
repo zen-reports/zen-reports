@@ -49,13 +49,13 @@ flowchart TD
 
 ### Package Overview
 
-| Package                                | Role                                                                                                                                | Depends on                                                      | Built with                  |
-| :------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------- | :-------------------------- |
-| `@zen-reports/zen-core`                | Shared domain types, report/history schemas, and pure utility functions (CSV export, formatting, stats, theming, highlighting)      | —                                                               | `tsc` (ESM + CJS dual emit) |
-| `@zen-reports/zen-cli`                 | CLI commands (`zr`, `zen-reporter`), history querying & persistence (SQLite/DuckDB), report serving, and system diagnostics         | `zen-core`                                                      | `vite` + `tsc`              |
-| `@zen-reports/zen-ui`                  | Interactive HTML report dashboard; single-file Vite/React bundle with all UI tabs                                                   | `zen-core`                                                      | `vite`                      |
-| `@zen-reports/zen-reporter-playwright` | Playwright reporter lifecycle, report bundle generation, and test execution data processing                                         | `zen-core`, `zen-cli` (runtime); `zen-ui` (build-time template) | `vite` + `tsc`              |
-| `@zen-reports/zen-reporter-vitest`     | Vitest reporter lifecycle, report bundle generation, and test execution data processing (full parity with the shared config engine) | `zen-core`, `zen-cli` (runtime); `zen-ui` (build-time template) | `vite` + `tsc`              |
+| Package                                | Role                                                                                                                                | Depends on                                                      | Built with     |
+| :------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------- | :------------- |
+| `@zen-reports/zen-core`                | Shared domain types, report/history schemas, and pure utility functions (CSV export, formatting, stats, theming, highlighting)      | —                                                               | `tsc` + `vite` |
+| `@zen-reports/zen-cli`                 | CLI commands (`zr`, `zen-reporter`), history querying & persistence (SQLite/DuckDB), report serving, and system diagnostics         | `zen-core`                                                      | `vite` + `tsc` |
+| `@zen-reports/zen-ui`                  | Interactive HTML report dashboard; single-file Vite/React bundle with all UI tabs                                                   | `zen-core`                                                      | `vite`         |
+| `@zen-reports/zen-reporter-playwright` | Playwright reporter lifecycle, report bundle generation, and test execution data processing                                         | `zen-core`, `zen-cli` (runtime); `zen-ui` (build-time template) | `vite` + `tsc` |
+| `@zen-reports/zen-reporter-vitest`     | Vitest reporter lifecycle, report bundle generation, and test execution data processing (full parity with the shared config engine) | `zen-core`, `zen-cli` (runtime); `zen-ui` (build-time template) | `vite` + `tsc` |
 
 > **Note:** Both reporter packages consume the built UI bundle as a build-time asset:
 > `zen-ui` is declared as a devDependency, and `build:template`

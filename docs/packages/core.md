@@ -65,7 +65,7 @@ packages/core/
 ## Build & Usage
 
 ```bash
-npm run build -w @zen-reports/zen-core   # tsc -p tsconfig.json (dual ESM/CJS emit)
+npm run build -w @zen-reports/zen-core   # tsc (ESM + .d.ts) + vite (CJS bundle)
 ```
 
 All other packages import it as `@zen-reports/zen-core` (workspace-resolved).
