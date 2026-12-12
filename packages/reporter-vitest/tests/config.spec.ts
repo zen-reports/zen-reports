@@ -3,7 +3,7 @@
  *
  * These are passing unit tests (no failing fixtures): they verify that the
  * Vitest reporter resolves options with the shared `zen-cli` config engine,
- * honoring inline options over a discovered `zen.config.json` and probing
+ * honoring inline options over a discovered `zen.config.ts` and probing
  * monotonic run numbers.
  */
 import { resolveConfig } from '@zen-reports/zen-cli';
@@ -29,9 +29,9 @@ interface DriveOptions {
 }
 
 /**
- * Creates a clean temp directory in `os.tmpdir()` with no `zen.config.json` to
+ * Creates a clean temp directory in `os.tmpdir()` with no Zen config file to
  * use as the discovery anchor. It must live outside `process.cwd()`, otherwise
- * walk-up probes would reach the package root's `zen.config.json`.
+ * walk-up probes would reach the package root's `zen.config.ts`.
  *
  * @returns The path of the newly created directory.
  */
@@ -171,18 +171,18 @@ describe('ZenVitestReporter config resolution', { tags: ['config'] }, () => {
     expect(run.testRunName).toBe('Inline Run #7');
   });
 
-  it('discovers zen.config.json next to vitest.config.ts and lets inline options win', async () => {
+  it('discovers zen.config.ts next to vitest.config.ts and lets inline options win', async () => {
     const tmpBase = path.join(process.cwd(), 'test-results');
     mkdirSync(tmpBase, { recursive: true });
     const configDir = mkdtempSync(path.join(tmpBase, 'zen-vitest-config-'));
     writeFileSync(
-      path.join(configDir, 'zen.config.json'),
-      JSON.stringify({
-        projectName: 'File Project',
-        testRunName: 'File Run #{N}',
-        theme: 'Oasis',
-        darkMode: 'dark',
-      })
+      path.join(configDir, 'zen.config.ts'),
+      `export default {
+  projectName: 'File Project',
+  testRunName: 'File Run #{N}',
+  theme: 'Oasis',
+  darkMode: 'dark',
+};\n`
     );
     const run = await driveReporter({
       outputDir: path.join(configDir, 'out'),
@@ -194,13 +194,13 @@ describe('ZenVitestReporter config resolution', { tags: ['config'] }, () => {
     rmSync(configDir, { recursive: true, force: true });
   });
 
-  it('keeps the zen.config.json project name over the Vitest project name fallback', async () => {
+  it('keeps the zen.config.ts project name over the Vitest project name fallback', async () => {
     const tmpBase = path.join(process.cwd(), 'test-results');
     mkdirSync(tmpBase, { recursive: true });
     const configDir = mkdtempSync(path.join(tmpBase, 'zen-vitest-fallback-'));
     writeFileSync(
-      path.join(configDir, 'zen.config.json'),
-      JSON.stringify({ projectName: 'File Project' })
+      path.join(configDir, 'zen.config.ts'),
+      `export default { projectName: 'File Project' };\n`
     );
     const run = await driveReporter({
       outputDir: path.join(configDir, 'out'),
@@ -308,21 +308,21 @@ describe('ZenVitestReporter config resolution', { tags: ['config'] }, () => {
   });
 });
 
-describe('zen.config.json discovery edge cases', { tags: ['config'] }, () => {
-  it('throws a clear error when zen.config.json is malformed', () => {
+describe('zen.config.ts discovery edge cases', { tags: ['config'] }, () => {
+  it('throws a clear error when zen.config.ts is malformed', () => {
     const configDir = cleanAnchorDir();
-    writeFileSync(path.join(configDir, 'zen.config.json'), '{ "projectName": ');
+    writeFileSync(path.join(configDir, 'zen.config.ts'), 'export default {');
 
     try {
-      expect(() => resolveConfig(undefined, process.cwd(), configDir)).toThrow(/zen\.config\.json/);
+      expect(() => resolveConfig(undefined, process.cwd(), configDir)).toThrow(/zen\.config\.ts/);
     } finally {
       rmSync(configDir, { recursive: true, force: true });
     }
   });
 
-  it('throws when zen.config.json is not a plain object', () => {
+  it('throws when zen.config.ts is not a plain object', () => {
     const configDir = cleanAnchorDir();
-    writeFileSync(path.join(configDir, 'zen.config.json'), '[1, 2, 3]');
+    writeFileSync(path.join(configDir, 'zen.config.ts'), 'export default [1, 2, 3];\n');
 
     try {
       expect(() => resolveConfig(undefined, process.cwd(), configDir)).toThrow(/plain object/);

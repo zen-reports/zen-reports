@@ -23,6 +23,7 @@ export default defineConfig({
         'os',
         'stream',
         'util',
+        'jiti',
         'http',
         '@duckdb/node-api',
         '@zen-reports/zen-core',

@@ -160,7 +160,7 @@ test.describe('writeRunHistory persistence fallback', () => {
 });
 
 test.describe('writeRunHistory project id resolution', () => {
-  const envKey = 'ZEN_REPORTER_PROJECT_ID';
+  const envKey = 'ZEN_PROJECT_ID';
   let savedEnvId: string | undefined;
 
   beforeEach(() => {
@@ -203,7 +203,7 @@ test.describe('writeRunHistory project id resolution', () => {
     expect(await readProjectIds(path.join(outputDir, 'history.db'))).toEqual(['stable-team-id']);
   });
 
-  test('falls back to ZEN_REPORTER_PROJECT_ID when the config omits projectId', async () => {
+  test('falls back to ZEN_PROJECT_ID when the config omits projectId', async () => {
     const outputDir = makeTempDir('writer-project-env-');
     process.env[envKey] = 'env-project-id';
 

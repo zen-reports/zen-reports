@@ -51,12 +51,12 @@ import type { RemoteHistoryConfig } from '@zen-reports/zen-reporter-playwright';
 const remoteHistory: RemoteHistoryConfig = {
   mode: 'remote',
   serverUrl: process.env.ZEN_SERVER_URL || 'https://zen-reporter.internal',
-  apiKey: process.env.ZEN_REPORTER_API_KEY,
+  apiKey: process.env.ZEN_SERVER_API_KEY,
   projectId: 'frontend-e2e',
 };
 ```
 
-> **Interactive Generator**: You can also tune these options visually! Click **Config Generator** at the bottom of the Zen Reports dashboard sidebar to adjust settings interactively and copy the exact TypeScript or JavaScript configuration snippet. The modal reflects the configuration of the currently selected run when a report is loaded; when no report has been generated yet (no runs, missing `outputDir`), it falls back to the project `zen.config.json` so the modal still shows your configured values instead of built-in defaults.
+> **Interactive Generator**: You can also tune these options visually! Click **Config Generator** at the bottom of the Zen Reports dashboard sidebar to adjust settings interactively and copy the exact TypeScript or JavaScript configuration snippet. The modal reflects the configuration of the currently selected run when a report is loaded; when no report has been generated yet (no runs, missing `outputDir`), it falls back to the project Zen config file (`zen.config.ts`/`.js`) so the modal still shows your configured values instead of built-in defaults.
 
 ---
 
@@ -94,14 +94,14 @@ history: {
 }
 ```
 
-**Remote** (SaaS / multi-cloud — `mode`, `serverUrl`, and `projectId` or `ZEN_REPORTER_PROJECT_ID` required for ingestion):
+**Remote** (SaaS / multi-cloud — `mode`, `serverUrl` (or `ZEN_SERVER_URL`), `apiKey` (or `ZEN_SERVER_API_KEY`), and `projectId` (or `ZEN_PROJECT_ID`) required for ingestion):
 
 ```ts
 history: {
   mode: 'remote',
   serverUrl: process.env.ZEN_SERVER_URL || 'https://zen-reporter.internal',
-  apiKey: process.env.ZEN_REPORTER_API_KEY, // optional; project-scoped or read-only API key
-  projectId: 'frontend-e2e', // required for ingestion (or via ZEN_REPORTER_PROJECT_ID); scopes remote queries
+  apiKey: process.env.ZEN_SERVER_API_KEY, // required; project-scoped or read-only API key
+  projectId: 'frontend-e2e', // required for ingestion (or via ZEN_PROJECT_ID); scopes remote queries
   runId: process.env.GITHUB_RUN_ID, // optional; idempotency key; auto-detected from CI env vars if omitted
   fallbackToLocal: true, // optional; default true — keeps a local SQLite copy when the server is unreachable
   timeoutMs: 5000, // optional; default 5000 ms per ingestion request
@@ -116,10 +116,10 @@ history: {
 4. a deterministic ID derived from the run's start time, run name, and shard index
 
 > **Warning — hard-coding `runId` overwrites earlier runs.** The server upserts on `runId`, so reusing the _same_ constant for different executions replaces the earlier run's row and its attachment records in remote history — only the latest run remains. CI run ids (`GITHUB_RUN_ID`, `ZEN_REPORTER_RUN_ID`, or an explicit `runId` config) are slugified and used as a _prefix_; the slugified run name and shard suffix are always appended, so different suites or shards within one CI run stay distinct runs. A fixed value such as `ZEN_REPORTER_RUN_ID=nightly-e2e` therefore deliberately produces a rolling "latest run only" record per suite/environment. To keep full history, leave `runId` unset so the deterministic timestamped ID is used.
-> `projectId` works the same way in both engines: the config value falls back to `process.env.ZEN_REPORTER_PROJECT_ID`.
+> `projectId` works the same way in both engines: the config value falls back to `process.env.ZEN_PROJECT_ID`.
 >
-> **Why set it for local history?** Local runs are grouped by the resolved project _name_ when no `projectId` is configured, so renaming the repository or the `name` field in `package.json` splits one project's history across two entries in the dashboard filter — old runs keep the old key and nothing merges them retroactively. Setting an explicit `projectId` (or exporting `ZEN_REPORTER_PROJECT_ID`) gives the project a stable key that survives a rename. Leave it unset for zero-config use, where grouping by name is the intended behaviour.
-> `apiKey` has the same env-var fallbacks, but the CLI browsing commands (`zr show --remote`, `zr history report --remote`, `zr history runs --remote`, `zr history upload`) resolve it from `ZEN_REMOTE_API_KEY` first and then `ZEN_REPORTER_API_KEY`, so either name works for ingestion and for browsing remote history.
+> **Why set it for local history?** Local runs are grouped by the resolved project _name_ when no `projectId` is configured, so renaming the repository or the `name` field in `package.json` splits one project's history across two entries in the dashboard filter — old runs keep the old key and nothing merges them retroactively. Setting an explicit `projectId` (or exporting `ZEN_PROJECT_ID`) gives the project a stable key that survives a rename. Leave it unset for zero-config use, where grouping by name is the intended behaviour.
+> `apiKey` is required for remote mode — without it, ingestion requests carry no `Authorization` header and are rejected by the server. Both ingestion and the CLI browsing commands (`zr show --remote`, `zr history report --remote`, `zr history runs --remote`, `zr history upload`) resolve it from the config value or the `ZEN_SERVER_API_KEY` environment variable.
 
 **Disabled**:
 
@@ -235,7 +235,7 @@ export default defineConfig({
         history: {
           mode: 'remote',
           serverUrl: process.env.ZEN_SERVER_URL || 'https://zen-reporter.internal',
-          apiKey: process.env.ZEN_REPORTER_API_KEY,
+          apiKey: process.env.ZEN_SERVER_API_KEY,
           projectId: 'frontend-e2e',
         },
       },
@@ -250,7 +250,7 @@ Zen Reports guarantees that history writing never breaks report or HTML generati
 
 **Remote mode fallback (`fallbackToLocal`, default `true`)**
 
-When `mode: 'remote'`, the reporter uploads attachments to object storage via presigned URLs and streams the run payload to the ingestion endpoint. If ingestion fails (server unreachable, timeout, or rejected upload):
+When `mode: 'remote'`, the reporter uploads attachments to object storage via presigned URLs and streams the run payload to the ingestion endpoint. If ingestion fails (server unreachable, timeout, missing or invalid API key, or rejected upload):
 
 1. A console warning is emitted: `Remote history ingestion failed; falling back to local SQLite store.`
 2. The full run is saved to the local SQLite `history.db` instead.
@@ -273,7 +273,7 @@ Runs preserved in the local fallback remain fully queryable in `history.db` and 
 
 - `npx zr history upload` (or the `npx zr` wizard → History → **Upload**) lists local runs in a table; you select serial numbers, ranges, or `all`, and the selected runs are re-ingested to the configured remote server.
 - You are asked whether to delete the uploaded runs from the local SQLite after a successful upload (default: keep them).
-- Server URL, API key, and project ID are resolved from flags → `ZEN_REMOTE_*` env vars → `zen.config.json` history config, with interactive prompts as a last resort (see [CLI reference](cli.md)).
+- Server URL, API key, and project ID are resolved from flags → environment variables (`ZEN_SERVER_URL`, `ZEN_SERVER_API_KEY`, `ZEN_PROJECT_ID`) → Zen config file history config, with interactive prompts as a last resort (see [CLI reference](cli.md)).
 
 ---
 
@@ -361,23 +361,30 @@ Every recorded run captures _where_ it was executed and _which_ environment it t
 
 ## Keeping Options in a Separate File
 
-When the options object grows — most commonly with remote history and its credentials — move it into a dedicated `zen.config.json` file and keep the test runner config lean. The reporter auto-discovers this file: on startup it probes for `zen.config.json` starting in the same directory as your test runner config file (`playwright.config.ts` or `vitest.config.ts`) and merges it into the resolved options.
+When the options object grows — most commonly with remote history and its credentials — move it into a dedicated `zen.config.ts` (or `zen.config.js`) file and keep the test runner config lean. The reporter auto-discovers this file: on startup it probes for `zen.config.ts` and `zen.config.js` starting in the same directory as your test runner config file (`playwright.config.ts` or `vitest.config.ts`), and merges the first one found into the resolved options.
 
-```json
-{
-  "outputDir": "zen-report",
-  "projectName": "Web App E2E",
-  "testRunName": "CI Build #{N}",
-  "testEnvironment": "staging",
-  "singleSummaryFile": true,
-  "history": {
-    "mode": "remote",
-    "serverUrl": "https://zen-reporter.internal",
-    "apiKey": "secret-key",
-    "projectId": "frontend-e2e"
-  }
-}
+Because the config file is JavaScript/TypeScript, it can read environment variables, use comments, and compute values — so credentials never need to be hardcoded:
+
+```ts
+// zen.config.ts
+import { defineConfig } from '@zen-reports/zen-reporter-playwright';
+
+export default defineConfig({
+  outputDir: 'zen-report',
+  projectName: 'Web App E2E',
+  testRunName: `CI Build #${process.env.GITHUB_RUN_NUMBER || 'Local'}`,
+  testEnvironment: 'staging',
+  singleSummaryFile: true,
+  history: {
+    mode: 'remote',
+    serverUrl: process.env.ZEN_SERVER_URL || 'https://zen-reporter.internal',
+    apiKey: process.env.ZEN_SERVER_API_KEY,
+    projectId: 'frontend-e2e',
+  },
+});
 ```
+
+`defineConfig` is an identity helper exported by both reporter packages (and `@zen-reports/zen-core`): it returns the object unchanged and only adds typing and editor autocomplete. In plain `zen.config.js` files you can simply `export default { ... }` without it.
 
 No change to `playwright.config.ts` is required — keep only the options you want visible inline in the tuple:
 
@@ -389,10 +396,15 @@ export default defineConfig({
 
 Rules:
 
-- **Precedence is field-by-field**: inline options in the test runner reporter configuration win over `zen.config.json`, which wins over built-in defaults. Only fields you omit inline are filled from the file.
-- **Discovery walks up**: the probe starts in the directory of the test runner config file and walks up the parent directories towards the current working directory (inclusive), so a monorepo workspace-root `zen.config.json` is found even when the runner config lives in a sub-project. No global locations are probed.
-- **Fail loudly**: a malformed `zen.config.json` (invalid JSON, or anything other than a plain object) aborts the run with a clear error — the file is never silently ignored.
-- **Plain data only**: the file is JSON, so no code executes in it (no `process.env`, no computed values) — credentials must be static values.
+- **Precedence is field-by-field**: inline options in the test runner reporter configuration win over the discovered `zen.config.*` file, which wins over built-in defaults. Only fields you omit inline are filled from the file.
+- **Probe order**: within each directory, the first existing file wins — `zen.config.ts`, then `zen.config.js`.
+- **Discovery walks up**: the probe starts in the directory of the test runner config file and walks up the parent directories towards the current working directory (inclusive), so a monorepo workspace-root config is found even when the runner config lives in a sub-project. No global locations are probed.
+- **Fail loudly**: a malformed config file (a module that fails to load, or anything other than a plain object) aborts the run with a clear error — the file is never silently ignored.
+- **Plain object only**: the file must default-export a plain object of options — no functions, no top-level `await`. Code config files are evaluated at load time, the same trust boundary as your test runner config.
+
+### Legacy JSON config
+
+`zen.config.json` is no longer supported. If you have one from an earlier version, rename it to `zen.config.ts` (or `zen.config.js`) and move any hardcoded values — especially credentials such as `history.apiKey` — into `process.env` lookups. Code config files can read environment variables; plain JSON files can only hold static values.
 
 ### Key Validation & Misspelling Suggestions
 
@@ -404,22 +416,9 @@ When resolving reporter configuration, unexpected or misspelled properties are v
 
 These configuration warnings are surfaced in the terminal, recorded in the report summary, and displayed inside the Notification Center on the dashboard.
 
-### Manual import (for comments or `process.env`)
+### Inline import (optional)
 
-If you want in-file comments or environment-variable reads, keep a `zen.config.ts` (or `zen.config.js`) module next to the Playwright config and wire it in with a regular import. The imported object counts as inline options, so it still wins field-by-field over `zen.config.json` when both are present:
-
-```ts
-// zen.config.ts
-export default {
-  projectName: 'Web App E2E',
-  history: {
-    mode: 'remote',
-    serverUrl: process.env.ZEN_SERVER_URL || 'https://zen-reporter.internal',
-    apiKey: process.env.ZEN_REPORTER_API_KEY,
-    projectId: 'frontend-e2e',
-  },
-};
-```
+You can also import the options module directly into the test runner config and pass it as inline reporter options. Inline options win field-by-field over the auto-discovered config file, so this is only useful when you want to compose the config from multiple modules:
 
 ```ts
 // playwright.config.ts
@@ -431,7 +430,7 @@ export default defineConfig({
 });
 ```
 
-The module must default-export a **plain object** of options (no functions, no top-level `await`).
+With auto-discovery in place, wiring the import manually is no longer required — a `zen.config.ts` next to the runner config (or anywhere up the directory tree towards the working directory) is picked up automatically.
 
 ---
 

@@ -153,9 +153,9 @@ export class RemoteHistoryStore implements HistoryStore {
   }
 
   constructor(options: RemoteHistoryStoreOptions) {
-    this.serverUrl = options.serverUrl.replace(/\/+$/, '');
-    this.apiKey = options.apiKey || process.env.ZEN_REPORTER_API_KEY;
-    this.projectId = options.projectId || process.env.ZEN_REPORTER_PROJECT_ID;
+    this.serverUrl = (options.serverUrl || process.env.ZEN_SERVER_URL || '').replace(/\/+$/, '');
+    this.apiKey = options.apiKey || process.env.ZEN_SERVER_API_KEY;
+    this.projectId = options.projectId || process.env.ZEN_PROJECT_ID;
     this.runId = options.runId || process.env.ZEN_REPORTER_RUN_ID || process.env.GITHUB_RUN_ID;
     this.timeoutMs = options.timeoutMs ?? 10000;
     this.outputDir = options.outputDir ?? 'zen-report';
@@ -403,7 +403,7 @@ export class RemoteHistoryStore implements HistoryStore {
     if (!this.projectId) {
       throw new RemoteHistoryError(
         400,
-        'Remote history ingestion requires an explicit projectId (configure history.projectId or set ZEN_REPORTER_PROJECT_ID).'
+        'Remote history ingestion requires an explicit projectId (configure history.projectId or set ZEN_PROJECT_ID).'
       );
     }
 

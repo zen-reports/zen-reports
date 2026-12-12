@@ -42,7 +42,7 @@ Dark mode:
   - **P95 Duration & Latency**: Analyze 95th percentile completion thresholds per project profile.
 - **Core Platform Capabilities**:
   - **Notification Center**: Built-in notification center accessible from the sidebar footer alerting you to configuration fallbacks, environment warnings, and system notices across active and historical runs.
-  - **Interactive Configuration Generator**: Built-in visual configuration generator accessible right from the sidebar footer. Easily adjust reporter options, explore history modes (Local SQLite vs Remote SaaS), preview syntax-highlighted configuration diffs in real-time with modified property indicators, and copy directly to `playwright.config.ts`, `playwright.config.js`, or a standalone `zen.config.json` file.
+  - **Interactive Configuration Generator**: Built-in visual configuration generator accessible right from the sidebar footer. Easily adjust reporter options, explore history modes (Local SQLite vs Remote SaaS), preview syntax-highlighted configuration diffs in real-time with modified property indicators, and copy directly to `playwright.config.ts` or `playwright.config.js`.
   - **Keyboard Navigation & Hotkeys**: Full single-key shortcuts for rapid dashboard navigation (`1-8` for tabs, `[`/`]` for cycling, `/` for run switcher, `q` for the quick run switcher menu, `o` for notifications, `x`/`s` for expanding/collapsing suites & failures, `f` for search focus, `p`/`n` for table & attachment pagination, `d` for dark mode, `t` for themes, `r` for back-to-top, and `?` for the interactive cheat-sheet). See the complete [Keyboard Shortcuts Guide](docs/keyboard-shortcuts.md).
   - **Themes & Dark Mode**: Multiple design themes (`Bamboo`, `Lotus`, `Oasis`) with light, dark, and auto system mode toggles (following OS preferences), built with WCAG-compliant color tokens and configurable default states.
   - **Self-Contained Report Bundle Output**: Generates an interactive HTML dashboard (`index.html`) backed by local SQLite execution history (`history.db`) and test attachments (`attachments/`) for easy CI/CD artifact storage. Optionally creates a lightweight standalone `summary.html` dedicated to executive dashboards.
@@ -112,7 +112,7 @@ export default defineConfig({
 
 > ⚙️ **Full Configuration Guide**: For all available options (`singleSummaryFile`, `minimalReport`, `enableHistory`, `consoleProgress`, `openAutomatically`), production recipes, and remote SaaS setup, see the [Configuration Guide](docs/configuration.md).
 >
-> 💡 **Visual Config Generator**: You can also configure all options interactively in the web dashboard! Click **Config Generator** at the bottom of the sidebar to tune settings and copy the generated snippet directly into your config file. When a report is loaded the modal reflects the configuration of the currently selected run; when no report has been generated yet (no runs, missing `outputDir`) it falls back to the project `zen.config.json` so your configured values are shown instead of built-in defaults.
+> 💡 **Visual Config Generator**: You can also configure all options interactively in the web dashboard! Click **Config Generator** at the bottom of the sidebar to tune settings and copy the generated snippet directly into your config file. When a report is loaded the modal reflects the configuration of the currently selected run; when no report has been generated yet (no runs, missing `outputDir`) it falls back to the project Zen config file (`zen.config.ts`/`.js`) so your configured values are shown instead of built-in defaults.
 
 ### Report Output Structure
 
@@ -151,7 +151,7 @@ export default defineConfig({
 
 ### Vitest Custom Configuration
 
-The Vitest reporter accepts the exact same option keys as the Playwright reporter — full parity with the shared configuration engine: inline options win field-by-field over an optional `zen.config.json` discovered next to `vitest.config.ts`. You can pass options inline via a reporter instance, or move them into `zen.config.json` (the Config Generator's **JSON** output format targets exactly this file):
+The Vitest reporter accepts the exact same option keys as the Playwright reporter — full parity with the shared configuration engine: inline options win field-by-field over an optional `zen.config.ts`/`zen.config.js` discovered next to `vitest.config.ts`. You can pass options inline via a reporter instance, or move them into a `zen.config.ts` file — which can read environment variables:
 
 ```ts
 import { defineConfig } from 'vitest/config';

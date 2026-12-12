@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { createRequire } from 'module';
+import { createJiti } from 'jiti';
 import {
   DEFAULT_TEST_ENVIRONMENT,
   isPathContained,
@@ -207,18 +208,88 @@ function findClosestConfigKey(input: string, candidates: Iterable<string>): stri
 }
 
 /**
- * Loads the optional `zen.config.json` file.
+ * Candidate Zen Reports config file names probed in each directory, in
+ * precedence order. The first existing file wins.
+ */
+const ZEN_CONFIG_FILENAMES = ['zen.config.ts', 'zen.config.js'];
+
+/**
+ * Validates that a loaded config value is a plain object of reporter options.
  *
- * Probes for `zen.config.json` in `startDir` and, when not found, walks up the
- * parent directories towards `cwd` (inclusive) so monorepo/workspace-root
- * configurations next to a per-project test runner config are discovered too.
+ * @param value - The value exported by the config module.
+ * @param filePath - Absolute path of the config file (used in error messages).
+ * @returns {Record<string, unknown>} The validated options object.
+ * @throws {Error} When the value is a function, a promise, an array, or otherwise not a plain object.
+ */
+function assertPlainZenConfig(value: unknown, filePath: string): Record<string, unknown> {
+  if (typeof value === 'function') {
+    throw new Error(
+      `Zen Reports: ${filePath} must default-export a plain object of reporter options (e.g. { projectName: "My Project" }); functions are not supported.`
+    );
+  }
+  if (value instanceof Promise) {
+    throw new Error(
+      `Zen Reports: ${filePath} resolved to a promise; top-level await is not supported. Default-export a plain object of reporter options instead.`
+    );
+  }
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new Error(
+      `Zen Reports: ${filePath} must default-export a plain object of reporter options (e.g. { projectName: "My Project" }).`
+    );
+  }
+  return value as Record<string, unknown>;
+}
+
+/**
+ * Loads a JavaScript/TypeScript Zen config file (`.ts` or `.js`)
+ * through jiti and validates its default export.
+ *
+ * @param filePath - Absolute path of the code config file.
+ * @returns {Record<string, unknown>} The options object from the module's default export.
+ * @throws {Error} When the module fails to load or does not default-export a plain object.
+ */
+function loadCodeZenConfig(filePath: string): Record<string, unknown> {
+  let moduleExports: unknown;
+  try {
+    const jiti = createJiti(filePath);
+    moduleExports = jiti(filePath);
+  } catch (error) {
+    throw new Error(
+      `Zen Reports: failed to load ${filePath}. Fix or remove the file; its options are not used silently. ` +
+        `Cause: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error }
+    );
+  }
+
+  // jiti's interop exposes ESM default exports (and CJS module.exports) under `default`.
+  const value =
+    typeof moduleExports === 'object' &&
+    moduleExports !== null &&
+    !Array.isArray(moduleExports) &&
+    'default' in moduleExports
+      ? (moduleExports as { default: unknown }).default
+      : moduleExports;
+
+  return assertPlainZenConfig(value, filePath);
+}
+
+/**
+ * Loads the optional Zen Reports config file.
+ *
+ * Probes for `zen.config.ts` and `zen.config.js` in `startDir` (the first
+ * existing file wins), and when
+ * none is found, walks up the parent directories towards `cwd` (inclusive)
+ * so monorepo/workspace-root configurations next to a per-project test
+ * runner config are discovered too. Configs are evaluated with jiti, so they
+ * may read `process.env` and use comments or computed values; only their
+ * default export is used, and it must be a plain object.
  *
  * @param startDir - Directory to probe first (e.g. the test runner config file directory).
  * @param cwd - Current working directory; walk-up never crosses above this directory.
- * @returns The parsed options object, or `null` when no `zen.config.json` is found on the walk.
- * @throws {Error} When a discovered `zen.config.json` contains invalid JSON or is not a plain object.
+ * @returns The parsed options object, or `null` when no config file is found on the walk.
+ * @throws {Error} When a discovered config file cannot be read, parsed, or does not contain a plain object.
  */
-export function loadZenConfigFile(
+export function loadZenConfig(
   startDir: string,
   cwd: string = process.cwd()
 ): Record<string, unknown> | null {
@@ -226,52 +297,26 @@ export function loadZenConfigFile(
   let dir = path.resolve(startDir);
 
   for (;;) {
-    const filePath = path.join(dir, 'zen.config.json');
-
-    let raw: string;
-    try {
-      raw = fs.readFileSync(filePath, 'utf8');
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-        if (dir === cwdResolved) {
-          break;
-        }
-        // Stop when the walk would leave the working directory or the filesystem root.
-        if (path.relative(cwdResolved, dir).startsWith('..')) {
-          break;
-        }
-        const parent = path.dirname(dir);
-        if (parent === dir) {
-          break;
-        }
-        dir = parent;
+    for (const fileName of ZEN_CONFIG_FILENAMES) {
+      const filePath = path.join(dir, fileName);
+      if (!fs.existsSync(filePath)) {
         continue;
       }
-      throw new Error(
-        `Zen Reports: failed to read ${filePath}. Fix or remove the file; its options are not used silently. ` +
-          `Cause: ${error instanceof Error ? error.message : String(error)}`,
-        { cause: error }
-      );
+      return loadCodeZenConfig(filePath);
     }
 
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(raw);
-    } catch (error) {
-      throw new Error(
-        `Zen Reports: failed to parse ${filePath} as JSON. Fix or remove the file; its options are not used silently. ` +
-          `Cause: ${error instanceof Error ? error.message : String(error)}`,
-        { cause: error }
-      );
+    if (dir === cwdResolved) {
+      break;
     }
-
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-      throw new Error(
-        `Zen Reports: ${filePath} must contain a plain object of reporter options (e.g. { "projectName": "My Project" }).`
-      );
+    // Stop when the walk would leave the working directory or the filesystem root.
+    if (path.relative(cwdResolved, dir).startsWith('..')) {
+      break;
     }
-
-    return parsed as Record<string, unknown>;
+    const parent = path.dirname(dir);
+    if (parent === dir) {
+      break;
+    }
+    dir = parent;
   }
 
   return null;
@@ -495,13 +540,14 @@ function realPathOf(target: string): string {
 /**
  * Resolves user options and defaults into a complete `ReporterConfig` object.
  *
- * Merges an optional `zen.config.json` (discovered from `configDir`, walking up
- * towards `cwd`) with inline options — inline values win field-by-field — then
- * validates every key and falls back to defaults with recorded warnings.
+ * Merges an optional Zen config file (`zen.config.ts`/`.js`,
+ * discovered from `configDir`, walking up towards `cwd`) with
+ * inline options — inline values win field-by-field — then validates every key and
+ * falls back to defaults with recorded warnings.
  *
  * @param inlineConfig - Options passed inline in the runner reporter configuration.
  * @param cwd - Current working directory (defaults to process.cwd()).
- * @param configDir - Directory of the test runner config file; probed for `zen.config.json` (defaults to no discovery).
+ * @param configDir - Directory of the test runner config file; probed for a Zen config file (defaults to no discovery).
  * @returns Fully resolved reporter configuration.
  */
 export function resolveConfig(
@@ -510,7 +556,7 @@ export function resolveConfig(
   configDir?: string
 ): ReporterConfig {
   const rawConfig: Record<string, unknown> = {
-    ...(configDir ? loadZenConfigFile(configDir, cwd) : {}),
+    ...(configDir ? loadZenConfig(configDir, cwd) : {}),
     ...inlineConfig,
   };
 
@@ -700,12 +746,23 @@ export function resolveConfig(
         history = rawHistory as HistoryConfig;
         enableHistory = true;
       } else if (mode === 'remote') {
-        if (typeof histObj.serverUrl === 'string' && histObj.serverUrl.trim().length > 0) {
+        const hasServerUrl =
+          (typeof histObj.serverUrl === 'string' && histObj.serverUrl.trim().length > 0) ||
+          Boolean(process.env.ZEN_SERVER_URL?.trim());
+        if (hasServerUrl) {
           history = rawHistory as HistoryConfig;
           enableHistory = true;
+          if (
+            !(typeof histObj.apiKey === 'string' && histObj.apiKey.trim().length > 0) &&
+            !process.env.ZEN_SERVER_API_KEY?.trim()
+          ) {
+            configWarnings.push(
+              'Remote history mode requires an API key: set "history.apiKey" in your config or the ZEN_SERVER_API_KEY environment variable; ingestion requests are rejected by the server without one.'
+            );
+          }
         } else {
           configWarnings.push(
-            'Invalid history configuration for remote mode (missing or empty "serverUrl"). Falling back to local history.'
+            'Invalid history configuration for remote mode (missing or empty "serverUrl" or ZEN_SERVER_URL). Falling back to local history.'
           );
           history = undefined;
           enableHistory = true;

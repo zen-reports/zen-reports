@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from 'vitest';
+import { afterAll, expect, test, vi } from 'vitest';
 import * as http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import * as fs from 'node:fs';
@@ -91,9 +91,25 @@ afterAll(() => {
   }
 });
 
+test.describe('RemoteHistoryStore env fallbacks', () => {
+  test.afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  test('falls back to ZEN_SERVER_URL, ZEN_SERVER_API_KEY, and ZEN_PROJECT_ID when options omit them', () => {
+    vi.stubEnv('ZEN_SERVER_URL', 'https://env-server.example.com/');
+    vi.stubEnv('ZEN_SERVER_API_KEY', 'env-api-key');
+    vi.stubEnv('ZEN_PROJECT_ID', 'env-project');
+    const store = new RemoteHistoryStore({ mode: 'remote' });
+    expect(store.serverUrl).toBe('https://env-server.example.com');
+    expect(store.apiKey).toBe('env-api-key');
+    expect(store.projectId).toBe('env-project');
+  });
+});
+
 test.describe('RemoteHistoryStore Client', () => {
   let serverUrl = process.env.ZEN_SERVER_URL || 'http://localhost:3000';
-  const apiKey = process.env.ZEN_REPORTER_API_KEY || 'zr_live_dev_api_key_12345';
+  const apiKey = process.env.ZEN_SERVER_API_KEY || 'zr_live_dev_api_key_12345';
   let mockServer: http.Server | null = null;
   let usedMock = false;
 

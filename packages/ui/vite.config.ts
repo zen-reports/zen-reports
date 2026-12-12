@@ -154,15 +154,24 @@ const serveReportAssets: Plugin = {
       }
     });
 
-    // Serves the resolved project zen.config.json so the Config Generator can reflect the
-    // active configuration even when no report has been generated yet (no runs, missing
-    // outputDir). The config file lives in the project directory (parent of REPORT_DIR).
-    server.middlewares.use('/zen-config.json', (_req, res, next) => {
-      const file = resolve(dirname(REPORT_DIR), 'zen.config.json');
-      if (!existsSync(file)) return next();
-      res.statusCode = 200;
-      res.setHeader('content-type', 'application/json; charset=utf-8');
-      res.end(readFileSync(file));
+    // Serves the resolved project Zen config (zen.config.ts/.js) so the
+    // Config Generator can reflect the active configuration even
+    // when no report has been generated yet (no runs, missing outputDir). The config file
+    // lives in the project directory (parent of REPORT_DIR).
+    server.middlewares.use('/zen-config.json', async (_req, res, next) => {
+      try {
+        const { loadZenConfig } = await import('@zen-reports/zen-cli');
+        const projectDir = dirname(REPORT_DIR);
+        const config = loadZenConfig(projectDir, projectDir);
+        if (!config) return next();
+        res.statusCode = 200;
+        res.setHeader('content-type', 'application/json; charset=utf-8');
+        res.end(JSON.stringify(config));
+      } catch (err) {
+        res.statusCode = 500;
+        res.setHeader('content-type', 'application/json; charset=utf-8');
+        res.end(JSON.stringify({ error: String((err as Error)?.message || err) }));
+      }
     });
 
     server.middlewares.use('/report.json', (_req, res, next) => {

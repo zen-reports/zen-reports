@@ -242,7 +242,7 @@ function withResolvedProjectId(options: WriteRunHistoryOptions): WriteRunHistory
       : undefined;
   return {
     ...options,
-    projectId: configuredId || process.env.ZEN_REPORTER_PROJECT_ID || undefined,
+    projectId: configuredId || process.env.ZEN_PROJECT_ID || undefined,
   };
 }
 

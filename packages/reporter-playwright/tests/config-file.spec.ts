@@ -3,17 +3,17 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { resolveConfig } from '../src/lib/reporter';
 
-test.describe('zen.config.json Discovery & Loading', () => {
-  test('auto-discovers zen.config.json next to the Playwright config', ({}, testInfo) => {
+test.describe('zen.config.ts Discovery & Loading', () => {
+  test('auto-discovers zen.config.ts next to the Playwright config', ({}, testInfo) => {
     const configDir = testInfo.outputPath('zen-config-dir');
     fs.mkdirSync(configDir, { recursive: true });
     fs.writeFileSync(
-      path.join(configDir, 'zen.config.json'),
-      JSON.stringify({
-        projectName: 'File Configured Project',
-        theme: 'Lotus',
-        singleSummaryFile: true,
-      })
+      path.join(configDir, 'zen.config.ts'),
+      `export default {
+  projectName: 'File Configured Project',
+  theme: 'Lotus',
+  singleSummaryFile: true,
+};\n`
     );
 
     try {
@@ -29,15 +29,12 @@ test.describe('zen.config.json Discovery & Loading', () => {
     }
   });
 
-  test('inline options override zen.config.json values field by field', ({}, testInfo) => {
+  test('inline options override zen.config.ts values field by field', ({}, testInfo) => {
     const configDir = testInfo.outputPath('zen-config-override-dir');
     fs.mkdirSync(configDir, { recursive: true });
     fs.writeFileSync(
-      path.join(configDir, 'zen.config.json'),
-      JSON.stringify({
-        projectName: 'From File',
-        theme: 'Lotus',
-      })
+      path.join(configDir, 'zen.config.ts'),
+      `export default { projectName: 'From File', theme: 'Lotus' };\n`
     );
 
     try {
@@ -49,22 +46,22 @@ test.describe('zen.config.json Discovery & Loading', () => {
     }
   });
 
-  test('throws a clear error when zen.config.json is malformed', ({}, testInfo) => {
+  test('throws a clear error when zen.config.ts is malformed', ({}, testInfo) => {
     const configDir = testInfo.outputPath('zen-config-malformed-dir');
     fs.mkdirSync(configDir, { recursive: true });
-    fs.writeFileSync(path.join(configDir, 'zen.config.json'), '{ "projectName": ');
+    fs.writeFileSync(path.join(configDir, 'zen.config.ts'), 'export default {');
 
     try {
-      expect(() => resolveConfig(undefined, process.cwd(), configDir)).toThrow(/zen\.config\.json/);
+      expect(() => resolveConfig(undefined, process.cwd(), configDir)).toThrow(/zen\.config\.ts/);
     } finally {
       fs.rmSync(configDir, { recursive: true, force: true });
     }
   });
 
-  test('throws when zen.config.json is not a plain object', ({}, testInfo) => {
+  test('throws when zen.config.ts is not a plain object', ({}, testInfo) => {
     const configDir = testInfo.outputPath('zen-config-array-dir');
     fs.mkdirSync(configDir, { recursive: true });
-    fs.writeFileSync(path.join(configDir, 'zen.config.json'), '[1, 2, 3]');
+    fs.writeFileSync(path.join(configDir, 'zen.config.ts'), 'export default [1, 2, 3];\n');
 
     try {
       expect(() => resolveConfig(undefined, process.cwd(), configDir)).toThrow(/plain object/);

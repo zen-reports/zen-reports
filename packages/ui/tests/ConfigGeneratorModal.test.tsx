@@ -51,7 +51,6 @@ describe('ConfigGeneratorModal', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: /JavaScript \(\.js\)/i }));
-    fireEvent.click(screen.getByRole('button', { name: /JSON \(zen\.config\.json\)/i }));
 
     const outputInput = screen.getByDisplayValue('./zen-report');
     fireEvent.change(outputInput, { target: { value: './custom-report' } });
@@ -82,11 +81,9 @@ describe('ConfigGeneratorModal', () => {
 
     expect(screen.getByDisplayValue('staging')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /JSON \(zen\.config\.json\)/i }));
-
     fireEvent.click(screen.getByRole('button', { name: /Copy/i }));
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
-      expect.stringContaining('"testEnvironment": "staging"')
+      expect.stringContaining("testEnvironment: 'staging'")
     );
   });
   it('shows a (Not configured) hint when testEnvironment is empty', () => {

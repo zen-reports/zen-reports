@@ -208,7 +208,7 @@ export async function driveReporter(options: DriveOptions): Promise<ReportData> 
   const config = {
     projects: [{ name: 'chromium' }],
     workers: 2,
-    // Point the config anchor at a directory without a zen.config.json so no
+    // Point the config anchor at a directory without a Zen config file so no
     // project config is discovered; the walk-up stops at / and never reaches cwd.
     configFile: path.join(options.outputDir, 'playwright.config.ts'),
     shard: 0,
@@ -219,7 +219,7 @@ export async function driveReporter(options: DriveOptions): Promise<ReportData> 
     enableHistory: false,
     // Force history off so harness-driven runs are deterministic and never touch
     // the consumer's history database or remote server, regardless of the
-    // package's zen.config.json.
+    // package's zen.config.ts.
     history: false,
     openAutomatically: 'never',
     ...(options.configOptions ?? {}),

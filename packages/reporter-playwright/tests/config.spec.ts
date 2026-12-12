@@ -186,7 +186,7 @@ test.describe('Zen Reports Configuration Tests', () => {
       'Invalid testRunName "". Falling back to default "Test Run #{N}".',
       'Invalid singleSummaryFile "false" (expected boolean). Falling back to false.',
       'Invalid minimalReport "true" (expected boolean). Falling back to false.',
-      'Invalid history configuration for remote mode (missing or empty "serverUrl"). Falling back to local history.',
+      'Invalid history configuration for remote mode (missing or empty "serverUrl" or ZEN_SERVER_URL). Falling back to local history.',
     ]);
   });
 

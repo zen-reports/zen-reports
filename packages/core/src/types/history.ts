@@ -163,9 +163,12 @@ export interface LocalHistoryConfig {
 /** Remote history configuration (team server, LAN dashboard, or cloud SaaS) */
 export interface RemoteHistoryConfig {
   mode: 'remote';
-  /** URL of the Zen Reports ingestion server (e.g. 'http://zen.lan:3000' or 'https://api.zen-reporter.io') */
-  serverUrl: string;
-  /** API key for authenticating with the project/tenant */
+  /**
+   * URL of the Zen Reports ingestion server (e.g. 'http://zen.lan:3000' or 'https://api.zen-reporter.io').
+   * Required for remote mode (falls back to `ZEN_SERVER_URL` when unset)
+   */
+  serverUrl?: string;
+  /** API key for authenticating with the Zen Server instance; required for remote mode (falls back to `ZEN_SERVER_API_KEY` when unset) */
   apiKey?: string;
   /** Explicit Project / Repo identifier */
   projectId?: string;

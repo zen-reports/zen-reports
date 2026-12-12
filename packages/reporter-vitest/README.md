@@ -58,7 +58,7 @@ export default defineConfig({
 });
 ```
 
-Inline options win field-by-field over an optional `zen.config.json` discovered next to your `vitest.config.ts` (probed upwards towards the working directory).
+Inline options win field-by-field over an optional `zen.config.ts`/`.js` discovered next to your `vitest.config.ts` (probed upwards towards the working directory).
 
 ## Configuration Options
 

@@ -1,11 +1,12 @@
 import { spawn } from 'child_process';
-import { createReadStream, existsSync, readFileSync, statSync, writeFileSync } from 'fs';
+import { createReadStream, existsSync, statSync, writeFileSync } from 'fs';
 import { createServer } from 'http';
 import { extname, join, normalize, relative, resolve } from 'path';
 import { RemoteHistoryStore, SqliteHistoryStore } from '../../dist/index.js';
 import {
   checkDatabaseSizeWarning,
   getReportOutputDir,
+  loadZenConfig,
   readResolvedZenConfig,
   resolveRemoteHistoryConfig,
 } from './common.js';
@@ -144,17 +145,27 @@ export function handleShow(cwd = process.cwd()) {
     const urlObj = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
     const pathname = urlObj.pathname;
 
-    // Serves the project zen.config.json so the Config Generator can reflect the active
-    // configuration even when no report has been generated yet (no runs, missing outputDir).
+    // Serves the project Zen config (zen.config.ts/.js) so the Config
+    // Generator can reflect the active configuration even when no report has
+    // been generated yet (no runs, missing outputDir).
     if (pathname === '/zen-config.json') {
-      const zenConfigPath = resolve(cwd, 'zen.config.json');
-      if (!existsSync(zenConfigPath)) {
-        res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify({ error: 'zen.config.json not found' }));
-        return;
+      try {
+        const zenConfig = loadZenConfig(cwd, cwd);
+        if (!zenConfig) {
+          res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(
+            JSON.stringify({
+              error: 'No Zen config file found (zen.config.ts/.js)',
+            })
+          );
+          return;
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify(zenConfig));
+      } catch (error) {
+        res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: error?.message || String(error) }));
       }
-      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-      res.end(readFileSync(zenConfigPath, 'utf-8'));
       return;
     }
 

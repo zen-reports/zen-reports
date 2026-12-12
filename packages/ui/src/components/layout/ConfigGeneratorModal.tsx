@@ -11,9 +11,10 @@ export interface ConfigGeneratorModalProps {
   runner?: 'playwright' | 'vitest';
   /**
    * Source of the active configuration values: the loaded run's resolved config, the project
-   * `zen.config.json` fallback, or built-in defaults when neither is available.
+   * Zen config file (`zen.config.ts`/`.js`) fallback, or built-in
+   * defaults when neither is available.
    */
-  configSource?: 'run' | 'zen-config-json';
+  configSource?: 'run' | 'zen-config-file';
   activeConfig?: {
     outputDir?: string;
     isCustomOutputDir?: boolean;
@@ -116,40 +117,6 @@ function buildLocalHistoryConfig(
 }
 
 /**
- * Appends a JSON config entry (single- or multi-line) to the generated config lines with correct
- * indentation and trailing commas.
- *
- * @param lines - Target config lines array to append to.
- * @param entry - JSON entry with key, serializable value, and modified flag.
- * @param isLast - Whether this is the final entry (controls the trailing comma).
- * @returns void.
- */
-function pushJsonEntry(
-  lines: ConfigLine[],
-  entry: { key: string; value: unknown; isChanged: boolean },
-  isLast: boolean
-): void {
-  const serialized = JSON.stringify(entry.value, null, 2);
-  if (!serialized.includes('\n')) {
-    lines.push({
-      text: `  "${entry.key}": ${serialized}${isLast ? '' : ','}`,
-      isChanged: entry.isChanged,
-    });
-    return;
-  }
-
-  const subLines = serialized.split('\n');
-  subLines.forEach((subLine, subIdx) => {
-    const isFirst = subIdx === 0;
-    const trailingComma = subIdx === subLines.length - 1 && !isLast ? ',' : '';
-    lines.push({
-      text: isFirst ? `  "${entry.key}": ${subLine}` : `  ${subLine}${trailingComma}`,
-      isChanged: entry.isChanged,
-    });
-  });
-}
-
-/**
  * Interactive modal that allows users to configure Zen Reports options and copy ready-to-use Playwright configuration code.
  *
  * @param props - Modal properties including open status, close handler, active reporter configuration, and the source of those configuration values.
@@ -249,7 +216,7 @@ export function ConfigGeneratorModal({
   }, [activeConfig]);
 
   // Working state initialized with active report values
-  const [format, setFormat] = useState<'ts' | 'js' | 'json'>('ts');
+  const [format, setFormat] = useState<'ts' | 'js'>('ts');
 
   const [outputDir, setOutputDir] = useState(initialConfig.outputDir);
   const [projectName, setProjectName] = useState(initialConfig.projectName);
@@ -420,122 +387,6 @@ export function ConfigGeneratorModal({
 
     const lines: ConfigLine[] = [];
 
-    // JSON format generates a clean standalone zen.config.json file
-    if (format === 'json') {
-      const jsonEntries: { key: string; value: unknown; isChanged: boolean }[] = [];
-
-      if (shouldEmitOutputDir) {
-        jsonEntries.push({
-          key: 'outputDir',
-          value: outputDir || 'zen-report',
-          isChanged: isOutputDirChanged,
-        });
-      }
-
-      if (projectName) {
-        jsonEntries.push({
-          key: 'projectName',
-          value: projectName,
-          isChanged: isProjectNameChanged,
-        });
-      }
-
-      if (testRunName) {
-        jsonEntries.push({
-          key: 'testRunName',
-          value: testRunName,
-          isChanged: isTestRunNameChanged,
-        });
-      }
-
-      if (testEnvironment) {
-        jsonEntries.push({
-          key: 'testEnvironment',
-          value: testEnvironment,
-          isChanged: isTestEnvironmentChanged,
-        });
-      }
-      if (theme && theme !== 'Bamboo') {
-        jsonEntries.push({ key: 'theme', value: theme, isChanged: isThemeChanged });
-      }
-
-      if (shouldEmitDarkMode) {
-        jsonEntries.push({
-          key: 'darkMode',
-          value: darkMode === 'true' ? true : darkMode === 'false' ? false : 'system',
-          isChanged: isDarkModeChanged,
-        });
-      }
-
-      if (singleSummaryFile) {
-        jsonEntries.push({
-          key: 'singleSummaryFile',
-          value: true,
-          isChanged: isSingleSummaryFileChanged,
-        });
-      }
-
-      if (minimalReport) {
-        jsonEntries.push({ key: 'minimalReport', value: true, isChanged: isMinimalReportChanged });
-      }
-
-      // History in JSON (defaults such as fallbackToLocal: true are omitted)
-      if (historyMode === 'remote') {
-        const histObj: Record<string, unknown> = {
-          mode: 'remote',
-          serverUrl: serverUrl.trim() || '<ENTER_SERVER_URL>',
-        };
-        if (runId) histObj.runId = runId;
-        if (!fallbackToLocal) histObj.fallbackToLocal = false;
-        const timeout = Number(timeoutMs);
-        if (timeoutMs && !Number.isNaN(timeout) && timeout !== 5000) histObj.timeoutMs = timeout;
-
-        jsonEntries.push({ key: 'history', value: histObj, isChanged: isHistoryModeChanged });
-      } else if (historyMode === 'disabled') {
-        jsonEntries.push({ key: 'enableHistory', value: false, isChanged: isHistoryModeChanged });
-      } else if (historyMode === 'enabled') {
-        const localHistory = buildLocalHistoryConfig(dbFilename, windowSize, maxRuns);
-        if (localHistory.hasCustom) {
-          jsonEntries.push({
-            key: 'history',
-            value: localHistory,
-            isChanged: isHistoryModeChanged,
-          });
-        } else {
-          jsonEntries.push({ key: 'enableHistory', value: true, isChanged: isHistoryModeChanged });
-        }
-      }
-
-      if (consoleProgress === 'false') {
-        jsonEntries.push({
-          key: 'consoleProgress',
-          value: false,
-          isChanged: isConsoleProgressChanged,
-        });
-      } else if (consoleProgress !== 'auto') {
-        jsonEntries.push({
-          key: 'consoleProgress',
-          value: consoleProgress,
-          isChanged: isConsoleProgressChanged,
-        });
-      }
-
-      if (openAutomatically !== 'never') {
-        jsonEntries.push({
-          key: 'openAutomatically',
-          value: openAutomatically,
-          isChanged: isOpenAutomaticallyChanged,
-        });
-      }
-
-      lines.push({ text: '{', isChanged: false });
-      jsonEntries.forEach((entry, idx) => {
-        pushJsonEntry(lines, entry, idx === jsonEntries.length - 1);
-      });
-      lines.push({ text: '}', isChanged: false });
-      return lines;
-    }
-
     const isTs = format === 'ts';
     const headerLines = isVitest
       ? isTs
@@ -676,7 +527,7 @@ export function ConfigGeneratorModal({
         isChanged: isHistoryModeChanged,
       });
       lines.push({
-        text: `          apiKey: process.env.ZEN_REPORTER_API_KEY,`,
+        text: `          apiKey: process.env.ZEN_SERVER_API_KEY,`,
         isChanged: isHistoryModeChanged,
       });
       if (runId) {
@@ -803,12 +654,9 @@ export function ConfigGeneratorModal({
       ? isVitest
         ? 'vitest.config.ts'
         : 'playwright.config.ts'
-      : format === 'js'
-        ? isVitest
-          ? 'vitest.config.js'
-          : 'playwright.config.js'
-        : 'zen.config.json';
-
+      : isVitest
+        ? 'vitest.config.js'
+        : 'playwright.config.js';
   const handleCopy = () => {
     copyToClipboard(cleanCode).then((success) => {
       if (success) {
@@ -869,8 +717,8 @@ export function ConfigGeneratorModal({
             <span className="inline-flex items-center gap-1.5 rounded-full border border-border-default/70 bg-surface-200/50 px-2.5 py-0.5 text-[11px] font-medium text-text-body-mid dark:bg-surface-950 dark:text-text-muted">
               <span className="size-1.5 rounded-full bg-success-500" />
               <span>
-                {configSource === 'zen-config-json'
-                  ? 'zen.config.json'
+                {configSource === 'zen-config-file'
+                  ? 'Config file'
                   : configSource === 'run'
                     ? 'Run configuration'
                     : 'Default configuration'}
@@ -1211,12 +1059,12 @@ export function ConfigGeneratorModal({
                     <label className="mb-1 flex items-center gap-1.5 font-medium text-text-ink dark:text-text-on-primary">
                       <span>API Key</span>
                       <span className="text-[10px] font-normal text-amber-500/90">(Required)</span>
-                      <InfoTooltip text="Uses process.env.ZEN_REPORTER_API_KEY" position="top" />
+                      <InfoTooltip text="Uses process.env.ZEN_SERVER_API_KEY" position="top" />
                     </label>
                     <input
                       type="text"
                       readOnly
-                      value="process.env.ZEN_REPORTER_API_KEY"
+                      value="process.env.ZEN_SERVER_API_KEY"
                       className="w-full cursor-default rounded-md border border-border-default bg-surface-100/70 px-2.5 py-1 font-mono text-xs text-text-muted focus:outline-hidden dark:bg-surface-100/40"
                     />
                   </div>
@@ -1448,21 +1296,6 @@ export function ConfigGeneratorModal({
                 >
                   JavaScript (.js)
                 </button>
-
-                <button
-                  ref={(el) => {
-                    tabButtonsRef.current.json = el;
-                  }}
-                  type="button"
-                  onClick={() => setFormat('json')}
-                  className={`relative z-10 flex h-full cursor-pointer items-center px-3 font-sans text-xs transition-colors duration-150 ${
-                    format === 'json'
-                      ? 'font-bold text-text-ink dark:text-text-on-primary'
-                      : 'font-medium text-text-body-mid hover:bg-surface-200/40 hover:text-text-ink dark:text-text-muted dark:hover:text-text-on-primary'
-                  }`}
-                >
-                  JSON (zen.config.json)
-                </button>
               </div>
             </div>
 
@@ -1517,7 +1350,7 @@ export function ConfigGeneratorModal({
               {configLines.map((line, idx) => {
                 const highlighted = highlightSyntaxLine(
                   line.text,
-                  format === 'json' ? 'json' : format === 'ts' ? 'typescript' : 'javascript'
+                  format === 'ts' ? 'typescript' : 'javascript'
                 );
 
                 const bgClass = line.isChanged

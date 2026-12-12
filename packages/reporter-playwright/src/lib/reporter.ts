@@ -69,6 +69,9 @@ function getDescribePath(test: TestCase): string[] {
 export { resolveConfig };
 export type { ReporterConfig };
 
+export { defineConfig } from '@zen-reports/zen-core';
+export type { ZenReporterOptions } from '@zen-reports/zen-core';
+
 /**
  * Custom Playwright Test reporter generating interactive HTML and structured JSON reports.
  */

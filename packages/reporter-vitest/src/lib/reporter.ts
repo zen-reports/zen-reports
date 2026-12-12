@@ -38,10 +38,13 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
 
+export { defineConfig } from '@zen-reports/zen-core';
+export type { ZenReporterOptions } from '@zen-reports/zen-core';
+
 /**
  * Options accepted by the Vitest reporter.
  *
- * All shared `zen.config.json` keys (e.g. `theme`, `darkMode`, `singleSummaryFile`,
+ * All shared Zen config file keys (e.g. `theme`, `darkMode`, `singleSummaryFile`,
  * `consoleProgress`, `openAutomatically`) are honored; the subset listed here are
  * the ones documented for inline use in `vitest.config.ts`.
  */
@@ -267,7 +270,7 @@ function isInterruptedFailure(errors: TestError[]): boolean {
  * Vitest reporter for Zen Reports.
  *
  * Configuration is resolved identically to the Playwright reporter: inline options
- * win field-by-field over an optional `zen.config.json` discovered next to
+ * win field-by-field over an optional `zen.config.ts`/`.js` discovered next to
  * `vitest.config.ts` (walking up towards the working directory). Terminal UX
  * (progress, failure lines, summary table), `report.json`, `summary.html`,
  * `history.db`, and `openAutomatically` all match the Playwright reporter.
@@ -316,7 +319,7 @@ export class ZenVitestReporter {
     const configDir = configFile ? path.dirname(path.resolve(configFile)) : process.cwd();
     this.reportConfig = resolveConfig({ ...this.options }, process.cwd(), configDir);
     // Fall back to the Vitest project name only when no project name was resolved:
-    // no inline option, no zen.config.json entry, and no usable name derivable
+    // no inline option, no config file entry, and no usable name derivable
     // from the consumer package.json or directory name (built-in default in place).
     if (
       this.reportConfig.projectName === 'Test Automation Project' &&

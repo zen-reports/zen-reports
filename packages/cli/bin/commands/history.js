@@ -11,6 +11,7 @@ import {
   formatDate,
   openDuckDb,
   getReportOutputDir,
+  loadZenConfig,
   printPaginatedTable,
   printTable,
   REGRESSIONS_SQL,
@@ -1018,13 +1019,13 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
 
         let configRemote = {};
         try {
-          const configPath = resolve(cwd, 'zen.config.json');
+          const projectConfig = loadZenConfig(cwd, cwd);
           const cachedConfigPath = resolve(cwd, historyDir, '.zen-config.json');
-          const zenConfig = existsSync(configPath)
-            ? JSON.parse(readFileSync(configPath, 'utf-8'))
-            : existsSync(cachedConfigPath)
+          const zenConfig =
+            projectConfig ??
+            (existsSync(cachedConfigPath)
               ? JSON.parse(readFileSync(cachedConfigPath, 'utf-8'))
-              : null;
+              : null);
           if (zenConfig?.history?.mode === 'remote') {
             configRemote = zenConfig.history;
           }
@@ -1033,19 +1034,11 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
         }
 
         let serverUrl =
-          getArgValue('--server-url') ||
-          process.env.ZEN_REMOTE_SERVER_URL ||
-          configRemote.serverUrl;
+          getArgValue('--server-url') || process.env.ZEN_SERVER_URL || configRemote.serverUrl;
         let apiKey =
-          getArgValue('--api-key') ||
-          process.env.ZEN_REMOTE_API_KEY ||
-          process.env.ZEN_REPORTER_API_KEY ||
-          configRemote.apiKey;
+          getArgValue('--api-key') || process.env.ZEN_SERVER_API_KEY || configRemote.apiKey;
         const projectId =
-          getArgValue('--project-id') ||
-          process.env.ZEN_REMOTE_PROJECT_ID ||
-          process.env.ZEN_REPORTER_PROJECT_ID ||
-          configRemote.projectId;
+          getArgValue('--project-id') || process.env.ZEN_PROJECT_ID || configRemote.projectId;
 
         if (!serverUrl) {
           const inputUrl = await p.text({

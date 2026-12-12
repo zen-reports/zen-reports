@@ -3,7 +3,7 @@ import { dirname, relative, resolve } from 'path';
 import * as clack from '@clack/prompts';
 import pc from 'picocolors';
 import { exportToCsvString, formatDuration, generateExportFilename } from '@zen-reports/zen-core';
-import { getReportOutputDir } from '../../dist/index.js';
+import { getReportOutputDir, loadZenConfig } from '../../dist/index.js';
 
 export {
   getOsName,
@@ -11,10 +11,11 @@ export {
   getReportOutputDir,
   getVitestVersion,
   getZenReporterVersion,
+  loadZenConfig,
 } from '../../dist/index.js';
 
 /**
- * Reads the resolved Zen configuration, checking `<historyDir>/.zen-config.json` first and falling back to `zen.config.json`.
+ * Reads the resolved Zen configuration, checking `<historyDir>/.zen-config.json` first and falling back to the project Zen config file (`zen.config.ts`/`.js`).
  *
  * @param {string} cwd - Current working directory.
  * @param {string} [historyDir='zen-report'] - Output directory name.
@@ -23,13 +24,10 @@ export {
 export function readResolvedZenConfig(cwd, historyDir = 'zen-report') {
   try {
     const cachedConfigPath = resolve(cwd, historyDir, '.zen-config.json');
-    const configPath = resolve(cwd, 'zen.config.json');
     if (existsSync(cachedConfigPath)) {
       return JSON.parse(readFileSync(cachedConfigPath, 'utf-8'));
     }
-    if (existsSync(configPath)) {
-      return JSON.parse(readFileSync(configPath, 'utf-8'));
-    }
+    return loadZenConfig(cwd, cwd);
   } catch {
     /* ignore config parse errors */
   }
@@ -37,8 +35,8 @@ export function readResolvedZenConfig(cwd, historyDir = 'zen-report') {
 }
 
 /**
- * Resolves remote history configuration from `<historyDir>/.zen-config.json` or `zen.config.json`.
- * The API key falls back to `ZEN_REMOTE_API_KEY`, then `ZEN_REPORTER_API_KEY`, when unset in config.
+ * Resolves remote history configuration from `<historyDir>/.zen-config.json` or the project Zen config file (`zen.config.ts`/`.js`).
+ * The server URL falls back to `ZEN_SERVER_URL` and the API key to `ZEN_SERVER_API_KEY` when unset in config.
  *
  * @param {string} cwd - Current working directory.
  * @param {string} [historyDir='zen-report'] - Output directory name.
@@ -46,23 +44,22 @@ export function readResolvedZenConfig(cwd, historyDir = 'zen-report') {
  */
 export function resolveRemoteHistoryConfig(cwd, historyDir = 'zen-report') {
   const zenConfig = readResolvedZenConfig(cwd, historyDir);
-  if (zenConfig?.history?.mode === 'remote' && zenConfig.history.serverUrl) {
+  const serverUrl = zenConfig?.history?.serverUrl || process.env.ZEN_SERVER_URL;
+  if (zenConfig?.history?.mode === 'remote' && serverUrl) {
     let apiKey = zenConfig.history.apiKey;
     if (!apiKey) {
       try {
-        const configPath = resolve(cwd, 'zen.config.json');
-        if (existsSync(configPath)) {
-          const projectConfig = JSON.parse(readFileSync(configPath, 'utf-8'));
-          apiKey = projectConfig?.history?.apiKey;
-        }
+        const projectConfig = loadZenConfig(cwd, cwd);
+        apiKey = projectConfig?.history?.apiKey;
       } catch {
         /* ignore config parse errors */
       }
     }
-    apiKey = apiKey || process.env.ZEN_REMOTE_API_KEY || process.env.ZEN_REPORTER_API_KEY;
+    apiKey = apiKey || process.env.ZEN_SERVER_API_KEY;
     if (apiKey) {
       return {
         ...zenConfig.history,
+        serverUrl,
         apiKey,
       };
     }

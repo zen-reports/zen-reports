@@ -743,8 +743,9 @@ export default function App() {
     })();
   }, [loadProjectScope]);
 
-  // Fetch the project zen.config.json so the Config Generator can reflect the active
-  // configuration even when no report has been generated yet (no runs, missing outputDir).
+  // Fetch the project Zen config (zen.config.ts/.js)
+  // so the Config Generator can reflect the active configuration even when no report
+  // has been generated yet (no runs, missing outputDir).
   useEffect(() => {
     if (typeof window === 'undefined' || window.location.protocol === 'file:') return;
     let cancelled = false;
@@ -1204,8 +1205,7 @@ export default function App() {
   }, []);
 
   // Builds the Config Generator "active configuration". Prefers the resolved run config
-  // from the loaded report data; falls back to the project zen.config.json when no report
-  // has been generated yet (no runs, missing outputDir) so the modal reflects the user's
+  // from the loaded report data; falls back to the project Zen config file when no report
   // configured values instead of built-in defaults.
   const activeConfig = useMemo<ConfigGeneratorModalProps['activeConfig']>(() => {
     const tr = reportData?.testRun;
@@ -1660,7 +1660,7 @@ export default function App() {
         onClose={() => setIsConfigGeneratorOpen(false)}
         runner={reportData?.testRun?.runner}
         activeConfig={activeConfig}
-        configSource={reportData?.testRun ? 'run' : zenConfig ? 'zen-config-json' : undefined}
+        configSource={reportData?.testRun ? 'run' : zenConfig ? 'zen-config-file' : undefined}
       />
 
       <ShortcutsModal

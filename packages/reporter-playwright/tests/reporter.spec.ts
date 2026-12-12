@@ -87,7 +87,7 @@ test.describe('Playwright ZenReporter (direct lifecycle)', () => {
       expect(s.gitBranch).toBeTruthy();
       expect(s.gitCommit).toBeTruthy();
       expect(data.testRun.runner).toBe('playwright');
-      // zen.config.json at the package root sets testRunName to "Unit Tests Run #{N}"
+      // zen.config.ts at the package root sets testRunName to "Unit Tests Run #{N}"
       // The harness drives the reporter into a fresh temp outputDir with history
       // forced off, so no prior runs exist in that directory and resolveRunNumber
       // always resolves to 1; the package config sets the "Unit Tests Run #{N}"

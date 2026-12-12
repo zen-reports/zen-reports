@@ -3,7 +3,12 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { SqliteHistoryStore } from '../src/history/SqliteHistoryStore';
-import { deriveProjectName, resolveConfig, resolveRunNumber } from '../src/configResolver';
+import {
+  deriveProjectName,
+  loadZenConfig,
+  resolveConfig,
+  resolveRunNumber,
+} from '../src/configResolver';
 import type { ResultSummary, TestCase } from '@zen-reports/zen-core';
 
 const tempDirs: string[] = [];
@@ -285,5 +290,140 @@ test.describe('resolveConfig testEnvironment resolution', () => {
     expect(cfg.configWarnings ?? []).toContain(
       'Invalid testEnvironment "42" (expected non-empty string). Falling back to default.'
     );
+  });
+});
+
+test.describe('resolveConfig remote history validation', () => {
+  test.afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  test('warns when remote mode has no apiKey in config or environment', () => {
+    const cfg = resolveConfig(
+      { history: { mode: 'remote', serverUrl: 'https://zen.example.com' } },
+      process.cwd()
+    );
+    expect(cfg.configWarnings ?? []).toContain(
+      'Remote history mode requires an API key: set "history.apiKey" in your config or the ZEN_SERVER_API_KEY environment variable; ingestion requests are rejected by the server without one.'
+    );
+  });
+
+  test('does not warn when apiKey is set in the config', () => {
+    const cfg = resolveConfig(
+      { history: { mode: 'remote', serverUrl: 'https://zen.example.com', apiKey: 'key-123' } },
+      process.cwd()
+    );
+    expect(
+      (cfg.configWarnings ?? []).some((w) => w.includes('Remote history mode requires an API key'))
+    ).toBe(false);
+  });
+
+  test('does not warn when ZEN_SERVER_API_KEY is set', () => {
+    vi.stubEnv('ZEN_SERVER_API_KEY', 'env-key');
+    const cfg = resolveConfig(
+      { history: { mode: 'remote', serverUrl: 'https://zen.example.com' } },
+      process.cwd()
+    );
+    expect(
+      (cfg.configWarnings ?? []).some((w) => w.includes('Remote history mode requires an API key'))
+    ).toBe(false);
+  });
+
+  test('accepts ZEN_SERVER_URL from the environment when the config omits serverUrl', () => {
+    vi.stubEnv('ZEN_SERVER_URL', 'https://zen.example.com');
+    const cfg = resolveConfig({ history: { mode: 'remote' } }, process.cwd());
+    expect(cfg.history).toBeDefined();
+    expect((cfg.configWarnings ?? []).some((w) => w.includes('missing or empty "serverUrl"'))).toBe(
+      false
+    );
+  });
+});
+
+test.describe('loadZenConfig discovery', () => {
+  test('loads a TypeScript config default export', () => {
+    const dir = makeTempDir('zen-config-ts');
+    fs.writeFileSync(
+      path.join(dir, 'zen.config.ts'),
+      `export default { projectName: 'TS Config Project', testEnvironment: 'staging' };\n`
+    );
+    const config = loadZenConfig(dir, dir);
+    expect(config).toEqual({ projectName: 'TS Config Project', testEnvironment: 'staging' });
+  });
+
+  test('reads process.env values from a JavaScript config', () => {
+    const dir = makeTempDir('zen-config-env');
+    fs.writeFileSync(
+      path.join(dir, 'zen.config.js'),
+      `export default { projectName: process.env.ZEN_TEST_PROJECT_NAME };\n`
+    );
+    vi.stubEnv('ZEN_TEST_PROJECT_NAME', 'Env Config Project');
+    const config = loadZenConfig(dir, dir);
+    expect(config).toEqual({ projectName: 'Env Config Project' });
+    vi.unstubAllEnvs();
+  });
+
+  test('loads CommonJS syntax from a zen.config.js file', () => {
+    const dir = makeTempDir('zen-config-js-cjs');
+    fs.writeFileSync(
+      path.join(dir, 'zen.config.js'),
+      `module.exports = { projectName: 'CJS Config Project' };\n`
+    );
+    const config = loadZenConfig(dir, dir);
+    expect(config).toEqual({ projectName: 'CJS Config Project' });
+  });
+
+  test('prefers zen.config.ts over zen.config.js in the same directory', () => {
+    const dir = makeTempDir('zen-config-precedence');
+    fs.writeFileSync(
+      path.join(dir, 'zen.config.ts'),
+      `export default { projectName: 'From TS' };\n`
+    );
+    fs.writeFileSync(
+      path.join(dir, 'zen.config.js'),
+      `export default { projectName: 'From JS' };\n`
+    );
+    const config = loadZenConfig(dir, dir);
+    expect(config).toEqual({ projectName: 'From TS' });
+  });
+
+  test('walks up parent directories towards cwd', () => {
+    const root = makeTempDir('zen-config-walkup');
+    const nested = path.join(root, 'packages', 'app');
+    fs.mkdirSync(nested, { recursive: true });
+    fs.writeFileSync(
+      path.join(root, 'zen.config.ts'),
+      `export default { projectName: 'Workspace Root' };\n`
+    );
+    const config = loadZenConfig(nested, root);
+    expect(config).toEqual({ projectName: 'Workspace Root' });
+  });
+
+  test('ignores a legacy zen.config.json file', () => {
+    const dir = makeTempDir('zen-config-legacy');
+    fs.writeFileSync(
+      path.join(dir, 'zen.config.json'),
+      JSON.stringify({ projectName: 'Legacy JSON Project' })
+    );
+    expect(loadZenConfig(dir, dir)).toBeNull();
+  });
+
+  test('returns null when no config file exists', () => {
+    const dir = makeTempDir('zen-config-missing');
+    expect(loadZenConfig(dir, dir)).toBeNull();
+  });
+
+  test('throws when the config default-exports a function', () => {
+    const dir = makeTempDir('zen-config-fn');
+    fs.writeFileSync(
+      path.join(dir, 'zen.config.ts'),
+      `export default () => ({ projectName: 'Fn' });\n`
+    );
+    expect(() => loadZenConfig(dir, dir)).toThrow(/plain object/);
+  });
+
+  test('throws when the config default-exports an array', () => {
+    const dir = makeTempDir('zen-config-array');
+    fs.writeFileSync(path.join(dir, 'zen.config.ts'), `export default [{ projectName: 'Arr' }];\n`);
+    expect(() => loadZenConfig(dir, dir)).toThrow(/plain object/);
   });
 });
