@@ -34,7 +34,7 @@ Dark mode:
 - **Visual Quality Trends**: Track pass rate percentages over time, multi-project sequential effort duration trends per project profile, and step category composition trends across historical runs. Each trend component features interactive hover tooltips, synchronized row highlighting, contextual diagnostic guides, and expandable data tables with Git branch/commit metadata and CSV export.
 - **Dual History & Multi-Cloud Architecture**:
   - **Local Mode (SQLite & Disk)**: Single-developer and local CI environments store execution history in embedded SQLite (`history.db`) and artifacts on disk.
-  - **Remote SaaS Mode (Postgres & Multi-Cloud Object Storage)**: Optional ingestion server ([`@zen-reports/zen-server`](https://github.com/zen-reports/zen-server), maintained in a separate repository under the [FSL-1.1-MIT](https://github.com/zen-reports/zen-server/blob/main/LICENSE) license) streaming test runs into PostgreSQL with direct binary uploads via presigned URLs to **AWS S3** (or MinIO/R2), **Google Cloud Storage (GCS)**, and **Microsoft Azure Blob Storage**.
+  - **Remote Zen Server / Team Hosting Mode (Postgres & Multi-Cloud Object Storage)**: Optional ingestion server ([`@zen-reports/zen-server`](https://github.com/zen-reports/zen-server), maintained in a separate repository under the [FSL-1.1-MIT](https://github.com/zen-reports/zen-server/blob/main/LICENSE) license) streaming test runs into PostgreSQL with direct binary uploads via presigned URLs to **AWS S3** (or MinIO/R2), **Google Cloud Storage (GCS)**, and **Microsoft Azure Blob Storage**.
 - **DuckDB-Powered Test Intelligence**: Embedded analytics engine for advanced test suite intelligence:
   - **Flaky Intelligence**: Detect tests fluctuating between pass and fail across historical runs.
   - **Regression Tracking**: Identify tests that previously passed but regressed to failed in the latest run.
@@ -42,7 +42,7 @@ Dark mode:
   - **P95 Duration & Latency**: Analyze 95th percentile completion thresholds per project profile.
 - **Core Platform Capabilities**:
   - **Notification Center**: Built-in notification center accessible from the sidebar footer alerting you to configuration fallbacks, environment warnings, and system notices across active and historical runs.
-  - **Interactive Configuration Generator**: Built-in visual configuration generator accessible right from the sidebar footer. Easily adjust reporter options, explore history modes (Local SQLite vs Remote SaaS), preview syntax-highlighted configuration diffs in real-time with modified property indicators, and copy directly to `playwright.config.ts` or `playwright.config.js`.
+  - **Interactive Configuration Generator**: Built-in visual configuration generator accessible right from the sidebar footer. Easily adjust reporter options, explore history modes (Local SQLite vs Remote Zen Server / Team Hosting), preview syntax-highlighted configuration diffs in real-time with modified property indicators, and copy directly to `playwright.config.ts` or `playwright.config.js`.
   - **Keyboard Navigation & Hotkeys**: Full single-key shortcuts for rapid dashboard navigation (`1-8` for tabs, `[`/`]` for cycling, `/` for run switcher, `q` for the quick run switcher menu, `o` for notifications, `x`/`s` for expanding/collapsing suites & failures, `f` for search focus, `p`/`n` for table & attachment pagination, `d` for dark mode, `t` for themes, `r` for back-to-top, and `?` for the interactive cheat-sheet). See the complete [Keyboard Shortcuts Guide](docs/keyboard-shortcuts.md).
   - **Themes & Dark Mode**: Multiple design themes (`Bamboo`, `Lotus`, `Oasis`) with light, dark, and auto system mode toggles (following OS preferences), built with WCAG-compliant color tokens and configurable default states.
   - **Self-Contained Report Bundle Output**: Generates an interactive HTML dashboard (`index.html`) backed by local SQLite execution history (`history.db`) and test attachments (`attachments/`) for easy CI/CD artifact storage. Optionally creates a lightweight standalone `summary.html` dedicated to executive dashboards.
@@ -110,7 +110,7 @@ export default defineConfig({
 });
 ```
 
-> ⚙️ **Full Configuration Guide**: For all available options (`singleSummaryFile`, `minimalReport`, `enableHistory`, `consoleProgress`, `openAutomatically`), production recipes, and remote SaaS setup, see the [Configuration Guide](docs/configuration.md).
+> ⚙️ **Full Configuration Guide**: For all available options (`singleSummaryFile`, `minimalReport`, `enableHistory`, `consoleProgress`, `openAutomatically`), production recipes, and remote Zen Server setup, see the [Configuration Guide](docs/configuration.md).
 >
 > 💡 **Visual Config Generator**: You can also configure all options interactively in the web dashboard! Click **Config Generator** at the bottom of the sidebar to tune settings and copy the generated snippet directly into your config file. When a report is loaded the modal reflects the configuration of the currently selected run; when no report has been generated yet (no runs, missing `outputDir`) it falls back to the project Zen config file (`zen.config.ts`/`.js`) so your configured values are shown instead of built-in defaults.
 
@@ -208,7 +208,8 @@ npx zr show
 Zen Reports comes with an interactive, runner-aware Configuration Generator built right into the report dashboard — it emits a `playwright.config` snippet for Playwright reports and a `vitest.config` snippet for Vitest reports:
 
 - **Launch from Sidebar**: Click the **Config Generator** button located at the bottom of the left navigation sidebar.
-- **Inspect & Tune Settings**: Modify report options (project names, run title format patterns, initial theme, dark mode state, standalone summaries, console tickers, and local SQLite vs remote SaaS history modes).
+- **Inspect & Tune Settings**: Modify report options (project names, run title format patterns, initial theme, dark mode state, standalone summaries, console tickers, and local SQLite vs remote Zen Server history modes).
+- **Remote History via Environment Variables**: When the remote Zen Server / Team Hosting history mode is selected, the connection fields (server URL, API key, project ID) render as read-only `process.env.*` references (`ZEN_SERVER_URL`, `ZEN_SERVER_API_KEY`, `ZEN_PROJECT_ID`) — the generated snippet reads these from the environment so connection values never get hardcoded into the config.
 - **Track Modified Settings**: Changed settings from the currently active report configuration are highlighted with subtle indicator dots, and changed configuration lines in the preview panel are color-accented.
 - **Copy Ready-to-Use Snippets**: Toggle between `playwright.config.ts` / `playwright.config.js` (or `vitest.config.ts` / `vitest.config.js` for Vitest reports) and click **Copy** to drop the new configuration straight into your codebase.
 

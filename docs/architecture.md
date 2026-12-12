@@ -26,7 +26,7 @@ flowchart TD
     UI["@zen-reports/zen-ui<br/>React dashboard (report viewer)"]
     REP["@zen-reports/zen-reporter-playwright<br/>Playwright reporter adapter"]
     RVP["@zen-reports/zen-reporter-vitest<br/>Vitest reporter adapter"]
-    SRV["@zen-reports/zen-server<br/>Hono SaaS ingestion API"]
+    SRV["@zen-reports/zen-server<br/>Hono ingestion API for team hosting"]
 
     CLI -->|depends on| CORE
     UI -->|depends on| CORE

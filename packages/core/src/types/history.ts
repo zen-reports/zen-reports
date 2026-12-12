@@ -160,7 +160,7 @@ export interface LocalHistoryConfig {
   maxRuns?: number;
 }
 
-/** Remote history configuration (team server, LAN dashboard, or cloud SaaS) */
+/** Remote history configuration (team server, LAN dashboard, or cloud Zen Server) */
 export interface RemoteHistoryConfig {
   mode: 'remote';
   /**
@@ -170,7 +170,10 @@ export interface RemoteHistoryConfig {
   serverUrl?: string;
   /** API key for authenticating with the Zen Server instance; required for remote mode (falls back to `ZEN_SERVER_API_KEY` when unset) */
   apiKey?: string;
-  /** Explicit Project / Repo identifier */
+  /**
+   * Explicit Project / Repo identifier. Required for remote ingestion (falls back to `ZEN_PROJECT_ID` when unset).
+   * Must match the project scope of the API key when using a project-scoped key.
+   */
   projectId?: string;
   /**
    * Stable CI execution run key for idempotent de-duplication (e.g. process.env.GITHUB_RUN_ID).
@@ -198,7 +201,7 @@ export interface DisabledHistoryConfig {
  * Historical Data Configuration:
  * - `boolean`: true (local default), false (disabled)
  * - `LocalHistoryConfig`: detailed local settings
- * - `RemoteHistoryConfig`: push to central server or SaaS
+ * - `RemoteHistoryConfig`: push to central Zen Server (team hosting)
  * - `DisabledHistoryConfig`: turn history off
  */
 export type HistoryConfig =

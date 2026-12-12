@@ -9,7 +9,7 @@
 ### Key Features
 
 - **CLI Binaries**: Provides `zr` and `zen-reporter` commands, usable globally or locally via `npx`.
-- **History Storage**: Local SQLite run-history engine for persistence and queries, plus remote sync with the Zen Server SaaS.
+- **History Storage**: Local SQLite run-history engine for persistence and queries, plus remote sync with a remote Zen Server (team hosting).
 - **Report Serving**: Serves generated static HTML reports via `zr show`.
 - **Diagnostics & Data**: Commands for environment inspection (`zr env`), Markdown summary generation (`zr summary`), history queries (`zr history`), and CSV exports.
 

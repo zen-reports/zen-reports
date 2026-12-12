@@ -37,11 +37,58 @@ export interface ConfigGeneratorModalProps {
 const GEAR_ICON_PATH =
   'M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.332.184.735.2 1.08.047l1.196-.532a1.125 1.125 0 011.396.346l1.296 2.245a1.125 1.125 0 01-.286 1.411l-1.02.825a1.125 1.125 0 00-.41 1.047c.074.394.074.8 0 1.194a1.125 1.125 0 00.41 1.047l1.02.825c.394.318.52.85.286 1.411l-1.296 2.245a1.125 1.125 0 01-1.396.346l-1.196-.532a1.125 1.125 0 00-1.08.047c-.332.184-.582.496-.645.87l-.213 1.281c-.09.542-.56.94-1.11.94h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281a1.125 1.125 0 00-.645-.87 1.125 1.125 0 00-1.08-.047l-1.196.532a1.125 1.125 0 01-1.396-.346l-1.296-2.245a1.125 1.125 0 01.286-1.411l1.02-.825a1.125 1.125 0 00.41-1.047 7.15 7.15 0 010-1.194 1.125 1.125 0 00-.41-1.047l-1.02-.825a1.125 1.125 0 01-.286-1.411l1.296-2.245a1.125 1.125 0 011.396-.346l1.196.532c.345.153.748.137 1.08-.047.332-.184.582-.496.645-.87l.213-1.281z';
 
+/** Environment variable names referenced by the remote-history connection fields. */
+const REMOTE_ENV = {
+  serverUrl: 'ZEN_SERVER_URL',
+  apiKey: 'ZEN_SERVER_API_KEY',
+  projectId: 'ZEN_PROJECT_ID',
+} as const;
+
+/** Shared styling for the read-only environment-variable reference inputs. */
+const ENV_VAR_INPUT_CLASS =
+  'w-full cursor-default rounded-md border border-border-default bg-surface-100/70 px-2.5 py-1 font-mono text-xs text-text-muted focus:outline-hidden dark:bg-surface-100/40';
+
+/** Props for the read-only environment-variable reference field shown in remote history mode. */
+interface EnvVarFieldProps {
+  label: string;
+  envVar: string;
+  tooltip?: string;
+}
+
+/**
+ * Renders a read-only field displaying an environment-variable reference
+ * (e.g. `process.env.ZEN_SERVER_URL`) for the remote-history connection settings.
+ *
+ * @param label - Field label rendered above the input.
+ * @param envVar - Environment variable name, without the `process.env.` prefix.
+ * @param tooltip - Optional info-tooltip text; defaults to a short note that names the variable.
+ * @returns The rendered field element.
+ */
+function EnvVarField({ label, envVar, tooltip }: EnvVarFieldProps) {
+  return (
+    <div>
+      <label className="mb-1 flex items-center gap-1.5 font-medium text-text-ink dark:text-text-on-primary">
+        <span>{label}</span>
+        <span className="text-[10px] font-normal text-amber-500/90">(Required)</span>
+        <InfoTooltip text={tooltip ?? `Uses process.env.${envVar}`} position="top" />
+      </label>
+      <input
+        type="text"
+        readOnly
+        value={`process.env.${envVar}`}
+        aria-label={`process.env.${envVar}`}
+        className={ENV_VAR_INPUT_CLASS}
+      />
+    </div>
+  );
+}
+
 export interface ConfigLine {
   text: string;
   isChanged: boolean;
 }
 
+/** Snapshot of the modal's editable configuration state, seeded from the active report or the project Zen config fallback. */
 interface ConfigState {
   outputDir: string;
   projectName: string;
@@ -54,8 +101,6 @@ interface ConfigState {
   historyMode: 'auto' | 'enabled' | 'disabled' | 'remote';
   consoleProgress: 'auto' | 'line' | 'dot' | 'false';
   openAutomatically: 'never' | 'always' | 'on-failure-only';
-  serverUrl: string;
-  projectId: string;
   runId: string;
   fallbackToLocal: boolean;
   timeoutMs: string;
@@ -117,7 +162,7 @@ function buildLocalHistoryConfig(
 }
 
 /**
- * Interactive modal that allows users to configure Zen Reports options and copy ready-to-use Playwright configuration code.
+ * Interactive modal that allows users to configure Zen Reports options and copy ready-to-use Playwright or Vitest configuration code. Remote history mode renders the connection fields as read-only `process.env.*` references and emits them into the generated snippet.
  *
  * @param props - Modal properties including open status, close handler, active reporter configuration, and the source of those configuration values.
  * @returns Config generator modal dialog component.
@@ -138,8 +183,6 @@ export function ConfigGeneratorModal({
 
     const activeHistory = activeConfig?.history;
     let historyVal: 'auto' | 'enabled' | 'disabled' | 'remote' = 'auto';
-    let initServerUrl = '';
-    let initProjectId = '';
     let initRunId = '';
     let initFallbackToLocal = true;
     let initTimeoutMs = '5000';
@@ -160,8 +203,6 @@ export function ConfigGeneratorModal({
       } else if (typeof activeHistory === 'object' && activeHistory !== null) {
         if (activeHistory.mode === 'remote') {
           historyVal = 'remote';
-          if (activeHistory.serverUrl) initServerUrl = String(activeHistory.serverUrl);
-          if (activeHistory.projectId) initProjectId = String(activeHistory.projectId);
           if (activeHistory.runId) initRunId = String(activeHistory.runId);
           if (typeof activeHistory.fallbackToLocal === 'boolean') {
             initFallbackToLocal = activeHistory.fallbackToLocal;
@@ -204,8 +245,6 @@ export function ConfigGeneratorModal({
       consoleProgress: 'auto',
       openAutomatically: (activeConfig?.openAutomatically || 'never') as
         'never' | 'always' | 'on-failure-only',
-      serverUrl: initServerUrl,
-      projectId: initProjectId,
       runId: initRunId,
       fallbackToLocal: initFallbackToLocal,
       timeoutMs: initTimeoutMs,
@@ -236,8 +275,6 @@ export function ConfigGeneratorModal({
     'never' | 'always' | 'on-failure-only'
   >(initialConfig.openAutomatically);
 
-  const [serverUrl, setServerUrl] = useState(initialConfig.serverUrl);
-  const [projectId, setProjectId] = useState(initialConfig.projectId);
   const [runId, setRunId] = useState(initialConfig.runId);
   const [fallbackToLocal, setFallbackToLocal] = useState(initialConfig.fallbackToLocal);
   const [timeoutMs, setTimeoutMs] = useState(initialConfig.timeoutMs);
@@ -266,8 +303,6 @@ export function ConfigGeneratorModal({
       setHistoryMode(initialConfig.historyMode);
       setConsoleProgress(initialConfig.consoleProgress);
       setOpenAutomatically(initialConfig.openAutomatically);
-      setServerUrl(initialConfig.serverUrl);
-      setProjectId(initialConfig.projectId);
       setRunId(initialConfig.runId);
       setFallbackToLocal(initialConfig.fallbackToLocal);
       setTimeoutMs(initialConfig.timeoutMs);
@@ -289,8 +324,6 @@ export function ConfigGeneratorModal({
     setHistoryMode(initialConfig.historyMode);
     setConsoleProgress(initialConfig.consoleProgress);
     setOpenAutomatically(initialConfig.openAutomatically);
-    setServerUrl(initialConfig.serverUrl);
-    setProjectId(initialConfig.projectId);
     setRunId(initialConfig.runId);
     setFallbackToLocal(initialConfig.fallbackToLocal);
     setTimeoutMs(initialConfig.timeoutMs);
@@ -311,9 +344,7 @@ export function ConfigGeneratorModal({
   const isHistoryModeChanged =
     historyMode !== initialConfig.historyMode ||
     (historyMode === 'remote' &&
-      (serverUrl !== initialConfig.serverUrl ||
-        projectId !== initialConfig.projectId ||
-        runId !== initialConfig.runId ||
+      (runId !== initialConfig.runId ||
         fallbackToLocal !== initialConfig.fallbackToLocal ||
         timeoutMs !== initialConfig.timeoutMs)) ||
     (historyMode === 'enabled' &&
@@ -516,18 +547,34 @@ export function ConfigGeneratorModal({
 
     // History
     if (historyMode === 'remote') {
-      const isMissingServerUrl = !serverUrl.trim();
-
       lines.push({ text: `        history: {`, isChanged: isHistoryModeChanged });
       lines.push({ text: `          mode: 'remote',`, isChanged: isHistoryModeChanged });
       lines.push({
-        text: isMissingServerUrl
-          ? `          serverUrl: '<ENTER_SERVER_URL>', // TODO: Replace with your Zen Reports server URL`
-          : `          serverUrl: '${serverUrl.trim()}',`,
+        text: `          // TODO: Set ${REMOTE_ENV.serverUrl} to your server URL`,
         isChanged: isHistoryModeChanged,
       });
       lines.push({
-        text: `          apiKey: process.env.ZEN_SERVER_API_KEY,`,
+        text: `          serverUrl: process.env.${REMOTE_ENV.serverUrl},`,
+        isChanged: isHistoryModeChanged,
+      });
+      lines.push({
+        text: `          // TODO: Set ${REMOTE_ENV.apiKey} to your API key`,
+        isChanged: isHistoryModeChanged,
+      });
+      lines.push({
+        text: `          apiKey: process.env.${REMOTE_ENV.apiKey},`,
+        isChanged: isHistoryModeChanged,
+      });
+      lines.push({
+        text: `          // TODO: Set ${REMOTE_ENV.projectId} to your project ID`,
+        isChanged: isHistoryModeChanged,
+      });
+      lines.push({
+        text: `          // Must match your API key's project scope`,
+        isChanged: isHistoryModeChanged,
+      });
+      lines.push({
+        text: `          projectId: process.env.${REMOTE_ENV.projectId},`,
         isChanged: isHistoryModeChanged,
       });
       if (runId) {
@@ -624,7 +671,6 @@ export function ConfigGeneratorModal({
     historyMode,
     consoleProgress,
     openAutomatically,
-    serverUrl,
     runId,
     fallbackToLocal,
     timeoutMs,
@@ -1035,54 +1081,39 @@ export function ConfigGeneratorModal({
                 <option value="auto">Auto (SQLite / DuckDB if installed)</option>
                 <option value="enabled">Explicitly Enabled (requires @duckdb/node-api)</option>
                 <option value="disabled">Disabled (Single-run only)</option>
-                <option value="remote">Remote SaaS / Team Server</option>
+                <option value="remote">Remote Zen Server / Team Hosting</option>
               </select>
             </div>
 
             {historyMode === 'remote' && (
               <div className="space-y-1.5 rounded-md border border-border-default bg-canvas p-2.5">
                 <div className="grid grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="mb-1 flex items-center gap-1.5 font-medium text-text-ink dark:text-text-on-primary">
-                      <span>Server URL</span>
-                      <span className="text-[10px] font-normal text-amber-500/90">(Required)</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={serverUrl}
-                      onChange={(e) => setServerUrl(e.target.value)}
-                      placeholder="https://zen-reporter.your-company.com"
-                      className="w-full rounded-md border border-border-default bg-surface-50 px-2.5 py-1 text-xs text-text-ink focus:border-accent-blue focus:outline-hidden dark:bg-surface-100 dark:text-text-on-primary"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 flex items-center gap-1.5 font-medium text-text-ink dark:text-text-on-primary">
-                      <span>API Key</span>
-                      <span className="text-[10px] font-normal text-amber-500/90">(Required)</span>
-                      <InfoTooltip text="Uses process.env.ZEN_SERVER_API_KEY" position="top" />
-                    </label>
-                    <input
-                      type="text"
-                      readOnly
-                      value="process.env.ZEN_SERVER_API_KEY"
-                      className="w-full cursor-default rounded-md border border-border-default bg-surface-100/70 px-2.5 py-1 font-mono text-xs text-text-muted focus:outline-hidden dark:bg-surface-100/40"
-                    />
-                  </div>
+                  <EnvVarField label="Server URL" envVar={REMOTE_ENV.serverUrl} />
+                  <EnvVarField label="API Key" envVar={REMOTE_ENV.apiKey} />
+                  <EnvVarField
+                    label="Project ID"
+                    envVar={REMOTE_ENV.projectId}
+                    tooltip={`Uses process.env.${REMOTE_ENV.projectId}. Must match your API key's project scope — the server rejects ingestion with 403 when they differ.`}
+                  />
                 </div>
-                <div className="flex items-center pt-0.5 text-[10px] text-text-muted">
-                  <div className="flex shrink-0 items-center gap-1">
-                    <span>Server storage & DB info</span>
-                    <InfoTooltip
-                      text="Zen Reports connects via HTTP and uploads artifacts via presigned URLs. Database (DATABASE_URL) and object storage (S3/GCS/Azure) are configured on your backend server container, not in Zen Reports."
-                      position="top"
-                      isFirst
-                    />
-                  </div>
+                <div className="mt-2.5 flex items-start gap-2 rounded-md border border-l-2 border-border-default/70 border-l-accent-blue bg-surface-100/50 px-2.5 py-1.5 dark:bg-surface-100/30">
+                  <InfoTooltip
+                    text="Zen Reports connects via HTTP and uploads artifacts via presigned URLs. Database (DATABASE_URL) and object storage (S3/GCS/Azure) are configured on your Zen Server instance, not in Zen Reports."
+                    position="top"
+                    isFirst
+                    className="mt-px"
+                  />
+                  <p className="text-[10px] leading-relaxed text-text-body-mid">
+                    <span className="font-medium text-text-ink dark:text-text-on-primary">
+                      Server-Side DB & Storage
+                    </span>
+                    {' — configured on your Zen Server instance, not in Zen Reports.'}
+                  </p>
                 </div>
               </div>
             )}
 
-            {/* Advanced History Options Accordion (visible for Remote SaaS or Explicitly Enabled local) */}
+            {/* Advanced History Options Accordion (visible for Remote Zen Server or Explicitly Enabled local) */}
             {(historyMode === 'remote' || historyMode === 'enabled') && (
               <div className="rounded-md border border-border-default/70 bg-canvas/60">
                 <button

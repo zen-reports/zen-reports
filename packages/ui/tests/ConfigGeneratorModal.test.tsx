@@ -86,6 +86,38 @@ describe('ConfigGeneratorModal', () => {
       expect.stringContaining("testEnvironment: 'staging'")
     );
   });
+  it('emits process.env references when remote history mode is selected', async () => {
+    Object.assign(navigator, {
+      clipboard: { writeText: vi.fn(() => Promise.resolve()) },
+    });
+
+    render(
+      <ConfigGeneratorModal
+        isOpen
+        onClose={() => {}}
+        runner="playwright"
+        activeConfig={{
+          outputDir: './zen-report',
+          projectName: 'My App',
+        }}
+      />
+    );
+
+    fireEvent.change(screen.getByDisplayValue('Auto (SQLite / DuckDB if installed)'), {
+      target: { value: 'remote' },
+    });
+
+    expect(screen.getByLabelText('process.env.ZEN_SERVER_URL')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Copy/i }));
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
+      expect.stringContaining('serverUrl: process.env.ZEN_SERVER_URL')
+    );
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
+      expect.stringContaining('projectId: process.env.ZEN_PROJECT_ID')
+    );
+  });
+
   it('shows a (Not configured) hint when testEnvironment is empty', () => {
     render(
       <ConfigGeneratorModal

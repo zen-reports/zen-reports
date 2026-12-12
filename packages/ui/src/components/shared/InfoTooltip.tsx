@@ -7,7 +7,7 @@ export interface InfoTooltipProps {
 }
 
 /**
- * Renders an informational icon with a hover tooltip for metric explanations and contextual details.
+ * Renders an informational icon with a hover or keyboard-focus tooltip for metric explanations and contextual details.
  */
 export function InfoTooltip({
   text,
@@ -31,8 +31,13 @@ export function InfoTooltip({
   const isTop = position === 'top';
 
   return (
-    <div className={`group relative inline-flex items-center ${className}`}>
+    <div
+      className={`group relative inline-flex items-center ${className}`}
+      aria-label={text}
+      tabIndex={0}
+    >
       <svg
+        aria-hidden="true"
         className="size-3.5 shrink-0 cursor-help text-accent-blue"
         fill="none"
         viewBox="0 0 24 24"
@@ -46,7 +51,7 @@ export function InfoTooltip({
         />
       </svg>
       <div
-        className={`pointer-events-none absolute z-50 hidden w-64 rounded-md border border-(--color-tooltip-border) bg-(--color-tooltip-bg) p-2.5 text-left text-xs leading-relaxed wrap-break-word whitespace-normal text-(--color-tooltip-text) shadow-lg group-hover:block ${
+        className={`pointer-events-none absolute z-50 hidden w-64 rounded-md border border-(--color-tooltip-border) bg-(--color-tooltip-bg) p-2.5 text-left text-xs leading-relaxed wrap-break-word whitespace-normal text-(--color-tooltip-text) shadow-lg group-focus-within:block group-hover:block ${
           isTop ? 'bottom-full mb-2' : 'top-full mt-2'
         } ${tooltipPosClass}`}
       >

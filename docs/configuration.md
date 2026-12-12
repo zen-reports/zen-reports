@@ -56,7 +56,7 @@ const remoteHistory: RemoteHistoryConfig = {
 };
 ```
 
-> **Interactive Generator**: You can also tune these options visually! Click **Config Generator** at the bottom of the Zen Reports dashboard sidebar to adjust settings interactively and copy the exact TypeScript or JavaScript configuration snippet. The modal reflects the configuration of the currently selected run when a report is loaded; when no report has been generated yet (no runs, missing `outputDir`), it falls back to the project Zen config file (`zen.config.ts`/`.js`) so the modal still shows your configured values instead of built-in defaults.
+> **Interactive Generator**: You can also tune these options visually! Click **Config Generator** at the bottom of the Zen Reports dashboard sidebar to adjust settings interactively and copy the exact TypeScript or JavaScript configuration snippet. The modal reflects the configuration of the currently selected run when a report is loaded; when no report has been generated yet (no runs, missing `outputDir`), it falls back to the project Zen config file (`zen.config.ts`/`.js`) so the modal still shows your configured values instead of built-in defaults. In remote mode, the generator renders the `serverUrl`, `apiKey`, and `projectId` fields as read-only `process.env.*` references (`ZEN_SERVER_URL`, `ZEN_SERVER_API_KEY`, `ZEN_PROJECT_ID`) and emits those references into the snippet, keeping connection values in the environment instead of the config file.
 
 ---
 
@@ -94,7 +94,7 @@ history: {
 }
 ```
 
-**Remote** (SaaS / multi-cloud — `mode`, `serverUrl` (or `ZEN_SERVER_URL`), `apiKey` (or `ZEN_SERVER_API_KEY`), and `projectId` (or `ZEN_PROJECT_ID`) required for ingestion):
+**Remote** (Remote Zen Server / Team Hosting, multi-cloud — `mode`, `serverUrl` (or `ZEN_SERVER_URL`), `apiKey` (or `ZEN_SERVER_API_KEY`), and `projectId` (or `ZEN_PROJECT_ID`) required for ingestion):
 
 ```ts
 history: {
@@ -219,7 +219,7 @@ The simple switch semantics:
 
 For custom local paths, retention, or embedded-report window size, use the `history` object shown in History Configuration Details above.
 
-#### Remote SaaS / Multi-Cloud Mode
+#### Remote Zen Server / Team Hosting Mode
 
 For distributed teams or enterprise multi-shard architectures, Zen Reports can stream run telemetry directly to a centralized `@zen-reports/zen-server` backed by PostgreSQL and Cloud Object Storage (S3 / GCS / Azure).
 

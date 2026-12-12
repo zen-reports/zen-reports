@@ -10,7 +10,7 @@ The foundation package of the Zen Reports monorepo. It provides the single sourc
 - `@zen-reports/zen-ui` (React report dashboard)
 - `@zen-reports/zen-reporter-playwright` (Playwright reporter adapter)
 - `@zen-reports/zen-reporter-vitest` (Vitest reporter adapter)
-- Standalone `zen-server` (SaaS ingestion API)
+- Standalone `zen-server` (remote ingestion API for team hosting)
 
 ## What It Provides
 

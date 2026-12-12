@@ -29,4 +29,14 @@ describe('InfoTooltip', () => {
     rerender(<InfoTooltip text="Info" isLast />);
     expect(screen.getByText('Info').className).toContain('right-0 translate-x-0');
   });
+
+  it('is keyboard accessible and reveals the tooltip on focus', () => {
+    const { container } = render(<InfoTooltip text="Storage details" />);
+
+    const trigger = container.querySelector('div[tabindex="0"]');
+    expect(trigger).not.toBeNull();
+    expect(trigger).toHaveAttribute('aria-label', 'Storage details');
+    expect(container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByText('Storage details').className).toContain('group-focus-within:block');
+  });
 });

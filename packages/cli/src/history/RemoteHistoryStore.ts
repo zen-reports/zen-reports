@@ -131,7 +131,7 @@ export class RemoteHistoryError extends Error {
 
 /**
  * Remote HTTP implementation of `HistoryStore`.
- * Targets a centralized Zen Reports ingestion service (`@zen-reports/zen-server` or SaaS endpoint).
+ * Targets a centralized Zen Reports ingestion service (`@zen-reports/zen-server` or remote Zen Server endpoint).
  * Streams test run metadata, lightweight test cases, and uploads binary attachments via presigned S3 URLs.
  */
 export class RemoteHistoryStore implements HistoryStore {

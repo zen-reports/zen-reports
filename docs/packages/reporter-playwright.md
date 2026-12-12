@@ -44,7 +44,7 @@ Playwright Test Execution
     ├── TTY Progress  ➜ ProgressPrinter
     ├── Attachments   ➜ attachmentManager ➜ shared manager (zen-cli)
     ├── Git Metadata  ➜ gitUtils
-    └── History       ➜ HistoryStore (SQLite local / RemoteHistoryStore SaaS)
+    └── History       ➜ HistoryStore (SQLite local / RemoteHistoryStore Zen Server)
             │
             ▼
   <outputDir>/report.json (+ history.db, attachments/)
@@ -57,7 +57,7 @@ Playwright Test Execution
   <outputDir>/index.html  ➜  `zr show` serves it on 127.0.0.1
 ```
 
-### Remote (SaaS) Mode
+### Remote (Zen Server / Team Hosting) Mode
 
 `RemoteHistoryStore` replaces the local SQLite store: it requests presigned
 upload URLs from `@zen-reports/zen-server` (an optional service maintained in a
