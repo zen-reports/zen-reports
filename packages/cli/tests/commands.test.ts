@@ -3,6 +3,18 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import { expect, test, vi } from 'vitest';
 
+// Remote browsing commands must never touch the DuckDB engine (G4): mock it to throw so
+// any remote path that still opens DuckDB fails loudly instead of silently passing.
+vi.mock('../bin/commands/common.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../bin/commands/common.js')>();
+  return {
+    ...actual,
+    openDuckDb: async () => {
+      throw new Error('DuckDB engine unavailable in this test');
+    },
+  };
+});
+
 test.describe('Range Selection Parser Tests', () => {
   test('parses single numbers, lists, ranges and "all"', async () => {
     const { parseRangeSelection } = await import('../bin/commands/history.js');
@@ -623,6 +635,669 @@ test.describe('History Report Remote Without Local Database', () => {
         /SQLite history database not found/
       );
     } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+test.describe('History Projects Subcommand', () => {
+  test.afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  /**
+   * Creates a temporary workspace with a remote-mode `.zen-config.json`.
+   *
+   * @returns {string} Path to the temporary workspace directory.
+   */
+  function makeRemoteWorkspace() {
+    const dir = mkdtempSync(join(tmpdir(), 'zen-history-projects-'));
+    mkdirSync(join(dir, 'zen-report'), { recursive: true });
+    writeFileSync(
+      join(dir, 'zen-report', '.zen-config.json'),
+      JSON.stringify({
+        outputDir: 'zen-report',
+        history: { mode: 'remote', serverUrl: 'https://zen.example.com' },
+      })
+    );
+    return dir;
+  }
+
+  test('lists remote projects without a local history.db', async () => {
+    const { handleHistory } = await import('../bin/commands/history.js');
+    vi.stubEnv('ZEN_SERVER_API_KEY', 'test-key');
+    const dir = makeRemoteWorkspace();
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: unknown) => {
+        if (String(url).includes('/api/v1/projects')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              data: [
+                {
+                  projectId: 'frontend-e2e',
+                  projectName: 'Frontend E2E',
+                  runCount: 3,
+                  lastRunAt: '2026-02-01T00:00:00.000Z',
+                  lastRunStatus: 'passed',
+                },
+              ],
+            }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({}) };
+      })
+    );
+
+    const spy = vi.spyOn(console, 'log');
+    try {
+      await handleHistory(['projects', '--remote'], dir);
+      const out = spy.mock.calls.map((c) => c.join(' ')).join('\n');
+      expect(out).toContain('frontend-e2e');
+      expect(out).toContain('Frontend E2E');
+    } finally {
+      spy.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('errors when local project discovery has no history.db', async () => {
+    const { handleHistory } = await import('../bin/commands/history.js');
+    const dir = mkdtempSync(join(tmpdir(), 'zen-history-projects-local-'));
+    mkdirSync(join(dir, 'zen-report'), { recursive: true });
+    try {
+      await expect(handleHistory(['projects'], dir)).rejects.toThrow(
+        /SQLite history database not found/
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+test.describe('Remote Fallback Warning (--remote without credentials)', () => {
+  test.afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  test('warns and falls back to local history for runs --remote', async () => {
+    const { handleHistory } = await import('../bin/commands/history.js');
+    const dir = mkdtempSync(join(tmpdir(), 'zen-history-fallback-'));
+    mkdirSync(join(dir, 'zen-report'), { recursive: true });
+    const warnSpy = vi.spyOn(console, 'warn');
+    try {
+      // No remote config and no local runs: the fallback path reports the missing local history.
+      await expect(handleHistory(['runs', '--remote'], dir)).rejects.toThrow(
+        /No historic runs found/
+      );
+      const warned = warnSpy.mock.calls.map((c) => c.join(' ')).join('\n');
+      expect(warned).toMatch(/remote history configuration or API key is missing/i);
+    } finally {
+      warnSpy.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('errors clearly for report --remote without credentials or local DB', async () => {
+    const { handleHistory } = await import('../bin/commands/history.js');
+    const dir = mkdtempSync(join(tmpdir(), 'zen-report-fallback-'));
+    mkdirSync(join(dir, 'zen-report'), { recursive: true });
+    const warnSpy = vi.spyOn(console, 'warn');
+    try {
+      await expect(handleHistory(['report', '--remote'], dir)).rejects.toThrow(
+        /Remote history configuration or API key is missing/
+      );
+      const warned = warnSpy.mock.calls.map((c) => c.join(' ')).join('\n');
+      expect(warned).toMatch(/remote history configuration or API key is missing/i);
+    } finally {
+      warnSpy.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+test.describe('Remote Runs Without DuckDB Or Local Data', () => {
+  test.afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  test('serves remote runs via credential flags with no local history.db', async () => {
+    const { handleHistory } = await import('../bin/commands/history.js');
+    const dir = mkdtempSync(join(tmpdir(), 'zen-runs-remote-'));
+    mkdirSync(join(dir, 'zen-report'), { recursive: true });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: unknown) => {
+        if (String(url).includes('/api/v1/history')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              generated_at: '2026-02-01T00:00:00.000Z',
+              runs: [
+                {
+                  run_id: 'run-1',
+                  run_name: 'Nightly',
+                  started_at: '2026-02-01T00:00:00.000Z',
+                  run_total: 4,
+                  run_passed: 4,
+                  pass_rate: 100,
+                },
+              ],
+              flaky: [],
+              regressions: [],
+              slowest: [],
+              files: [],
+              tests: [],
+            }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({}) };
+      })
+    );
+
+    const spy = vi.spyOn(console, 'log');
+    try {
+      // openDuckDb is mocked to throw for this suite: the remote path must never call it.
+      await handleHistory(
+        ['runs', '--remote', '--server-url', 'https://zen.example.com', '--api-key', 'test-key'],
+        dir
+      );
+      const out = spy.mock.calls.map((c) => c.join(' ')).join('\n');
+      expect(out).toContain('Nightly');
+    } finally {
+      spy.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+test.describe('Remote Env Filter Flags', () => {
+  test.afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  test('parses --execution-env and --test-env into query overrides', async () => {
+    const { parseRemoteQueryOptions } = await import('../bin/commands/history.js');
+
+    expect(
+      parseRemoteQueryOptions([
+        'runs',
+        '--remote',
+        '--execution-env',
+        'ci',
+        '--test-env',
+        'staging',
+      ])
+    ).toEqual({
+      projectId: undefined,
+      windowSize: undefined,
+      executionEnvironment: 'ci',
+      testEnvironment: 'staging',
+    });
+  });
+
+  test('forwards env filters to the remote history query', async () => {
+    const { handleHistory } = await import('../bin/commands/history.js');
+    vi.stubEnv('ZEN_SERVER_API_KEY', 'test-key');
+    const dir = mkdtempSync(join(tmpdir(), 'zen-report-env-'));
+    mkdirSync(join(dir, 'zen-report'), { recursive: true });
+    writeFileSync(
+      join(dir, 'zen-report', '.zen-config.json'),
+      JSON.stringify({
+        outputDir: 'zen-report',
+        history: { mode: 'remote', serverUrl: 'https://zen.example.com' },
+      })
+    );
+
+    let requestedUrl = '';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: unknown) => {
+        requestedUrl = String(url);
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            generated_at: '2026-02-01T00:00:00.000Z',
+            runs: [],
+            flaky: [],
+            regressions: [],
+            slowest: [],
+            files: [],
+            tests: [],
+          }),
+        };
+      })
+    );
+
+    try {
+      await handleHistory(
+        ['report', '--remote', '--execution-env', 'ci', '--test-env', 'staging'],
+        dir
+      );
+      expect(requestedUrl).toContain('executionEnvironment=ci');
+      expect(requestedUrl).toContain('testEnvironment=staging');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+test.describe('Remote Analytics Table Builder', () => {
+  /**
+   * Imports the remote analytics table builder exported by the history command.
+   *
+   * @returns {Promise<Function>} The buildRemoteAnalyticsTable helper.
+   */
+  async function loadBuilder() {
+    const { buildRemoteAnalyticsTable } = await import('../bin/commands/history.js');
+    return buildRemoteAnalyticsTable;
+  }
+
+  test('maps flaky rows to the local column shape', async () => {
+    const build = await loadBuilder();
+    const table = build(
+      'flaky',
+      {
+        flaky: [
+          {
+            suite: 'checkout',
+            file: 'checkout.spec.ts',
+            title: 'charges card',
+            project: 'frontend',
+            failed_runs: 2,
+            passed_runs: 3,
+            recovered_by_retry: 1,
+            total_runs: 5,
+            last_flaky_at: '2026-01-15T00:00:00.000Z',
+            last_seen_at: '2026-02-01T00:00:00.000Z',
+          },
+        ],
+      },
+      []
+    );
+    expect(table?.columns).toEqual([
+      'suite',
+      'file',
+      'title',
+      'project',
+      'failed_runs',
+      'passed_runs',
+      'recovered_by_retry',
+      'total_runs',
+      'last_flaky_at',
+      'last_seen_at',
+    ]);
+    expect(table?.rows).toHaveLength(1);
+    expect(table?.rows[0]).toMatchObject({ title: 'charges card', failed_runs: 2, passed_runs: 3 });
+  });
+
+  test('maps regression rows to the local column shape', async () => {
+    const build = await loadBuilder();
+    const table = build(
+      'regressions',
+      {
+        regressions: [
+          {
+            suite: 'auth',
+            file: 'auth.spec.ts',
+            title: 'logs in',
+            project: 'api',
+            regressed_in: 'Nightly',
+            regressed_at: '2026-02-01T00:00:00.000Z',
+            last_status: 'failed',
+            last_run_at: '2026-02-01T00:00:00.000Z',
+          },
+        ],
+      },
+      []
+    );
+    expect(table?.columns).toEqual([
+      'suite',
+      'file',
+      'title',
+      'project',
+      'regressed_in',
+      'regressed_at',
+      'last_status',
+      'last_run_at',
+    ]);
+    expect(table?.rows[0]).toMatchObject({ title: 'logs in', last_status: 'failed' });
+  });
+
+  test('slices slowest rows to the resolved limit', async () => {
+    const build = await loadBuilder();
+    const slowest = Array.from({ length: 5 }, (_, i) => ({
+      suite: 's',
+      file: `f${i}.spec.ts`,
+      title: `t${i}`,
+      project: 'p',
+      avg_duration_ms: 1000 - i,
+      max_duration_ms: 2000,
+      last_duration_ms: 1500,
+      last_run_at: '2026-02-01T00:00:00.000Z',
+      last_run_status: 'passed',
+      runs: 3,
+    }));
+    const table = build('slow', { slowest }, [], 2);
+    expect(table?.rows).toHaveLength(2);
+    expect(table?.columns).toContain('avg_duration_ms');
+  });
+
+  test('builds a pass-rate trend with deltas', async () => {
+    const build = await loadBuilder();
+    const runs = [
+      {
+        run_id: 'r2',
+        run_name: 'B',
+        started_at: '2026-02-01T00:00:00.000Z',
+        run_total: 10,
+        run_passed: 8,
+        run_flaky: 1,
+        run_failed: 1,
+      },
+      {
+        run_id: 'r1',
+        run_name: 'A',
+        started_at: '2026-01-01T00:00:00.000Z',
+        run_total: 10,
+        run_passed: 6,
+        run_flaky: 0,
+        run_failed: 4,
+      },
+    ];
+    const table = build('trends', { runs }, ['trends']);
+    expect(table?.columns).toEqual([
+      'run_name',
+      'started_at',
+      'total',
+      'passed',
+      'failed',
+      'pass_rate',
+      'delta',
+    ]);
+    // Sorted by started_at: A first (60%), then B (90%, +30%).
+    expect(table?.rows[0]).toMatchObject({ run_name: 'A', pass_rate: 60, delta: '-' });
+    expect(table?.rows[1]).toMatchObject({ run_name: 'B', pass_rate: 90, delta: '+30%' });
+  });
+
+  test('builds a duration trend with signed deltas', async () => {
+    const build = await loadBuilder();
+    const runs = [
+      {
+        run_id: 'r2',
+        run_name: 'B',
+        started_at: '2026-02-01T00:00:00.000Z',
+        run_duration_ms: 5000,
+      },
+      {
+        run_id: 'r1',
+        run_name: 'A',
+        started_at: '2026-01-01T00:00:00.000Z',
+        run_duration_ms: 4000,
+      },
+    ];
+    const table = build('trends', { runs }, ['trends', 'duration']);
+    expect(table?.columns).toEqual(['run_name', 'started_at', 'duration_ms', 'delta']);
+    expect(table?.rows[0]).toMatchObject({ run_name: 'A', duration_ms: 4000, delta: '-' });
+    expect(table?.rows[1]).toMatchObject({
+      run_name: 'B',
+      duration_ms: 5000,
+      delta: expect.stringMatching(/^\+/),
+    });
+  });
+
+  test('aggregates per-run file rows into a cross-run summary', async () => {
+    const build = await loadBuilder();
+    const files = [
+      {
+        run_id: 'r1',
+        started_at: '2026-01-01T00:00:00.000Z',
+        file: 'a.spec.ts',
+        total: 10,
+        passed: 8,
+        flaky: 1,
+        failed: 1,
+        timed_out: 0,
+        interrupted: 0,
+        skipped: 0,
+      },
+      {
+        run_id: 'r2',
+        started_at: '2026-02-01T00:00:00.000Z',
+        file: 'a.spec.ts',
+        total: 10,
+        passed: 9,
+        flaky: 0,
+        failed: 1,
+        timed_out: 0,
+        interrupted: 0,
+        skipped: 0,
+      },
+      {
+        run_id: 'r1',
+        started_at: '2026-01-01T00:00:00.000Z',
+        file: 'b.spec.ts',
+        total: 5,
+        passed: 5,
+        flaky: 0,
+        failed: 0,
+        timed_out: 0,
+        interrupted: 0,
+        skipped: 0,
+      },
+    ];
+    const table = build('files', { files }, ['files']);
+    expect(table?.columns).toEqual([
+      'file',
+      'runs',
+      'total_tests',
+      'passed',
+      'flaky',
+      'failed',
+      'timed_out',
+      'interrupted',
+      'skipped',
+      'pass_rate',
+    ]);
+    // a.spec.ts has more total tests, so it sorts first.
+    expect(table?.rows[0]).toMatchObject({
+      file: 'a.spec.ts',
+      runs: 2,
+      total_tests: 20,
+      pass_rate: 90,
+    });
+    expect(table?.rows[1]).toMatchObject({
+      file: 'b.spec.ts',
+      runs: 1,
+      total_tests: 5,
+      pass_rate: 100,
+    });
+  });
+
+  test('applies the --file filter when aggregating files', async () => {
+    const build = await loadBuilder();
+    const files = [
+      {
+        run_id: 'r1',
+        started_at: '2026-01-01T00:00:00.000Z',
+        file: 'a.spec.ts',
+        total: 10,
+        passed: 10,
+        flaky: 0,
+        failed: 0,
+        timed_out: 0,
+        interrupted: 0,
+        skipped: 0,
+      },
+      {
+        run_id: 'r1',
+        started_at: '2026-01-01T00:00:00.000Z',
+        file: 'b.spec.ts',
+        total: 5,
+        passed: 5,
+        flaky: 0,
+        failed: 0,
+        timed_out: 0,
+        interrupted: 0,
+        skipped: 0,
+      },
+    ];
+    const table = build('files', { files }, ['files', '--file', 'a.spec.ts']);
+    expect(table?.rows).toHaveLength(1);
+    expect(table?.rows[0]).toMatchObject({ file: 'a.spec.ts' });
+  });
+
+  test('aggregates per-run test rows into a cross-run summary', async () => {
+    const build = await loadBuilder();
+    const tests = [
+      {
+        run_id: 'r1',
+        started_at: '2026-01-01T00:00:00.000Z',
+        suite: 'auth',
+        file: 'auth.spec.ts',
+        title: 'logs in',
+        project: 'api',
+        total: 2,
+        passed: 1,
+        flaky: 1,
+        failed: 0,
+        timed_out: 0,
+        interrupted: 0,
+        skipped: 0,
+        avg_duration_ms: 100,
+      },
+      {
+        run_id: 'r2',
+        started_at: '2026-02-01T00:00:00.000Z',
+        suite: 'auth',
+        file: 'auth.spec.ts',
+        title: 'logs in',
+        project: 'api',
+        total: 2,
+        passed: 2,
+        flaky: 0,
+        failed: 0,
+        timed_out: 0,
+        interrupted: 0,
+        skipped: 0,
+        avg_duration_ms: 300,
+      },
+    ];
+    const table = build('tests', { tests }, ['tests']);
+    expect(table?.columns).toContain('total_executions');
+    expect(table?.rows).toHaveLength(1);
+    expect(table?.rows[0]).toMatchObject({ title: 'logs in', runs: 2, total_executions: 4 });
+  });
+
+  test('returns null for unmapped subcommands', async () => {
+    const build = await loadBuilder();
+    expect(build('query', { runs: [] }, [])).toBeNull();
+  });
+});
+
+test.describe('Remote Analytics Commands', () => {
+  test.afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  /**
+   * Creates a temporary workspace with a remote-mode `.zen-config.json`.
+   *
+   * @returns {string} Path to the temporary workspace directory.
+   */
+  function makeRemoteWorkspace() {
+    const dir = mkdtempSync(join(tmpdir(), 'zen-remote-analytics-'));
+    mkdirSync(join(dir, 'zen-report'), { recursive: true });
+    writeFileSync(
+      join(dir, 'zen-report', '.zen-config.json'),
+      JSON.stringify({
+        outputDir: 'zen-report',
+        history: { mode: 'remote', serverUrl: 'https://zen.example.com' },
+      })
+    );
+    return dir;
+  }
+
+  test('renders flaky tests from the remote server without a local database', async () => {
+    const { handleHistory } = await import('../bin/commands/history.js');
+    vi.stubEnv('ZEN_SERVER_API_KEY', 'test-key');
+    const dir = makeRemoteWorkspace();
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          generated_at: '2026-02-01T00:00:00.000Z',
+          runs: [],
+          flaky: [
+            {
+              suite: 'checkout',
+              file: 'checkout.spec.ts',
+              title: 'charges card',
+              project: 'frontend',
+              failed_runs: 2,
+              passed_runs: 3,
+              recovered_by_retry: 1,
+              total_runs: 5,
+              last_flaky_at: '2026-01-15T00:00:00.000Z',
+              last_seen_at: '2026-02-01T00:00:00.000Z',
+            },
+          ],
+          regressions: [],
+          slowest: [],
+          files: [],
+          tests: [],
+        }),
+      }))
+    );
+
+    const spy = vi.spyOn(console, 'log');
+    try {
+      // openDuckDb is mocked to throw, so reaching the table proves the remote path
+      // never touched DuckDB or a local history.db.
+      await handleHistory(['flaky', '--remote'], dir);
+      const out = spy.mock.calls.map((c) => c.join(' ')).join('\n');
+      expect(out).toContain('charges card');
+      expect(out).toContain('checkout.spec.ts');
+    } finally {
+      spy.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('warns and falls back to local history when the server lacks /api/v1/history', async () => {
+    const { handleHistory } = await import('../bin/commands/history.js');
+    vi.stubEnv('ZEN_SERVER_API_KEY', 'test-key');
+    const dir = makeRemoteWorkspace();
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: false, status: 404, json: async () => ({}) }))
+    );
+
+    const warnSpy = vi.spyOn(console, 'warn');
+    try {
+      // No local history exists, so the fall-through surfaces the local "no runs" error.
+      await expect(handleHistory(['flaky', '--remote'], dir)).rejects.toThrow(
+        /No historic runs found/
+      );
+      const warned = warnSpy.mock.calls.map((c) => c.join(' ')).join('\n');
+      expect(warned).toContain('does not expose /api/v1/history analytics');
+    } finally {
+      warnSpy.mockRestore();
       rmSync(dir, { recursive: true, force: true });
     }
   });

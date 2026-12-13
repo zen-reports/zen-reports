@@ -17,6 +17,7 @@ Usage:
   npx zr history [--remote]             List historic runs (default 25; use --all, --limit <N>, --remote)
                                           [--project <ID>] [--window-size <N>] with --remote
   npx zr history runs                   Same as above
+  npx zr history projects [--remote]    List projects with recorded runs (run count, last run, status)
   npx zr history flaky                  Tests that failed in some runs and passed in others
   npx zr history regressions            Tests that passed in one run, failed in the next (latest regression per test)
   npx zr history files                  Per-spec-file summary across runs
@@ -48,6 +49,20 @@ History Display Options:
   --all                                 Show all records (bypass default 25 limit)
   --limit <N>                           Limit output to N records
   -e, --export [filename]               Export table dataset to RFC 4180 CSV file (defaults to <historyDir>/<name>.csv)
+
+Remote History Options (--remote: runs, report, projects, show, flaky, regressions, slow, trends, files, tests):
+  --server-url <URL>                    Remote server URL (overrides ZEN_SERVER_URL and Zen config)
+  --api-key <KEY>                       Remote API key (overrides ZEN_SERVER_API_KEY and Zen config)
+  --project-id <ID>                     Project binding for the API key (overrides ZEN_PROJECT_ID and Zen config)
+  --project <ID>                        Scope the query to a project ID (remote; discover IDs with "zr history projects --remote")
+  --execution-env <NAME>                Filter remote runs by execution environment
+  --test-env <NAME>                     Filter remote runs by test environment
+  --window-size <N>                     Number of recent runs to include in the query (remote)
+
+Notes:
+  - Analytics (flaky, regressions, slow, files, tests, trends) accept --remote to query the remote server's /api/v1/history aggregates; they fall back to local DuckDB history when --remote is omitted or the server lacks that endpoint. The "query" subcommand is local-only.
+  - files/tests --project matches the project NAME locally; remote --project matches the project ID.
+  - "zr history report --remote" against servers without /api/v1/history writes history.json with runs only (empty analytics sections).
 
 Summary Table Options:
   --limit <N>                           Limit table output to N rows

@@ -8,7 +8,7 @@ import {
   getReportOutputDir,
   loadZenConfig,
   readResolvedZenConfig,
-  resolveRemoteHistoryConfig,
+  resolveRemoteBrowseConfig,
 } from './common.js';
 
 const MIME_TYPES = {
@@ -97,7 +97,8 @@ export function handleShow(cwd = process.cwd()) {
   let historyNote = '';
 
   if (useRemote) {
-    const remoteConfig = resolveRemoteHistoryConfig(cwd, outputDir);
+    // Credential flags (--server-url/--api-key/--project-id) override env vars and Zen config.
+    const remoteConfig = resolveRemoteBrowseConfig(process.argv, cwd, outputDir);
     if (remoteConfig) {
       historyStore = new RemoteHistoryStore({
         ...remoteConfig,

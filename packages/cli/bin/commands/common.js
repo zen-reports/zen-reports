@@ -68,6 +68,46 @@ export function resolveRemoteHistoryConfig(cwd, historyDir = 'zen-report') {
 }
 
 /**
+ * Extracts the value that follows a known flag from a CLI argument list.
+ *
+ * @param {string[]} args - Raw CLI arguments.
+ * @param {string} flag - Flag name, e.g. `--project`.
+ * @returns {string | undefined} Flag value, or undefined when the flag is absent.
+ */
+export function getFlagValue(args, flag) {
+  const idx = args.indexOf(flag);
+  if (idx < 0) return undefined;
+  const val = args[idx + 1];
+  if (val === undefined || val.startsWith('-')) {
+    throw new Error(`Missing value for ${flag}`);
+  }
+  return val;
+}
+
+/**
+ * Resolves remote history credentials for remote browsing commands (`zr show --remote`,
+ * `zr history runs --remote`, `zr history report --remote`, `zr history projects --remote`).
+ * CLI flags take precedence over environment variables, which take precedence over the
+ * Zen config file — mirroring the resolution order of `zr history upload`.
+ *
+ * @param {string[]} args - Raw CLI arguments to scan for `--server-url`, `--api-key`, and `--project-id` values.
+ * @param {string} cwd - Current working directory.
+ * @param {string} [historyDir='zen-report'] - Output directory name used to resolve the Zen config.
+ * @returns {object | null} Remote history config when both serverUrl and apiKey resolve, else null.
+ */
+export function resolveRemoteBrowseConfig(args, cwd, historyDir = 'zen-report') {
+  const configRemote = resolveRemoteHistoryConfig(cwd, historyDir) || {};
+  const serverUrl =
+    getFlagValue(args, '--server-url') || process.env.ZEN_SERVER_URL || configRemote.serverUrl;
+  const apiKey =
+    getFlagValue(args, '--api-key') || process.env.ZEN_SERVER_API_KEY || configRemote.apiKey;
+  const projectId =
+    getFlagValue(args, '--project-id') || process.env.ZEN_PROJECT_ID || configRemote.projectId;
+  if (!serverUrl || !apiKey) return null;
+  return { mode: 'remote', serverUrl, apiKey, projectId };
+}
+
+/**
  * Checks SQLite history database file size and outputs proactive maintenance tips if size exceeds thresholds.
  *
  * @param {string} historyDir - Output directory name.

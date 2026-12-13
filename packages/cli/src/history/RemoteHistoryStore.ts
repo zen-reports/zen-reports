@@ -565,6 +565,55 @@ export class RemoteHistoryStore implements HistoryStore {
   }
 
   /**
+   * Fetches aggregated history analytics from the remote server's `/api/v1/history`
+   * endpoint — runs plus the flaky/regression/slowest/files/tests sections.
+   *
+   * Unlike `getHistoryData`, this method does not fall back to `/api/v1/runs` when the
+   * server lacks `/api/v1/history`; it returns `null` so callers can degrade gracefully
+   * (e.g. warn and query local history instead).
+   *
+   * @param windowSize - Maximum number of runs to aggregate (default: 50).
+   * @param projectIdOrFilters - Optional project ID string or filter options; projectId defaults to the store's configured projectId.
+   * @returns The aggregated history payload, or `null` when the server does not expose `/api/v1/history`.
+   */
+  async getHistoryAnalytics(
+    windowSize = 50,
+    projectIdOrFilters?: string | HistoryFilterOptions
+  ): Promise<HistoryData | null> {
+    const filters: HistoryFilterOptions =
+      typeof projectIdOrFilters === 'string'
+        ? { projectId: projectIdOrFilters }
+        : (projectIdOrFilters ?? {});
+    const effectiveProjectId = filters.projectId ?? this.projectId;
+    const params = new URLSearchParams({ windowSize: String(windowSize) });
+    if (effectiveProjectId) {
+      params.set('projectId', effectiveProjectId);
+    }
+    if (filters.executionEnvironment) {
+      params.set('executionEnvironment', filters.executionEnvironment);
+    }
+    if (filters.testEnvironment) {
+      params.set('testEnvironment', filters.testEnvironment);
+    }
+
+    const res = await fetch(`${this.serverUrl}/api/v1/history?${params.toString()}`, {
+      headers: this.getHeaders(),
+    });
+    if (res.ok) {
+      return (await res.json()) as HistoryData;
+    }
+    if (res.status === 400 || res.status === 403) {
+      const detail = await this.readErrorMessage(res);
+      throw new RemoteHistoryError(
+        res.status,
+        `Project scope error querying history analytics (${res.status}): ${detail}`
+      );
+    }
+    // Older servers do not expose /api/v1/history — signal the caller to degrade.
+    return null;
+  }
+
+  /**
    * Retrieves aggregated historical runs from the remote server, optionally scoped to a project
    * and/or execution/test environment.
    *

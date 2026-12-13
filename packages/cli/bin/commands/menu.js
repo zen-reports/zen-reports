@@ -2,7 +2,7 @@ import { existsSync } from 'fs';
 import { resolve } from 'path';
 import * as clack from '@clack/prompts';
 import pc from 'picocolors';
-import { resolveRemoteHistoryConfig } from './common.js';
+import { getReportOutputDir, resolveRemoteHistoryConfig } from './common.js';
 import { handleEnv } from './env.js';
 import { printHelp } from './help.js';
 import { handleHistory } from './history.js';
@@ -81,20 +81,67 @@ async function interactiveCleanMenu(cwd) {
 }
 
 /**
+ * Prompts the user to pick a project to scope a remote history query, listing
+ * projects from the remote server so the picker mirrors the dashboard selector.
+ *
+ * @param {string} cwd - Working directory.
+ * @param {string} historyDir - Report output directory name used to resolve the remote config.
+ * @returns {Promise<string | null>} Selected project ID ('' for all projects), or null when the user cancels.
+ */
+async function promptRemoteProject(cwd, historyDir) {
+  const remoteConfig = resolveRemoteHistoryConfig(cwd, historyDir);
+  if (!remoteConfig) return null;
+
+  const { RemoteHistoryStore } = await import('../../dist/index.js');
+  const remoteStore = new RemoteHistoryStore({ ...remoteConfig, outputDir: historyDir });
+  let projects = [];
+  try {
+    projects = await remoteStore.getProjects();
+  } catch {
+    /* proceed unscoped; handleHistory surfaces the real error */
+  } finally {
+    await remoteStore.close();
+  }
+
+  if (projects.length === 0) return '';
+
+  const choice = await clack.select({
+    message: `Scope remote history to a project: ${pc.dim('(Esc to go back)')}`,
+    options: [
+      {
+        value: '',
+        label: 'All projects',
+        hint: 'Query runs across every project visible to the API key',
+      },
+      ...projects.map((pr) => ({
+        value: pr.projectId,
+        label: pr.projectName || pr.projectId,
+        hint: `${pr.runCount} run(s) · last run ${pr.lastRunStatus}`,
+      })),
+    ],
+  });
+  if (clack.isCancel(choice)) return null;
+  return choice;
+}
+
+/**
  * Handles the interactive History submenu.
  *
  * @param {string} cwd - Working directory.
  * @returns {Promise<void>}
  */
 async function interactiveHistoryMenu(cwd) {
-  const hasRemote = Boolean(resolveRemoteHistoryConfig(cwd, 'zen-report'));
-  const hasLocal = existsSync(resolve(cwd, 'zen-report', 'history.db'));
+  const historyDir = getReportOutputDir();
+  const hasRemote = Boolean(resolveRemoteHistoryConfig(cwd, historyDir));
+  const hasLocal = existsSync(resolve(cwd, historyDir, 'history.db'));
   let useLocal = true;
 
   while (true) {
     const sourceLabel = useLocal ? 'Local' : 'Remote';
+    // Remote source only serves runs & report; analytics stay on local history.
+    const localOnly = useLocal ? '' : pc.dim(' — local source only');
     const action = await clack.select({
-      message: `History Options (${pc.cyan(`Source: ${sourceLabel}`)}): ${pc.dim('(Esc to go back)')}`,
+      message: `History Options (${pc.cyan(`Source: ${sourceLabel}`)}${useLocal ? '' : pc.dim(' — runs & report only')}): ${pc.dim('(Esc to go back)')}`,
       options: [
         ...(hasRemote && hasLocal
           ? [
@@ -102,30 +149,50 @@ async function interactiveHistoryMenu(cwd) {
                 value: 'toggle-source',
                 label: 'Switch Source',
                 hint: useLocal
-                  ? 'Currently Local — switch to Remote'
+                  ? 'Currently Local — switch to Remote (remote serves runs & report)'
                   : 'Currently Remote — switch to Local',
               },
             ]
           : []),
-        { value: 'runs', label: 'Runs', hint: 'Show historic test runs' },
+        {
+          value: 'runs',
+          label: 'Runs',
+          hint: useLocal
+            ? 'Show historic test runs'
+            : 'Show historic test runs from the remote server',
+        },
         {
           value: 'flaky',
           label: 'Flaky Tests',
-          hint: 'Tests that passed in some runs and failed in others',
+          hint: `Tests that passed in some runs and failed in others${localOnly}`,
         },
         {
           value: 'regressions',
           label: 'Regressions',
-          hint: 'Tests that passed previously and failed in latest',
+          hint: `Tests that passed previously and failed in latest${localOnly}`,
         },
-        { value: 'slow', label: 'Slow Tests', hint: 'Top slowest test executions across runs' },
-        { value: 'files', label: 'Spec Files', hint: 'Cross-run metrics grouped by spec file' },
-        { value: 'tests', label: 'Tests', hint: 'Cross-run metrics per test case' },
-        { value: 'trends', label: 'Trends', hint: 'Pass rate and duration trends over time' },
+        {
+          value: 'slow',
+          label: 'Slow Tests',
+          hint: `Top slowest test executions across runs${localOnly}`,
+        },
+        {
+          value: 'files',
+          label: 'Spec Files',
+          hint: `Cross-run metrics grouped by spec file${localOnly}`,
+        },
+        { value: 'tests', label: 'Tests', hint: `Cross-run metrics per test case${localOnly}` },
+        {
+          value: 'trends',
+          label: 'Trends',
+          hint: `Pass rate and duration trends over time${localOnly}`,
+        },
         {
           value: 'report',
           label: 'Generate Report',
-          hint: 'Build aggregate history.json for report viewer',
+          hint: useLocal
+            ? 'Build aggregate history.json for report viewer'
+            : 'Build history.json from the remote server',
         },
         {
           value: 'upload',
@@ -162,7 +229,16 @@ async function interactiveHistoryMenu(cwd) {
         useLocal = !useLocal;
         continue;
       } else if (action === 'runs') {
-        await handleHistory(['runs', '--interactive', ...(useLocal ? [] : ['--remote'])], cwd);
+        if (useLocal) {
+          await handleHistory(['runs', '--interactive'], cwd);
+        } else {
+          const projectId = await promptRemoteProject(cwd, historyDir);
+          if (projectId === null) continue;
+          await handleHistory(
+            ['runs', '--interactive', '--remote', ...(projectId ? ['--project', projectId] : [])],
+            cwd
+          );
+        }
       } else if (action === 'upload') {
         await handleHistory(['upload'], cwd);
       } else if (action === 'flaky') {
@@ -210,9 +286,19 @@ async function interactiveHistoryMenu(cwd) {
 
         await handleHistory(['trends', trendType, '--interactive'], cwd);
       } else if (action === 'report') {
+        let reportArgs = ['report'];
+        if (!useLocal) {
+          const projectId = await promptRemoteProject(cwd, historyDir);
+          if (projectId === null) continue;
+          reportArgs = ['report', '--remote', ...(projectId ? ['--project', projectId] : [])];
+        }
         const s = clack.spinner();
-        s.start('Generating history report (history.json)...');
-        await handleHistory(['report'], cwd);
+        s.start(
+          useLocal
+            ? 'Generating history report (history.json)...'
+            : 'Generating history report from remote server (history.json)...'
+        );
+        await handleHistory(reportArgs, cwd);
         s.stop('History report generated successfully.');
       } else if (action === 'clean') {
         await interactiveCleanMenu(cwd);
