@@ -724,6 +724,11 @@ export function resolveConfig(
   let enableHistory: 'auto' | boolean = 'auto';
   let history: HistoryConfig | undefined = undefined;
 
+  // Shared advisory for local history without a stable project id: runs fall
+  // back to grouping by the resolved project name, so renaming the repository
+  // or package would split one project's history across two entries.
+  const projectIdAdvisory =
+    'Info: No stable project id is configured (set "history.projectId" or the ZEN_PROJECT_ID environment variable). Without one, local history groups runs by the resolved project name, so renaming the repository or package would split the history into a second project entry. Setting a project id is strongly recommended but not required.';
   if (rawConfig.history !== undefined) {
     const rawHistory = rawConfig.history;
     if (rawHistory === false) {
@@ -732,6 +737,9 @@ export function resolveConfig(
     } else if (rawHistory === true) {
       history = true;
       enableHistory = true;
+      if (!process.env.ZEN_PROJECT_ID?.trim()) {
+        configWarnings.push(projectIdAdvisory);
+      }
     } else if (
       typeof rawHistory === 'object' &&
       rawHistory !== null &&
@@ -745,6 +753,12 @@ export function resolveConfig(
       } else if (mode === 'local' || mode === undefined) {
         history = rawHistory as HistoryConfig;
         enableHistory = true;
+        const hasProjectId =
+          (typeof histObj.projectId === 'string' && histObj.projectId.trim().length > 0) ||
+          Boolean(process.env.ZEN_PROJECT_ID?.trim());
+        if (!hasProjectId) {
+          configWarnings.push(projectIdAdvisory);
+        }
       } else if (mode === 'remote') {
         const hasServerUrl =
           (typeof histObj.serverUrl === 'string' && histObj.serverUrl.trim().length > 0) ||

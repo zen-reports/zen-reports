@@ -339,6 +339,52 @@ test.describe('resolveConfig remote history validation', () => {
   });
 });
 
+test.describe('resolveConfig local history projectId advisory', () => {
+  test.afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  test('advises setting a project id for local history mode without one', () => {
+    vi.stubEnv('ZEN_PROJECT_ID', '');
+    const cfg = resolveConfig({ history: { mode: 'local' } }, process.cwd());
+    expect(
+      (cfg.configWarnings ?? []).some((w) => w.includes('strongly recommended but not required'))
+    ).toBe(true);
+  });
+
+  test('does not advise when history.projectId is configured', () => {
+    vi.stubEnv('ZEN_PROJECT_ID', '');
+    const cfg = resolveConfig({ history: { mode: 'local', projectId: 'zen-core' } }, process.cwd());
+    expect(
+      (cfg.configWarnings ?? []).some((w) => w.includes('strongly recommended but not required'))
+    ).toBe(false);
+  });
+
+  test('does not advise when ZEN_PROJECT_ID is set in the environment', () => {
+    vi.stubEnv('ZEN_PROJECT_ID', 'env-project');
+    const cfg = resolveConfig({ history: { mode: 'local' } }, process.cwd());
+    expect(
+      (cfg.configWarnings ?? []).some((w) => w.includes('strongly recommended but not required'))
+    ).toBe(false);
+  });
+
+  test('advises for history: true without a project id', () => {
+    vi.stubEnv('ZEN_PROJECT_ID', '');
+    const cfg = resolveConfig({ history: true }, process.cwd());
+    expect(
+      (cfg.configWarnings ?? []).some((w) => w.includes('strongly recommended but not required'))
+    ).toBe(true);
+  });
+
+  test('does not advise when history is disabled', () => {
+    vi.stubEnv('ZEN_PROJECT_ID', '');
+    const cfg = resolveConfig({ history: false }, process.cwd());
+    expect(
+      (cfg.configWarnings ?? []).some((w) => w.includes('strongly recommended but not required'))
+    ).toBe(false);
+  });
+});
+
 test.describe('loadZenConfig discovery', () => {
   test('loads a TypeScript config default export', () => {
     const dir = makeTempDir('zen-config-ts');

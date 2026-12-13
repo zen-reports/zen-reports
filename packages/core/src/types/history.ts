@@ -132,10 +132,14 @@ export interface HistoryData {
 export interface LocalHistoryConfig {
   mode?: 'local';
   /**
-   * Explicit Project / Repo identifier used to group history runs.
+   * Explicit Project / Repo identifier used to group history runs and to scope local history
+   * queries. The runs list and every analytics section (flaky, slowest, regressions, spec files,
+   * tests, and trends) respect the project filter.
    *
-   * When omitted, runs are grouped by the resolved project name, so renaming the repository or
-   * package would split one project's history across two entries in the dashboard filter.
+   * Strongly recommended but not required. When omitted, runs are grouped by the resolved project
+   * name, so renaming the repository or package would split one project's history across two
+   * entries in the dashboard filter; the CLI prints an advisory recommending a project id when
+   * local history is enabled without one.
    */
   projectId?: string;
   /**

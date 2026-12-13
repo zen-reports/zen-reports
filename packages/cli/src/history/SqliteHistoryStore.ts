@@ -1025,8 +1025,8 @@ export class SqliteHistoryStore implements HistoryStore {
   /**
    * Generates aggregated historical data from the SQLite database.
    *
-   * @param windowSize - Maximum number of recent runs to return in the trend window.
-   * @param projectIdOrFilters - Optional project ID string or filter options.
+   * @param windowSize - Maximum number of recent runs in the shared window; the runs list and every analytics section (flaky, slowest, regressions, files, tests, project trends) are limited to it.
+   * @param projectIdOrFilters - Optional project ID string or filter options. All sections (runs, flaky, regressions, slowest, files, tests, project trends) are scoped to the matching runs.
    * @returns Aggregated history dataset.
    */
   async getHistoryData(
@@ -1060,6 +1060,8 @@ export class SqliteHistoryStore implements HistoryStore {
     }
 
     const whereSql = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
+    // The runs query and every analytics CTE below share this WHERE clause, so
+    // filtered insights never mix runs from other projects or environments.
 
     const runsStmt = this.db.prepare(`
       SELECT * FROM (
@@ -1150,9 +1152,10 @@ export class SqliteHistoryStore implements HistoryStore {
 
     const flakyStmt = this.db.prepare(`
       WITH recent_runs AS (
-        SELECT run_id, started_at
-        FROM history_runs
-        ORDER BY started_at DESC
+        SELECT r.run_id, r.started_at
+        FROM history_runs r
+        ${whereSql}
+        ORDER BY r.started_at DESC
         LIMIT ?
       )
       SELECT
@@ -1170,13 +1173,14 @@ export class SqliteHistoryStore implements HistoryStore {
       ORDER BY failed_runs DESC, passed_runs DESC
       LIMIT 100
     `);
-    const flaky = flakyStmt.all<HistoryFlakyRow>(windowSize) || [];
+    const flaky = flakyStmt.all<HistoryFlakyRow>(...whereParams, windowSize) || [];
 
     const slowestStmt = this.db.prepare(`
       WITH recent_runs AS (
-        SELECT run_id, started_at
-        FROM history_runs
-        ORDER BY started_at DESC
+        SELECT r.run_id, r.started_at
+        FROM history_runs r
+        ${whereSql}
+        ORDER BY r.started_at DESC
         LIMIT ?
       )
       SELECT
@@ -1214,13 +1218,14 @@ export class SqliteHistoryStore implements HistoryStore {
       ORDER BY avg(t.duration_ms) DESC
       LIMIT 20
     `);
-    const slowest = slowestStmt.all<HistorySlowRow>(windowSize) || [];
+    const slowest = slowestStmt.all<HistorySlowRow>(...whereParams, windowSize) || [];
 
     const regressionsStmt = this.db.prepare(`
       WITH recent_runs AS (
-        SELECT run_id, run_name, started_at
-        FROM history_runs
-        ORDER BY started_at DESC
+        SELECT r.run_id, r.run_name, r.started_at
+        FROM history_runs r
+        ${whereSql}
+        ORDER BY r.started_at DESC
         LIMIT ?
       ),
       run_tests AS (
@@ -1275,13 +1280,14 @@ export class SqliteHistoryStore implements HistoryStore {
       WHERE r.rn = 1
       ORDER BY l.started_at DESC
     `);
-    const regressions = regressionsStmt.all<HistoryRegressionRow>(windowSize) || [];
+    const regressions = regressionsStmt.all<HistoryRegressionRow>(...whereParams, windowSize) || [];
 
     const filesStmt = this.db.prepare(`
       WITH recent_runs AS (
-        SELECT run_id, started_at
-        FROM history_runs
-        ORDER BY started_at DESC
+        SELECT r.run_id, r.started_at
+        FROM history_runs r
+        ${whereSql}
+        ORDER BY r.started_at DESC
         LIMIT ?
       )
       SELECT
@@ -1301,13 +1307,14 @@ export class SqliteHistoryStore implements HistoryStore {
       GROUP BY t.run_id, r.started_at, t.file
       ORDER BY r.started_at ASC, t.file ASC
     `);
-    const files = filesStmt.all<HistoryFileRow>(windowSize) || [];
+    const files = filesStmt.all<HistoryFileRow>(...whereParams, windowSize) || [];
 
     const testsStmt = this.db.prepare(`
       WITH recent_runs AS (
-        SELECT run_id, started_at
-        FROM history_runs
-        ORDER BY started_at DESC
+        SELECT r.run_id, r.started_at
+        FROM history_runs r
+        ${whereSql}
+        ORDER BY r.started_at DESC
         LIMIT ?
       )
       SELECT
@@ -1331,13 +1338,14 @@ export class SqliteHistoryStore implements HistoryStore {
       GROUP BY t.run_id, r.started_at, t.suite, t.file, t.title, t.project
       ORDER BY r.started_at ASC, t.file ASC, t.title ASC
     `);
-    const tests = testsStmt.all<HistoryTestRow>(windowSize) || [];
+    const tests = testsStmt.all<HistoryTestRow>(...whereParams, windowSize) || [];
 
     const projectTrendsStmt = this.db.prepare(`
       WITH recent_runs AS (
-        SELECT run_id, started_at
-        FROM history_runs
-        ORDER BY started_at DESC
+        SELECT r.run_id, r.started_at
+        FROM history_runs r
+        ${whereSql}
+        ORDER BY r.started_at DESC
         LIMIT ?
       )
       SELECT
@@ -1351,7 +1359,7 @@ export class SqliteHistoryStore implements HistoryStore {
       GROUP BY t.run_id, r.started_at, t.project
       ORDER BY r.started_at ASC
     `);
-    const projectDurationsRows = projectTrendsStmt.all(windowSize) as {
+    const projectDurationsRows = projectTrendsStmt.all(...whereParams, windowSize) as {
       run_id: string;
       project: string;
       duration_sec: number;

@@ -587,6 +587,125 @@ test.describe('SqliteHistoryStore Tests', () => {
 
     await store.close();
   });
+
+  test('scopes every analytics section by the projectId filter', async () => {
+    const dbPath = path.join(makeTempDir('sqlite-scoped-'), 'history.db');
+    const store = new SqliteHistoryStore({ dbPath });
+    await store.init();
+
+    // Project A: a retry-recovered flaky test, a slow test, and a pass-to-fail
+    // regression spread across two runs.
+    await store.saveRun({
+      startTime: '2026-11-01T10:00:00.000Z',
+      testRunName: 'A run 1',
+      projectId: 'proj-a',
+      projectName: 'Project A',
+      outputDir: path.dirname(dbPath),
+      summary: createSummary({
+        startTime: '2026-11-01T10:00:00.000Z',
+        endTime: '2026-11-01T10:01:00.000Z',
+      }),
+      endedAt: '2026-11-01T10:01:00.000Z',
+      testCases: [
+        createTestCase({ title: 'flaky-a', fileName: 'a.spec.ts', attempts: 2 }),
+        createTestCase({ title: 'slow-a', fileName: 'a.spec.ts', duration: 5000 }),
+        createTestCase({ title: 'reg-a', fileName: 'a.spec.ts' }),
+      ],
+    });
+    await store.saveRun({
+      startTime: '2026-11-02T10:00:00.000Z',
+      testRunName: 'A run 2',
+      projectId: 'proj-a',
+      projectName: 'Project A',
+      outputDir: path.dirname(dbPath),
+      summary: createSummary({
+        startTime: '2026-11-02T10:00:00.000Z',
+        endTime: '2026-11-02T10:01:00.000Z',
+      }),
+      endedAt: '2026-11-02T10:01:00.000Z',
+      testCases: [
+        createTestCase({ title: 'slow-a', fileName: 'a.spec.ts', duration: 6000 }),
+        createTestCase({ title: 'reg-a', fileName: 'a.spec.ts', status: 'failed' }),
+      ],
+    });
+
+    // Project B mirrors the pattern with distinct fixtures.
+    await store.saveRun({
+      startTime: '2026-11-01T12:00:00.000Z',
+      testRunName: 'B run 1',
+      projectId: 'proj-b',
+      projectName: 'Project B',
+      outputDir: path.dirname(dbPath),
+      summary: createSummary({
+        startTime: '2026-11-01T12:00:00.000Z',
+        endTime: '2026-11-01T12:01:00.000Z',
+      }),
+      endedAt: '2026-11-01T12:01:00.000Z',
+      testCases: [
+        createTestCase({
+          title: 'flaky-b',
+          fileName: 'b.spec.ts',
+          project: 'firefox',
+          attempts: 2,
+        }),
+        createTestCase({
+          title: 'slow-b',
+          fileName: 'b.spec.ts',
+          project: 'firefox',
+          duration: 4000,
+        }),
+        createTestCase({ title: 'reg-b', fileName: 'b.spec.ts', project: 'firefox' }),
+      ],
+    });
+    await store.saveRun({
+      startTime: '2026-11-02T12:00:00.000Z',
+      testRunName: 'B run 2',
+      projectId: 'proj-b',
+      projectName: 'Project B',
+      outputDir: path.dirname(dbPath),
+      summary: createSummary({
+        startTime: '2026-11-02T12:00:00.000Z',
+        endTime: '2026-11-02T12:01:00.000Z',
+      }),
+      endedAt: '2026-11-02T12:01:00.000Z',
+      testCases: [
+        createTestCase({
+          title: 'slow-b',
+          fileName: 'b.spec.ts',
+          project: 'firefox',
+          duration: 4000,
+        }),
+        createTestCase({
+          title: 'reg-b',
+          fileName: 'b.spec.ts',
+          project: 'firefox',
+          status: 'failed',
+        }),
+      ],
+    });
+
+    // Sanity check: unscoped analytics mix both projects.
+    const unscoped = await store.getHistoryData(10);
+    expect(unscoped.flaky.map((row) => row.title)).toEqual(
+      expect.arrayContaining(['flaky-a', 'flaky-b'])
+    );
+    expect(unscoped.project_trends?.map((row) => row.project)).toContain('firefox');
+    expect(unscoped.slowest.map((row) => row.title)).toContain('slow-b');
+
+    // Every section is scoped to proj-a, matching the remote history endpoint.
+    const scoped = await store.getHistoryData(10, { projectId: 'proj-a' });
+    expect(scoped.runs.map((run) => run.run_name)).toEqual(['A run 1', 'A run 2']);
+    expect(scoped.flaky.map((row) => row.title)).toContain('flaky-a');
+    expect(scoped.flaky.map((row) => row.title)).not.toContain('flaky-b');
+    expect(scoped.slowest.map((row) => row.title)).toContain('slow-a');
+    expect(scoped.slowest.map((row) => row.title)).not.toContain('slow-b');
+    expect(scoped.regressions.map((row) => row.title)).toEqual(['reg-a']);
+    expect(scoped.files?.every((row) => row.file === 'a.spec.ts')).toBe(true);
+    expect(scoped.tests?.every((row) => row.file === 'a.spec.ts')).toBe(true);
+    expect(scoped.project_trends?.every((row) => row.project === 'chromium')).toBe(true);
+
+    await store.close();
+  });
 });
 
 test.describe('SqliteHistoryStore getProjects', () => {
