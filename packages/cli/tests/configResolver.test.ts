@@ -70,6 +70,7 @@ async function seedRun(dbPath: string, testRunName: string, startTime: string): 
       rawTestRunName: 'Seed Run #{N}',
       executorName: 'seed',
       executorEmail: 'seed@example.com',
+      projectId: 'seed',
       projectName: 'seed',
       outputDir: path.dirname(dbPath),
       summary,
@@ -337,6 +338,36 @@ test.describe('resolveConfig remote history validation', () => {
       false
     );
   });
+
+  test('advises setting an explicit projectId for remote history mode without one', () => {
+    vi.stubEnv('ZEN_PROJECT_ID', '');
+    const withoutId = resolveConfig(
+      { history: { mode: 'remote', serverUrl: 'https://zen.example.com', apiKey: 'k' } },
+      process.cwd()
+    );
+    expect(
+      (withoutId.configWarnings ?? []).some((w) =>
+        w.includes('Remote history will derive a project id from the project name')
+      )
+    ).toBe(true);
+
+    const withId = resolveConfig(
+      {
+        history: {
+          mode: 'remote',
+          serverUrl: 'https://zen.example.com',
+          apiKey: 'k',
+          projectId: 'my-proj',
+        },
+      },
+      process.cwd()
+    );
+    expect(
+      (withId.configWarnings ?? []).some((w) =>
+        w.includes('Remote history will derive a project id from the project name')
+      )
+    ).toBe(false);
+  });
 });
 
 test.describe('resolveConfig local history projectId advisory', () => {
@@ -348,7 +379,9 @@ test.describe('resolveConfig local history projectId advisory', () => {
     vi.stubEnv('ZEN_PROJECT_ID', '');
     const cfg = resolveConfig({ history: { mode: 'local' } }, process.cwd());
     expect(
-      (cfg.configWarnings ?? []).some((w) => w.includes('strongly recommended but not required'))
+      (cfg.configWarnings ?? []).some((w) =>
+        w.includes('A deterministic project id will be derived from the project name')
+      )
     ).toBe(true);
   });
 
@@ -356,7 +389,9 @@ test.describe('resolveConfig local history projectId advisory', () => {
     vi.stubEnv('ZEN_PROJECT_ID', '');
     const cfg = resolveConfig({ history: { mode: 'local', projectId: 'zen-core' } }, process.cwd());
     expect(
-      (cfg.configWarnings ?? []).some((w) => w.includes('strongly recommended but not required'))
+      (cfg.configWarnings ?? []).some((w) =>
+        w.includes('A deterministic project id will be derived from the project name')
+      )
     ).toBe(false);
   });
 
@@ -364,7 +399,9 @@ test.describe('resolveConfig local history projectId advisory', () => {
     vi.stubEnv('ZEN_PROJECT_ID', 'env-project');
     const cfg = resolveConfig({ history: { mode: 'local' } }, process.cwd());
     expect(
-      (cfg.configWarnings ?? []).some((w) => w.includes('strongly recommended but not required'))
+      (cfg.configWarnings ?? []).some((w) =>
+        w.includes('A deterministic project id will be derived from the project name')
+      )
     ).toBe(false);
   });
 
@@ -372,7 +409,9 @@ test.describe('resolveConfig local history projectId advisory', () => {
     vi.stubEnv('ZEN_PROJECT_ID', '');
     const cfg = resolveConfig({ history: true }, process.cwd());
     expect(
-      (cfg.configWarnings ?? []).some((w) => w.includes('strongly recommended but not required'))
+      (cfg.configWarnings ?? []).some((w) =>
+        w.includes('A deterministic project id will be derived from the project name')
+      )
     ).toBe(true);
   });
 
@@ -380,7 +419,9 @@ test.describe('resolveConfig local history projectId advisory', () => {
     vi.stubEnv('ZEN_PROJECT_ID', '');
     const cfg = resolveConfig({ history: false }, process.cwd());
     expect(
-      (cfg.configWarnings ?? []).some((w) => w.includes('strongly recommended but not required'))
+      (cfg.configWarnings ?? []).some((w) =>
+        w.includes('A deterministic project id will be derived from the project name')
+      )
     ).toBe(false);
   });
 });

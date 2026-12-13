@@ -870,6 +870,7 @@ export async function setupHistorySource(conn, historyDir, cwd = process.cwd()) 
         r.run_name,
         r.executor_name,
         r.executor_email,
+        r.project_id,
         r.project_name,
         r.started_at,
         r.ended_at,
@@ -914,7 +915,15 @@ export async function setupHistorySource(conn, historyDir, cwd = process.cwd()) 
   } else {
     const escapedGlob = runsGlob.replace(/'/g, "''");
     await conn.run(
-      `CREATE OR REPLACE VIEW history_src AS SELECT * FROM read_json('${escapedGlob}', format='newline_delimited', union_by_name=true)`
+      `CREATE OR REPLACE VIEW history_src_raw AS SELECT * FROM read_json('${escapedGlob}', format='newline_delimited', union_by_name=true)`
+    );
+    const colsReader = await conn.runAndReadAll('DESCRIBE history_src_raw');
+    const colNames = new Set(colsReader.getRowObjects().map((c) => String(c.column_name)));
+    const extraProjectId = colNames.has('project_id')
+      ? ''
+      : ', CAST(NULL AS VARCHAR) AS project_id';
+    await conn.run(
+      `CREATE OR REPLACE VIEW history_src AS SELECT *${extraProjectId} FROM history_src_raw`
     );
     return { isSqlite: false, target: runsGlob };
   }
@@ -967,6 +976,24 @@ export async function runQuery(conn, sql, params) {
   });
 
   return { columns, rows };
+}
+
+/**
+ * Scopes a `history_src` DuckDB query to a specific `project_id` when provided.
+ *
+ * @param {string} sql - Base SQL query referencing `history_src`.
+ * @param {string | undefined} projectId - Optional project identifier filter.
+ * @returns {{ sql: string, params: unknown[] }} Scoped SQL and bound parameters.
+ */
+export function scopeHistorySql(sql, projectId) {
+  if (!projectId) return { sql, params: [] };
+  return {
+    sql: sql.replace(
+      /\bFROM history_src\b/g,
+      'FROM (SELECT * FROM history_src WHERE project_id = ?) AS history_src'
+    ),
+    params: [projectId],
+  };
 }
 
 export const SRC = 'history_src';
@@ -1071,7 +1098,8 @@ const FILES_SUMMARY_SELECT = `SELECT file, count(DISTINCT run_id) AS runs, count
  *
  * @param {string} baseSql - Base select query ending before GROUP BY.
  * @param {object} [filters={}] - Filter options.
- * @param {string} [filters.project] - Exact project name filter.
+ * @param {string} [filters.projectId] - Exact project identifier filter.
+ * @param {string} [filters.projectName] - Exact runner project name filter.
  * @param {string} [filters.file] - Exact spec file path filter.
  * @param {string} [filters.runId] - Exact run id filter.
  * @returns {{ sql: string, params: unknown[] }} Filtered query and bound parameters.
@@ -1080,9 +1108,14 @@ function appendSummaryFilters(baseSql, filters = {}) {
   const clauses = [];
   const params = [];
 
-  if (filters.project !== undefined) {
+  if (filters.projectId !== undefined) {
+    clauses.push('project_id = ?');
+    params.push(filters.projectId);
+  }
+
+  if (filters.projectName !== undefined) {
     clauses.push('project = ?');
-    params.push(filters.project);
+    params.push(filters.projectName);
   }
 
   if (filters.file !== undefined) {
@@ -1104,7 +1137,8 @@ function appendSummaryFilters(baseSql, filters = {}) {
  * Builds the per-spec-file cross-run summary query with optional filters.
  *
  * @param {object} [filters={}] - Filter options.
- * @param {string} [filters.project] - Exact project name filter.
+ * @param {string} [filters.projectId] - Exact project identifier filter.
+ * @param {string} [filters.projectName] - Exact runner project name filter.
  * @param {string} [filters.file] - Exact spec file path filter.
  * @param {string} [filters.runId] - Exact run id filter.
  * @returns {{ sql: string, params: unknown[] }} Query and bound parameters.
@@ -1120,7 +1154,8 @@ const TESTS_SUMMARY_SELECT = `SELECT suite, file, title, project, count(DISTINCT
  * Builds the per-test cross-run summary query with optional filters.
  *
  * @param {object} [filters={}] - Filter options.
- * @param {string} [filters.project] - Exact project name filter.
+ * @param {string} [filters.projectId] - Exact project identifier filter.
+ * @param {string} [filters.projectName] - Exact runner project name filter.
  * @param {string} [filters.file] - Exact spec file path filter.
  * @param {string} [filters.runId] - Exact run id filter.
  * @returns {{ sql: string, params: unknown[] }} Query and bound parameters.

@@ -87,7 +87,7 @@ const remoteHistory: RemoteHistoryConfig = {
 ```ts
 history: {
   mode: 'local', // optional; local is the default
-  projectId: 'frontend-e2e', // optional; stable grouping key for the dashboard project filter and local analytics scoping
+  projectId: 'frontend-e2e', // optional; derived deterministically from projectName when unset
   dbFilename: 'history.db', // optional; SQLite database filename inside <outputDir>; default 'history.db'
   maxRuns: 1000, // optional; retention: max runs kept in database (0 = unlimited); default 1000
   windowSize: 50, // optional; max runs embedded into the static HTML report; default 50
@@ -118,7 +118,7 @@ history: {
 > **Warning — hard-coding `runId` overwrites earlier runs.** The server upserts on `runId`, so reusing the _same_ constant for different executions replaces the earlier run's row and its attachment records in remote history — only the latest run remains. CI run ids (`GITHUB_RUN_ID`, `ZEN_REPORTER_RUN_ID`, or an explicit `runId` config) are slugified and used as a _prefix_; the slugified run name and shard suffix are always appended, so different suites or shards within one CI run stay distinct runs. A fixed value such as `ZEN_REPORTER_RUN_ID=nightly-e2e` therefore deliberately produces a rolling "latest run only" record per suite/environment. To keep full history, leave `runId` unset so the deterministic timestamped ID is used.
 > `projectId` works the same way in both engines: the config value falls back to `process.env.ZEN_PROJECT_ID`.
 >
-> **Why set it for local history?** Local runs are grouped by the resolved project _name_ when no `projectId` is configured, so renaming the repository or the `name` field in `package.json` splits one project's history across two entries in the dashboard filter — old runs keep the old key and nothing merges them retroactively. Setting an explicit `projectId` (or exporting `ZEN_PROJECT_ID`) gives the project a stable key that survives a rename. Leave it unset for zero-config use, where grouping by name is the intended behaviour. A configured `projectId` also scopes local analytics (flaky, slowest, regressions, spec files, tests, and trends) to that project; when local history is enabled without one, the CLI prints an advisory recommending it (strongly recommended, but not required).
+> **Why set it for local history?** When no `projectId` is configured, a deterministic `projectId` is derived from the resolved project _name_ (slugified). Renaming the repository or the `name` field in `package.json` would derive a new `projectId` and split one project's history across two entries in the dashboard filter. Setting an explicit `projectId` (or exporting `ZEN_PROJECT_ID`) gives the project a stable key that survives a rename. A `projectId` also scopes local analytics (flaky, slowest, regressions, spec files, tests, and trends) to that project; when local history is enabled without an explicit one, the CLI prints an advisory recommending it.
 > `apiKey` is required for remote mode — without it, ingestion requests carry no `Authorization` header and are rejected by the server. Both ingestion and the CLI browsing commands (`zr show --remote`, `zr history report --remote`, `zr history runs --remote`, `zr history upload`) resolve it from the config value or the `ZEN_SERVER_API_KEY` environment variable.
 
 **Disabled**:

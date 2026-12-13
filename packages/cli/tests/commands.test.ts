@@ -346,14 +346,15 @@ test.describe('History Files/Tests Summary SQL Builders', () => {
     expect(base.sql).not.toContain('project = ?');
 
     const filtered = buildFilesSummarySql({
-      project: 'chromium',
+      projectId: 'proj-1',
+      projectName: 'chromium',
       file: 'a.spec.js',
       runId: 'run-1',
     });
     expect(filtered.sql).toContain(
-      "WHERE file IS NOT NULL AND file != '' AND project = ? AND file = ? AND run_id = ?"
+      "WHERE file IS NOT NULL AND file != '' AND project_id = ? AND project = ? AND file = ? AND run_id = ?"
     );
-    expect(filtered.params).toEqual(['chromium', 'a.spec.js', 'run-1']);
+    expect(filtered.params).toEqual(['proj-1', 'chromium', 'a.spec.js', 'run-1']);
   });
 
   test('buildTestsSummarySql excludes skipped tests from average duration and supports filters', async () => {
@@ -371,7 +372,7 @@ test.describe('History Files/Tests Summary SQL Builders', () => {
       'GROUP BY suite, file, title, project ORDER BY total_executions DESC'
     );
 
-    const filtered = buildTestsSummarySql({ project: 'chromium' });
+    const filtered = buildTestsSummarySql({ projectName: 'chromium' });
     expect(filtered.sql).toContain("WHERE title IS NOT NULL AND title != '' AND project = ?");
     expect(filtered.params).toEqual(['chromium']);
   });
@@ -1298,6 +1299,149 @@ test.describe('Remote Analytics Commands', () => {
       expect(warned).toContain('does not expose /api/v1/history analytics');
     } finally {
       warnSpy.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+test.describe('Local DuckDB --project Scoping', () => {
+  test('scopes RUNS_SQL and buildFilesSummarySql by project_id in SQLite mode', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'zen-duckdb-project-'));
+    try {
+      const { SqliteHistoryStore } = await import('../src/history/SqliteHistoryStore.js');
+      const dbPath = join(dir, 'history.db');
+      const store = new SqliteHistoryStore({ dbPath, autoMigrate: false });
+      await store.init();
+      await store.saveRun({
+        startTime: '2026-11-01T10:00:00.000Z',
+        testRunName: 'Alpha Run',
+        projectId: 'alpha-id',
+        projectName: 'Alpha',
+        outputDir: dir,
+        summary: {
+          startTime: '2026-11-01T10:00:00.000Z',
+          endTime: '2026-11-01T10:01:00.000Z',
+          duration: 1000,
+          total: 1,
+          passed: 1,
+          flaky: 0,
+          failed: 0,
+          skipped: 0,
+          timedOut: 0,
+          interrupted: 0,
+          workers: 1,
+          numberOfProjects: 1,
+        },
+        endedAt: '2026-11-01T10:01:00.000Z',
+        testCases: [
+          {
+            title: 'alpha test',
+            parent: 'Alpha',
+            fileName: 'alpha.spec.ts',
+            project: 'chromium',
+            status: 'passed',
+            duration: 100,
+            annotations: [],
+            attachments: [],
+            steps: [],
+            attempts: 1,
+          },
+        ],
+      });
+      await store.saveRun({
+        startTime: '2026-11-01T11:00:00.000Z',
+        testRunName: 'Beta Run',
+        projectId: 'beta-id',
+        projectName: 'Beta',
+        outputDir: dir,
+        summary: {
+          startTime: '2026-11-01T11:00:00.000Z',
+          endTime: '2026-11-01T11:01:00.000Z',
+          duration: 1000,
+          total: 1,
+          passed: 1,
+          flaky: 0,
+          failed: 0,
+          skipped: 0,
+          timedOut: 0,
+          interrupted: 0,
+          workers: 1,
+          numberOfProjects: 1,
+        },
+        endedAt: '2026-11-01T11:01:00.000Z',
+        testCases: [
+          {
+            title: 'beta test',
+            parent: 'Beta',
+            fileName: 'beta.spec.ts',
+            project: 'chromium',
+            status: 'passed',
+            duration: 100,
+            annotations: [],
+            attachments: [],
+            steps: [],
+            attempts: 1,
+          },
+        ],
+      });
+      await store.close();
+
+      const {
+        openDuckDb,
+        setupHistorySource,
+        scopeHistorySql,
+        RUNS_SQL,
+        buildFilesSummarySql,
+        runQuery,
+      } = await vi.importActual<typeof import('../bin/commands/common.js')>(
+        '../bin/commands/common.js'
+      );
+      const conn = await openDuckDb();
+      await setupHistorySource(conn, '.', dir);
+      const scopedRuns = scopeHistorySql(RUNS_SQL, 'alpha-id');
+      const runs = await runQuery(conn, scopedRuns.sql, scopedRuns.params);
+      expect(runs.rows).toHaveLength(1);
+      expect(runs.rows[0].run_name).toBe('Alpha Run');
+
+      const filesQuery = buildFilesSummarySql({ projectId: 'beta-id' });
+      const files = await runQuery(conn, filesQuery.sql, filesQuery.params);
+      expect(files.rows).toHaveLength(1);
+      expect(files.rows[0].file).toBe('beta.spec.ts');
+
+      // Also verify legacy JSONL mode without project_id does not throw Binder Error
+      const jsonlDir = mkdtempSync(join(tmpdir(), 'zen-duckdb-jsonl-'));
+      try {
+        mkdirSync(join(jsonlDir, 'runs'), { recursive: true });
+        writeFileSync(
+          join(jsonlDir, 'runs', 'r1.jsonl'),
+          JSON.stringify({
+            run_id: 'r1',
+            run_name: 'Legacy JSONL',
+            executor_name: 'dev',
+            executor_email: 'dev@example.com',
+            git_branch: 'main',
+            run_workers: 1,
+            started_at: '2026-11-01T10:00:00.000Z',
+            run_duration_ms: 100,
+            run_total: 1,
+            run_passed: 1,
+            run_flaky: 0,
+            run_failed: 0,
+            run_skipped: 0,
+            run_timed_out: 0,
+            run_interrupted: 0,
+            file: 'a.spec.ts',
+            title: 'test',
+            status: 'passed',
+          }) + '\n'
+        );
+        await setupHistorySource(conn, '.', jsonlDir);
+        const jsonlRuns = await runQuery(conn, scopedRuns.sql, scopedRuns.params);
+        expect(jsonlRuns.rows).toHaveLength(0);
+      } finally {
+        rmSync(jsonlDir, { recursive: true, force: true });
+      }
+    } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });

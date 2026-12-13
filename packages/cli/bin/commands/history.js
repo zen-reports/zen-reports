@@ -20,6 +20,7 @@ import {
   resolveRemoteBrowseConfig,
   runQuery,
   RUNS_SQL,
+  scopeHistorySql,
   setupHistorySource,
   SLOW_SQL,
   SRC,
@@ -166,7 +167,8 @@ export function parseRemoteQueryOptions(args) {
  */
 function parseDatasetFilters(args) {
   return {
-    project: getFlagValue(args, '--project'),
+    projectId: getFlagValue(args, '--project'),
+    projectName: getFlagValue(args, '--project-name'),
     file: getFlagValue(args, '--file'),
     runId: getFlagValue(args, '--run-id'),
   };
@@ -612,7 +614,16 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
       autoMigrate: false,
     });
     try {
-      const historyData = await store.getHistoryData();
+      const projectId = getFlagValue(subArgs, '--project');
+      const executionEnvironment = getFlagValue(subArgs, '--execution-env');
+      const testEnvironment = getFlagValue(subArgs, '--test-env');
+      const rawWindowSize = getFlagValue(subArgs, '--window-size');
+      const windowSize = rawWindowSize ? Number(rawWindowSize) : undefined;
+      const historyData = await store.getHistoryData(windowSize, {
+        projectId,
+        executionEnvironment,
+        testEnvironment,
+      });
       syncHistoryArtifacts(historyData, historyDir, cwd);
       return;
     } finally {
@@ -1341,8 +1352,9 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
   try {
     switch (sub) {
       case 'runs': {
+        const scopedRuns = scopeHistorySql(RUNS_SQL, getFlagValue(subArgs, '--project'));
         await handleDataset(
-          await runQuery(conn, RUNS_SQL),
+          await runQuery(conn, scopedRuns.sql, scopedRuns.params),
           'No historic test runs found.',
           'runs',
           {
@@ -1354,9 +1366,10 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
         break;
       }
 
-      case 'flaky':
+      case 'flaky': {
+        const scopedFlaky = scopeHistorySql(FLAKY_SQL, getFlagValue(subArgs, '--project'));
         await handleDataset(
-          await runQuery(conn, FLAKY_SQL),
+          await runQuery(conn, scopedFlaky.sql, scopedFlaky.params),
           'No flaky tests found.',
           'flaky tests',
           {
@@ -1366,15 +1379,21 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
           }
         );
         break;
+      }
 
-      case 'regressions':
+      case 'regressions': {
+        const scopedRegressions = scopeHistorySql(
+          REGRESSIONS_SQL,
+          getFlagValue(subArgs, '--project')
+        );
         await handleDataset(
-          await runQuery(conn, REGRESSIONS_SQL),
+          await runQuery(conn, scopedRegressions.sql, scopedRegressions.params),
           'No test regressions found.',
           'regressions',
           { all: isAllFlag, limit: explicitLimit, interactive: isInteractiveSession && !isExport }
         );
         break;
+      }
 
       case 'slow': {
         const rawLimit =
@@ -1384,7 +1403,8 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
               ? subArgs[1]
               : '10';
         const limit = Math.max(1, parseInt(rawLimit, 10) || 10);
-        const table = await runQuery(conn, SLOW_SQL, [limit]);
+        const scopedSlow = scopeHistorySql(SLOW_SQL, getFlagValue(subArgs, '--project'));
+        const table = await runQuery(conn, scopedSlow.sql, [...scopedSlow.params, limit]);
         await handleDataset(table, 'No slow tests found.', 'slow tests', {
           all: isAllFlag,
           limit,
@@ -1403,7 +1423,11 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
           );
         }
         if (trendMetric === 'duration') {
-          const queryRes = await runQuery(conn, DURATION_TREND_SQL);
+          const scopedDuration = scopeHistorySql(
+            DURATION_TREND_SQL,
+            getFlagValue(subArgs, '--project')
+          );
+          const queryRes = await runQuery(conn, scopedDuration.sql, scopedDuration.params);
           const transformedRows = (queryRes.rows || []).map((r) => {
             let deltaStr = '-';
             if (r.raw_delta !== null && r.raw_delta !== undefined) {
@@ -1432,8 +1456,9 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
             interactive: isInteractiveSession && !isExport,
           });
         } else {
+          const scopedTrend = scopeHistorySql(TREND_SQL, getFlagValue(subArgs, '--project'));
           await handleDataset(
-            await runQuery(conn, TREND_SQL),
+            await runQuery(conn, scopedTrend.sql, scopedTrend.params),
             'No trend data found.',
             'pass rate trend',
             {

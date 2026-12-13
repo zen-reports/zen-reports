@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { SqliteHistoryStore } from './history/SqliteHistoryStore';
 import { RemoteHistoryStore } from './history/RemoteHistoryStore';
-import { buildRunId } from './runHistory';
+import { buildRunId, deriveProjectId } from './runHistory';
 import type { HistoryConfig, ResultSummary, TestCase } from '@zen-reports/zen-core';
 
 export interface ShardConfig {
@@ -22,6 +22,8 @@ export interface WriteRunHistoryOptions {
   executorName?: string;
   executorEmail?: string;
   projectId?: string;
+  /** True when `projectId` was derived from `projectName` rather than explicitly configured. */
+  isDerivedProjectId?: boolean;
   projectName: string;
   /** Execution environment where the run was executed ('ci' or 'local'). */
   executionEnvironment?: string;
@@ -161,7 +163,7 @@ async function rehydratePendingRuns(
       const store = new SqliteHistoryStore({ dbPath, maxRuns, windowSize });
       let runId: string;
       try {
-        runId = await store.saveRun(pending);
+        runId = await store.saveRun(withResolvedProjectId(pending));
       } finally {
         await store.close();
       }
@@ -234,15 +236,25 @@ async function writeLocalHistory(
  * @returns The options with `projectId` resolved, unchanged when an id is already set.
  */
 function withResolvedProjectId(options: WriteRunHistoryOptions): WriteRunHistoryOptions {
-  if (options.projectId) return options;
+  const explicitId = options.projectId?.trim();
+  if (explicitId) return { ...options, projectId: explicitId };
   const history = options.historyConfig;
   const configuredId =
     typeof history === 'object' && history !== null && 'projectId' in history
-      ? history.projectId
+      ? history.projectId?.trim()
       : undefined;
+  const envId = process.env.ZEN_PROJECT_ID?.trim();
+  if (configuredId || envId) {
+    return {
+      ...options,
+      projectId: configuredId || envId,
+      isDerivedProjectId: false,
+    };
+  }
   return {
     ...options,
-    projectId: configuredId || process.env.ZEN_PROJECT_ID || undefined,
+    projectId: deriveProjectId(options.projectName),
+    isDerivedProjectId: true,
   };
 }
 

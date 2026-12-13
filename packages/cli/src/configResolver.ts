@@ -724,11 +724,11 @@ export function resolveConfig(
   let enableHistory: 'auto' | boolean = 'auto';
   let history: HistoryConfig | undefined = undefined;
 
-  // Shared advisory for local history without a stable project id: runs fall
-  // back to grouping by the resolved project name, so renaming the repository
-  // or package would split one project's history across two entries.
+  // Shared advisory for local history without an explicit project id: a deterministic
+  // id is derived from the project name, but setting an explicit id prevents history
+  // from splitting if the repository or package is renamed.
   const projectIdAdvisory =
-    'Info: No stable project id is configured (set "history.projectId" or the ZEN_PROJECT_ID environment variable). Without one, local history groups runs by the resolved project name, so renaming the repository or package would split the history into a second project entry. Setting a project id is strongly recommended but not required.';
+    'Info: No explicit project id is configured (set "history.projectId" or the ZEN_PROJECT_ID environment variable). A deterministic project id will be derived from the project name; setting an explicit project id is recommended so renaming the repository or package does not split history.';
   if (rawConfig.history !== undefined) {
     const rawHistory = rawConfig.history;
     if (rawHistory === false) {
@@ -772,6 +772,14 @@ export function resolveConfig(
           ) {
             configWarnings.push(
               'Remote history mode requires an API key: set "history.apiKey" in your config or the ZEN_SERVER_API_KEY environment variable; ingestion requests are rejected by the server without one.'
+            );
+          }
+          const hasRemoteProjectId =
+            (typeof histObj.projectId === 'string' && histObj.projectId.trim().length > 0) ||
+            Boolean(process.env.ZEN_PROJECT_ID?.trim());
+          if (!hasRemoteProjectId) {
+            configWarnings.push(
+              'Info: No explicit project id is configured (set "history.projectId" or the ZEN_PROJECT_ID environment variable). Remote history will derive a project id from the project name, which is not persisted across renames; setting an explicit project id is recommended so renaming the repository or package does not split remote history.'
             );
           }
         } else {

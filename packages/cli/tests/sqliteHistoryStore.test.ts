@@ -3,7 +3,6 @@ import * as os from 'node:os';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { SqliteHistoryStore } from '../src/history/SqliteHistoryStore';
-import { DatabaseSync } from 'node:sqlite';
 import type { ResultSummary, TestCase } from '@zen-reports/zen-core';
 
 const tempDirs: string[] = [];
@@ -106,6 +105,7 @@ test.describe('SqliteHistoryStore Tests', () => {
     const runId = await store.saveRun({
       startTime: summary.startTime,
       testRunName: 'Build #100',
+      projectId: 'zen-core',
       projectName: 'Zen Core',
       outputDir: path.dirname(dbPath),
       summary,
@@ -134,6 +134,7 @@ test.describe('SqliteHistoryStore Tests', () => {
     const runId1 = await store.saveRun({
       startTime: summary.startTime,
       testRunName: 'Nightly',
+      projectId: 'zen-core',
       projectName: 'Zen Core',
       outputDir: path.dirname(dbPath),
       summary,
@@ -144,6 +145,7 @@ test.describe('SqliteHistoryStore Tests', () => {
     const runId2 = await store.saveRun({
       startTime: summary.startTime,
       testRunName: 'Nightly',
+      projectId: 'zen-core',
       projectName: 'Zen Core',
       outputDir: path.dirname(dbPath),
       summary,
@@ -171,6 +173,7 @@ test.describe('SqliteHistoryStore Tests', () => {
       await store.saveRun({
         startTime: summary.startTime,
         testRunName: `Run #${i}`,
+        projectId: 'zen-core',
         projectName: 'Zen Core',
         outputDir: path.dirname(dbPath),
         summary,
@@ -224,6 +227,7 @@ test.describe('SqliteHistoryStore Tests', () => {
       await store.saveRun({
         startTime: summary.startTime,
         testRunName: `Run #${i}`,
+        projectId: 'attachment-project',
         projectName: 'Attachment Project',
         outputDir: tempDir,
         summary,
@@ -296,6 +300,7 @@ test.describe('SqliteHistoryStore Tests', () => {
     const runId = await store.saveRun({
       startTime: summary.startTime,
       testRunName: 'Payment Run #1',
+      projectId: 'e-commerce',
       projectName: 'E-Commerce',
       outputDir: tempDir,
       summary,
@@ -347,6 +352,7 @@ test.describe('SqliteHistoryStore Tests', () => {
     const run1Id = await store.saveRun({
       startTime: '2026-11-01T10:00:00.000Z',
       testRunName: 'Run 1',
+      projectId: 'suite',
       projectName: 'Suite',
       outputDir: tempDir,
       summary: createSummary({ startTime: '2026-11-01T10:00:00.000Z' }),
@@ -363,6 +369,7 @@ test.describe('SqliteHistoryStore Tests', () => {
     const run2Id = await store.saveRun({
       startTime: '2026-11-02T10:00:00.000Z',
       testRunName: 'Run 2',
+      projectId: 'suite',
       projectName: 'Suite',
       outputDir: tempDir,
       summary: createSummary({ startTime: '2026-11-02T10:00:00.000Z' }),
@@ -379,6 +386,7 @@ test.describe('SqliteHistoryStore Tests', () => {
     const run3Id = await store.saveRun({
       startTime: '2026-11-03T10:00:00.000Z',
       testRunName: 'Run 3',
+      projectId: 'suite',
       projectName: 'Suite',
       outputDir: tempDir,
       summary: createSummary({ startTime: '2026-11-03T10:00:00.000Z' }),
@@ -445,6 +453,7 @@ test.describe('SqliteHistoryStore Tests', () => {
     await store.saveRun({
       startTime: '2026-11-04T10:00:00.000Z',
       testRunName: 'Duplicate Name Run',
+      projectId: 'suite',
       projectName: 'Suite',
       outputDir: tempDir,
       summary: createSummary({ startTime: '2026-11-04T10:00:00.000Z' }),
@@ -454,6 +463,7 @@ test.describe('SqliteHistoryStore Tests', () => {
     await store.saveRun({
       startTime: '2026-11-05T10:00:00.000Z',
       testRunName: 'Duplicate Name Run',
+      projectId: 'suite',
       projectName: 'Suite',
       outputDir: tempDir,
       summary: createSummary({ startTime: '2026-11-05T10:00:00.000Z' }),
@@ -513,6 +523,7 @@ test.describe('SqliteHistoryStore Tests', () => {
     await store.saveRun({
       startTime: '2026-11-01T10:00:00.000Z',
       testRunName: 'Run #1',
+      projectId: 'zen-core',
       projectName: 'Zen Core',
       outputDir: path.dirname(dbPath),
       summary: createSummary({
@@ -535,6 +546,7 @@ test.describe('SqliteHistoryStore Tests', () => {
     await store.saveRun({
       startTime: '2026-11-02T10:00:00.000Z',
       testRunName: 'Run #2',
+      projectId: 'zen-core',
       projectName: 'Zen Core',
       outputDir: path.dirname(dbPath),
       summary: createSummary({
@@ -557,6 +569,7 @@ test.describe('SqliteHistoryStore Tests', () => {
     await store.saveRun({
       startTime: '2026-11-03T10:00:00.000Z',
       testRunName: 'Run #3',
+      projectId: 'zen-core',
       projectName: 'Zen Core',
       outputDir: path.dirname(dbPath),
       summary: createSummary({
@@ -806,70 +819,87 @@ test.describe('SqliteHistoryStore getProjects', () => {
     await store.close();
   });
 
-  test('falls back to the project name when no project id is recorded', async () => {
+  test('requires projectId in saveRun instead of falling back to projectName', async () => {
     const dbPath = path.join(makeTempDir('sqlite-projects-'), 'history.db');
     const store = new SqliteHistoryStore({ dbPath });
     await store.init();
 
-    await store.saveRun({
-      startTime: '2026-11-02T10:00:00.000Z',
-      testRunName: 'Local run',
-      projectName: 'Zen Core',
-      outputDir: path.dirname(dbPath),
-      summary: summary({
+    await expect(
+      store.saveRun({
         startTime: '2026-11-02T10:00:00.000Z',
-        endTime: '2026-11-02T10:01:00.000Z',
-      }),
-      endedAt: '2026-11-02T10:01:00.000Z',
-      testCases: [],
-    });
-
-    const projects = await store.getProjects();
-
-    expect(projects).toHaveLength(1);
-    expect(projects[0].projectId).toBe('Zen Core');
-    expect(projects[0].projectName).toBe('Zen Core');
+        testRunName: 'Local run',
+        projectName: 'Zen Core',
+        outputDir: path.dirname(dbPath),
+        summary: summary({
+          startTime: '2026-11-02T10:00:00.000Z',
+          endTime: '2026-11-02T10:01:00.000Z',
+        }),
+        endedAt: '2026-11-02T10:01:00.000Z',
+        testCases: [],
+      })
+    ).rejects.toThrow('projectId is required for saveRun');
 
     await store.close();
   });
 
-  test('migrates a legacy database by adding and backfilling project_id', async () => {
-    const dbPath = path.join(makeTempDir('sqlite-legacy-'), 'history.db');
+  test('derives deterministic project_id during JSONL-to-SQLite migration', async () => {
+    const tmpDir = makeTempDir('sqlite-migrate-');
+    const dbPath = path.join(tmpDir, 'history.db');
+    const runsDir = path.join(tmpDir, 'runs');
+    fs.mkdirSync(runsDir, { recursive: true });
 
-    // Build a current-schema database, then drop project_id to simulate a file created
-    // before project scoping existed.
-    const seedStore = new SqliteHistoryStore({ dbPath });
-    await seedStore.init();
-    await seedStore.saveRun({
-      startTime: '2026-11-02T10:00:00.000Z',
-      testRunName: 'Legacy run',
-      projectName: 'Zen Core',
-      outputDir: path.dirname(dbPath),
-      summary: summary(),
-      endedAt: '2026-11-02T10:01:00.000Z',
+    fs.writeFileSync(
+      path.join(runsDir, 'run-1.jsonl'),
+      JSON.stringify({
+        run_id: 'run-1',
+        run_name: 'Migrated Run 1',
+        project_name: 'Zen Core!',
+        started_at: '2026-11-02T10:00:00.000Z',
+        ended_at: '2026-11-02T10:01:00.000Z',
+        file: 'tests/a.spec.ts',
+        title: 'works',
+        status: 'passed',
+      }) + '\n'
+    );
+    fs.writeFileSync(
+      path.join(runsDir, 'run-2.jsonl'),
+      JSON.stringify({
+        run_id: 'run-2',
+        run_name: 'Migrated Run 2',
+        project_name: '!!!',
+        started_at: '2026-11-02T11:00:00.000Z',
+        ended_at: '2026-11-02T11:01:00.000Z',
+        file: 'tests/b.spec.ts',
+        title: 'works too',
+        status: 'passed',
+      }) + '\n'
+    );
+
+    const store = new SqliteHistoryStore({ dbPath, autoMigrate: false });
+    await store.init();
+    const result = store.migrateFromRunsDir(runsDir);
+    expect(result.migratedRuns).toBe(2);
+
+    const projects = await store.getProjects();
+    expect(projects.map((p) => p.projectId).sort()).toEqual(['default-project', 'zen-core']);
+
+    // Verify history_meta was seeded with the latest migrated project_id ('default-project' from 11:00Z)
+    await store.saveRun({
+      startTime: '2026-11-02T12:00:00.000Z',
+      testRunName: 'Post-migration renamed run',
+      projectId: 'renamed-project',
+      isDerivedProjectId: true,
+      projectName: 'Renamed Project',
+      outputDir: tmpDir,
+      summary: summary({
+        startTime: '2026-11-02T12:00:00.000Z',
+        endTime: '2026-11-02T12:01:00.000Z',
+      }),
+      endedAt: '2026-11-02T12:01:00.000Z',
       testCases: [],
     });
-    await seedStore.close();
-
-    const legacy = new DatabaseSync(dbPath);
-    // Drop every column the legacy schema predates, not just project_id.
-    legacy.exec('ALTER TABLE history_runs DROP COLUMN project_id;');
-    legacy.exec('ALTER TABLE history_runs DROP COLUMN execution_environment;');
-    legacy.exec('ALTER TABLE history_runs DROP COLUMN test_environment;');
-    legacy.close();
-
-    const store = new SqliteHistoryStore({ dbPath });
-    await store.init();
-
-    // The backfilled project stays reachable instead of collapsing into an empty bucket.
-    const projects = await store.getProjects();
-    expect(projects).toHaveLength(1);
-    expect(projects[0].projectId).toBe('Zen Core');
-    expect(projects[0].projectName).toBe('Zen Core');
-
-    // A scoped query matches the backfilled rows rather than silently returning nothing.
-    const scoped = await store.getHistoryData(10, { projectId: 'Zen Core' });
-    expect(scoped.runs).toHaveLength(1);
+    const afterRename = await store.getProjects();
+    expect(afterRename.map((p) => p.projectId).sort()).toEqual(['default-project', 'zen-core']);
 
     await store.close();
   });

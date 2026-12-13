@@ -82,6 +82,17 @@ export function slugify(name: string): string {
 }
 
 /**
+ * Derives a deterministic project identifier from a project name using `slugify`,
+ * falling back to `'default-project'` when the slugified result is empty.
+ *
+ * @param projectName - The resolved project name.
+ * @returns A non-empty, URL/file-safe project identifier.
+ */
+export function deriveProjectId(projectName: string): string {
+  return (typeof projectName === 'string' ? slugify(projectName) : '') || 'default-project';
+}
+
+/**
  * Generates a run identifier.
  *
  * When an explicit `explicitRunId` is provided (e.g. `GITHUB_RUN_ID` or

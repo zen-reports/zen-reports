@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { buildRunId, normalizeRunner } from '../runHistory.js';
+import { buildRunId, deriveProjectId, normalizeRunner } from '../runHistory.js';
 import { getExecutionEnvironment } from '../system.js';
 import {
   buildSuitesFromCases,
@@ -211,8 +211,7 @@ export class SqliteHistoryStore implements HistoryStore {
    * Initializes the SQLite database and executes relational schema migrations.
    *
    * Columns introduced after a database was first created are added one at a time, each wrapped so
-   * an existing column is ignored. `project_id` is additionally backfilled from `project_name` so
-   * pre-scoping runs stay reachable by project instead of collapsing into an empty bucket.
+   * an existing column is ignored.
    *
    * @returns {void} Resolves once the schema is ready for reads and writes.
    */
@@ -345,14 +344,12 @@ export class SqliteHistoryStore implements HistoryStore {
     } catch {
       /* column already exists */
     }
-    // Databases created before project scoping existed have no project_id column at all, which
-    // breaks both saveRun's INSERT and getProjects(). Backfill from project_name so historical
-    // runs stay reachable by project instead of collapsing into an empty bucket.
-    try {
-      this.db.exec('UPDATE history_runs SET project_id = project_name WHERE project_id IS NULL;');
-    } catch {
-      /* legacy schema without project_name — nothing to backfill from */
-    }
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS history_meta (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      );
+    `);
     try {
       this.db.exec('ALTER TABLE history_runs ADD COLUMN execution_environment TEXT;');
     } catch {
@@ -401,13 +398,41 @@ export class SqliteHistoryStore implements HistoryStore {
   }
 
   /**
+   * Returns the persisted derived `project_id` from `history_meta` if one exists,
+   * otherwise persists `candidateId` and returns it so subsequent renames do not drift.
+   *
+   * @param candidateId - The newly derived project identifier.
+   * @returns The canonical derived project identifier for this database.
+   */
+  private getOrPersistDerivedProjectId(candidateId: string): string {
+    if (!this.db) return candidateId;
+    const existing = this.db
+      .prepare("SELECT value FROM history_meta WHERE key = 'project_id'")
+      .get() as { value: string } | undefined;
+    if (existing?.value) {
+      return existing.value;
+    }
+    this.db
+      .prepare("INSERT OR IGNORE INTO history_meta (key, value) VALUES ('project_id', ?)")
+      .run(candidateId);
+    return candidateId;
+  }
+
+  /**
    * Persists a completed test run and all test case results.
    *
-   * @param options - Execution results and summary details.
+   * @param options - Execution results and summary details (requires a non-empty `projectId`).
    * @returns Generated unique run ID.
    */
   async saveRun(options: WriteRunHistoryOptions): Promise<string> {
+    const rawProjectId = options.projectId?.trim();
+    if (!rawProjectId) {
+      throw new Error('projectId is required for saveRun');
+    }
     await this.init();
+    const resolvedProjectId = options.isDerivedProjectId
+      ? this.getOrPersistDerivedProjectId(rawProjectId)
+      : rawProjectId;
 
     if (!this.db) {
       throw new Error('Database not initialized');
@@ -455,7 +480,7 @@ export class SqliteHistoryStore implements HistoryStore {
       options.rawTestRunName ?? null,
       options.executorName ?? null,
       options.executorEmail ?? null,
-      options.projectId || options.projectName,
+      resolvedProjectId,
       options.projectName,
       summary.startTime,
       options.endedAt,
@@ -783,6 +808,7 @@ export class SqliteHistoryStore implements HistoryStore {
         this.db
           .prepare(`DELETE FROM history_runs WHERE run_id IN (${placeholders})`)
           .run(...targetRunIds);
+
         this.db.exec('COMMIT;');
       } catch (err) {
         this.db.exec('ROLLBACK;');
@@ -1622,7 +1648,7 @@ export class SqliteHistoryStore implements HistoryStore {
 
     const insertRunStmt = this.db.prepare(`
       INSERT OR IGNORE INTO history_runs (
-        run_id, run_name, project_name, started_at, ended_at,
+        run_id, run_name, project_id, project_name, started_at, ended_at,
         run_duration_ms, run_sequential_duration_ms, run_total,
         run_passed, run_flaky, run_failed, run_skipped, run_timed_out, run_interrupted,
         run_workers, run_projects, step_assertions, step_actions,
@@ -1630,7 +1656,7 @@ export class SqliteHistoryStore implements HistoryStore {
         git_branch, git_commit, git_commit_full,
         runner_version, runner, os_name
       ) VALUES (
-        ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?,
         ?, ?, ?,
         ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?,
@@ -1655,6 +1681,8 @@ export class SqliteHistoryStore implements HistoryStore {
     let migratedRuns = 0;
     let migratedTestCases = 0;
     let skippedRuns = 0;
+    let latestMigratedStartedAt = '';
+    let latestMigratedProjectId: string | undefined;
     const filesToDelete: string[] = [];
 
     this.db.exec('BEGIN TRANSACTION;');
@@ -1700,11 +1728,18 @@ export class SqliteHistoryStore implements HistoryStore {
           continue;
         }
 
+        const migratedProjectName = String(firstRow.project_name || 'Project');
+        const migratedProjectId =
+          optString(firstRow.project_id) || deriveProjectId(migratedProjectName);
+
+        const migratedStartedAt = String(firstRow.started_at || new Date().toISOString());
+
         insertRunStmt.run(
           runId,
           String(firstRow.run_name || 'Test Run'),
-          String(firstRow.project_name || 'Project'),
-          String(firstRow.started_at || new Date().toISOString()),
+          migratedProjectId,
+          migratedProjectName,
+          migratedStartedAt,
           String(firstRow.ended_at || new Date().toISOString()),
           Number(firstRow.run_duration_ms || 0),
           optNumber(firstRow.run_sequential_duration_ms),
@@ -1733,6 +1768,10 @@ export class SqliteHistoryStore implements HistoryStore {
 
         existingRunIds.add(runId);
         migratedRuns++;
+        if (migratedStartedAt >= latestMigratedStartedAt) {
+          latestMigratedStartedAt = migratedStartedAt;
+          latestMigratedProjectId = migratedProjectId;
+        }
 
         for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
           const line = lines[lineIndex];
@@ -1781,6 +1820,12 @@ export class SqliteHistoryStore implements HistoryStore {
         if (deleteSourceFiles) {
           filesToDelete.push(filePath);
         }
+      }
+
+      if (latestMigratedProjectId) {
+        this.db
+          .prepare("INSERT OR IGNORE INTO history_meta (key, value) VALUES ('project_id', ?)")
+          .run(latestMigratedProjectId);
       }
 
       this.db.exec('COMMIT;');
