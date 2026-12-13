@@ -2,7 +2,7 @@ import { existsSync } from 'fs';
 import { resolve } from 'path';
 import * as clack from '@clack/prompts';
 import pc from 'picocolors';
-import { getReportOutputDir, resolveRemoteHistoryConfig } from './common.js';
+import { getReportOutputDir, pingRemoteHealth, resolveRemoteHistoryConfig } from './common.js';
 import { handleEnv } from './env.js';
 import { printHelp } from './help.js';
 import { handleHistory } from './history.js';
@@ -81,14 +81,22 @@ async function interactiveCleanMenu(cwd) {
 }
 
 /**
- * Prompts the user to pick a project to scope a remote history query, listing
- * projects from the remote server so the picker mirrors the dashboard selector.
+ * Resolves the project scope for remote history queries in the interactive menu.
+ * Uses the configured projectId (history.projectId or ZEN_PROJECT_ID) without
+ * prompting when present; otherwise lists projects visible to the API key,
+ * auto-selects when exactly one exists, and prompts once when multiple are
+ * visible. The resolved choice is cached for the menu session.
  *
  * @param {string} cwd - Working directory.
  * @param {string} historyDir - Report output directory name used to resolve the remote config.
+ * @param {string | undefined} configuredProjectId - Project ID from Zen config or env var, when set.
+ * @param {{ value: string | undefined, resolved: boolean }} cache - Session scope cache mutated in place.
  * @returns {Promise<string | null>} Selected project ID ('' for all projects), or null when the user cancels.
  */
-async function promptRemoteProject(cwd, historyDir) {
+async function resolveRemoteProjectScope(cwd, historyDir, configuredProjectId, cache) {
+  if (configuredProjectId) return configuredProjectId;
+  if (cache.resolved) return cache.value;
+
   const remoteConfig = resolveRemoteHistoryConfig(cwd, historyDir);
   if (!remoteConfig) return null;
 
@@ -103,7 +111,17 @@ async function promptRemoteProject(cwd, historyDir) {
     await remoteStore.close();
   }
 
-  if (projects.length === 0) return '';
+  if (projects.length === 0) {
+    cache.value = '';
+    cache.resolved = true;
+    return '';
+  }
+
+  if (projects.length === 1) {
+    cache.value = projects[0].projectId;
+    cache.resolved = true;
+    return cache.value;
+  }
 
   const choice = await clack.select({
     message: `Scope remote history to a project: ${pc.dim('(Esc to go back)')}`,
@@ -121,7 +139,48 @@ async function promptRemoteProject(cwd, historyDir) {
     ],
   });
   if (clack.isCancel(choice)) return null;
+  cache.value = choice;
+  cache.resolved = true;
   return choice;
+}
+
+/**
+ * Interactively checks remote server availability by pinging the server's
+ * health endpoint with a user-supplied timeout, reporting the HTTP status and
+ * round-trip latency so slow-but-working servers stay distinguishable from
+ * unreachable ones.
+ *
+ * @param {string} rawServerUrl - Base URL of the remote Zen server (trailing slashes are tolerated).
+ * @returns {Promise<void>}
+ */
+async function checkRemoteServerAvailability(rawServerUrl) {
+  const serverUrl = rawServerUrl.replace(/\/+$/, '');
+  const timeoutInput = await clack.text({
+    message: `Expected response timeout in seconds: ${pc.dim('(Esc to go back)')}`,
+    initialValue: '5',
+    validate: (val) => {
+      const num = parseInt(val, 10);
+      if (isNaN(num) || num <= 0) return 'Please enter a positive integer.';
+      if (num > 300) return 'Please enter a timeout of 300 seconds or less.';
+    },
+  });
+  if (clack.isCancel(timeoutInput)) return;
+
+  const timeoutMs = parseInt(timeoutInput, 10) * 1000;
+  const result = await pingRemoteHealth(rawServerUrl, timeoutMs);
+  if (result.ok) {
+    clack.log.success(
+      `Remote server available at ${serverUrl} (HTTP ${result.status}, ${result.elapsedMs}ms).`
+    );
+  } else if (result.timedOut) {
+    clack.log.warn(`Remote server did not respond within ${timeoutInput}s at ${serverUrl}.`);
+  } else if (result.status !== null) {
+    clack.log.warn(
+      `Remote server responded with HTTP ${result.status} at ${serverUrl} (${result.elapsedMs}ms).`
+    );
+  } else {
+    clack.log.warn(`Remote server unreachable at ${serverUrl}: ${result.error}`);
+  }
 }
 
 /**
@@ -132,16 +191,48 @@ async function promptRemoteProject(cwd, historyDir) {
  */
 async function interactiveHistoryMenu(cwd) {
   const historyDir = getReportOutputDir();
-  const hasRemote = Boolean(resolveRemoteHistoryConfig(cwd, historyDir));
+  const remoteConfig = resolveRemoteHistoryConfig(cwd, historyDir);
+  const hasRemote = Boolean(remoteConfig);
   const hasLocal = existsSync(resolve(cwd, historyDir, 'history.db'));
-  let useLocal = true;
+  // The configured history mode drives the default source: remote mode with
+  // resolvable credentials opens the menu on Remote; otherwise Local.
+  let useLocal = !hasRemote;
+  // Configured project scope (history.projectId / ZEN_PROJECT_ID) skips the project prompt.
+  const configuredProjectId = remoteConfig?.projectId || process.env.ZEN_PROJECT_ID || undefined;
+  // Remote project scope resolved this session, cached to avoid re-prompting.
+  const scopeCache = { value: undefined, resolved: false };
+
+  /**
+   * Builds remote query args (--remote plus the project scope) for the active source,
+   * resolving the project scope once per session.
+   *
+   * @returns {Promise<string[] | null>} Remote query args (empty when the active source is Local), or null when the user cancels the scope prompt.
+   */
+  const remoteQueryArgs = async () => {
+    if (useLocal) return [];
+    const projectId = await resolveRemoteProjectScope(
+      cwd,
+      historyDir,
+      configuredProjectId,
+      scopeCache
+    );
+    if (projectId === null) return null;
+    return ['--remote', ...(projectId ? ['--project', projectId] : [])];
+  };
 
   while (true) {
     const sourceLabel = useLocal ? 'Local' : 'Remote';
-    // Remote source only serves runs & report; analytics stay on local history.
-    const localOnly = useLocal ? '' : pc.dim(' — local source only');
+    // Show the active remote project scope in the menu header once known.
+    let scopeNote = '';
+    if (!useLocal) {
+      if (configuredProjectId) {
+        scopeNote = pc.dim(` — scope: ${configuredProjectId}`);
+      } else if (scopeCache.resolved) {
+        scopeNote = pc.dim(` — scope: ${scopeCache.value || 'all projects'}`);
+      }
+    }
     const action = await clack.select({
-      message: `History Options (${pc.cyan(`Source: ${sourceLabel}`)}${useLocal ? '' : pc.dim(' — runs & report only')}): ${pc.dim('(Esc to go back)')}`,
+      message: `History Options (${pc.cyan(`Source: ${sourceLabel}`)}${scopeNote}): ${pc.dim('(Esc to go back)')}`,
       options: [
         ...(hasRemote && hasLocal
           ? [
@@ -149,8 +240,17 @@ async function interactiveHistoryMenu(cwd) {
                 value: 'toggle-source',
                 label: 'Switch Source',
                 hint: useLocal
-                  ? 'Currently Local — switch to Remote (remote serves runs & report)'
+                  ? 'Currently Local — switch to Remote'
                   : 'Currently Remote — switch to Local',
+              },
+            ]
+          : []),
+        ...(hasRemote
+          ? [
+              {
+                value: 'check-server',
+                label: 'Check Server Availability',
+                hint: 'Ping the remote server health endpoint with a custom timeout',
               },
             ]
           : []),
@@ -164,28 +264,28 @@ async function interactiveHistoryMenu(cwd) {
         {
           value: 'flaky',
           label: 'Flaky Tests',
-          hint: `Tests that passed in some runs and failed in others${localOnly}`,
+          hint: 'Tests that passed in some runs and failed in others',
         },
         {
           value: 'regressions',
           label: 'Regressions',
-          hint: `Tests that passed previously and failed in latest${localOnly}`,
+          hint: 'Tests that passed previously and failed in latest',
         },
         {
           value: 'slow',
           label: 'Slow Tests',
-          hint: `Top slowest test executions across runs${localOnly}`,
+          hint: 'Top slowest test executions across runs',
         },
         {
           value: 'files',
           label: 'Spec Files',
-          hint: `Cross-run metrics grouped by spec file${localOnly}`,
+          hint: 'Cross-run metrics grouped by spec file',
         },
-        { value: 'tests', label: 'Tests', hint: `Cross-run metrics per test case${localOnly}` },
+        { value: 'tests', label: 'Tests', hint: 'Cross-run metrics per test case' },
         {
           value: 'trends',
           label: 'Trends',
-          hint: `Pass rate and duration trends over time${localOnly}`,
+          hint: 'Pass rate and duration trends over time',
         },
         {
           value: 'report',
@@ -229,22 +329,21 @@ async function interactiveHistoryMenu(cwd) {
         useLocal = !useLocal;
         continue;
       } else if (action === 'runs') {
-        if (useLocal) {
-          await handleHistory(['runs', '--interactive'], cwd);
-        } else {
-          const projectId = await promptRemoteProject(cwd, historyDir);
-          if (projectId === null) continue;
-          await handleHistory(
-            ['runs', '--interactive', '--remote', ...(projectId ? ['--project', projectId] : [])],
-            cwd
-          );
-        }
+        const remoteArgs = await remoteQueryArgs();
+        if (remoteArgs === null) continue;
+        await handleHistory(['runs', '--interactive', ...remoteArgs], cwd);
       } else if (action === 'upload') {
         await handleHistory(['upload'], cwd);
+      } else if (action === 'check-server') {
+        await checkRemoteServerAvailability(remoteConfig.serverUrl);
       } else if (action === 'flaky') {
-        await handleHistory(['flaky', '--interactive'], cwd);
+        const remoteArgs = await remoteQueryArgs();
+        if (remoteArgs === null) continue;
+        await handleHistory(['flaky', '--interactive', ...remoteArgs], cwd);
       } else if (action === 'regressions') {
-        await handleHistory(['regressions', '--interactive'], cwd);
+        const remoteArgs = await remoteQueryArgs();
+        if (remoteArgs === null) continue;
+        await handleHistory(['regressions', '--interactive', ...remoteArgs], cwd);
       } else if (action === 'slow') {
         const limitInput = await clack.text({
           message: `Number of slow tests to display: ${pc.dim('(Esc to go back)')}`,
@@ -257,11 +356,17 @@ async function interactiveHistoryMenu(cwd) {
         if (clack.isCancel(limitInput)) {
           continue;
         }
-        await handleHistory(['slow', '--limit', limitInput, '--interactive'], cwd);
+        const remoteArgs = await remoteQueryArgs();
+        if (remoteArgs === null) continue;
+        await handleHistory(['slow', '--limit', limitInput, '--interactive', ...remoteArgs], cwd);
       } else if (action === 'files') {
-        await handleHistory(['files', '--interactive'], cwd);
+        const remoteArgs = await remoteQueryArgs();
+        if (remoteArgs === null) continue;
+        await handleHistory(['files', '--interactive', ...remoteArgs], cwd);
       } else if (action === 'tests') {
-        await handleHistory(['tests', '--interactive'], cwd);
+        const remoteArgs = await remoteQueryArgs();
+        if (remoteArgs === null) continue;
+        await handleHistory(['tests', '--interactive', ...remoteArgs], cwd);
       } else if (action === 'trends') {
         const trendType = await clack.select({
           message: `Select trend metric to visualize: ${pc.dim('(Esc to go back)')}`,
@@ -284,14 +389,14 @@ async function interactiveHistoryMenu(cwd) {
           continue;
         }
 
-        await handleHistory(['trends', trendType, '--interactive'], cwd);
+        const remoteArgs = await remoteQueryArgs();
+        if (remoteArgs === null) continue;
+        // Keep the trend metric positional first so extractPositionalArgs picks it up.
+        await handleHistory(['trends', trendType, '--interactive', ...remoteArgs], cwd);
       } else if (action === 'report') {
-        let reportArgs = ['report'];
-        if (!useLocal) {
-          const projectId = await promptRemoteProject(cwd, historyDir);
-          if (projectId === null) continue;
-          reportArgs = ['report', '--remote', ...(projectId ? ['--project', projectId] : [])];
-        }
+        const remoteArgs = await remoteQueryArgs();
+        if (remoteArgs === null) continue;
+        const reportArgs = ['report', ...remoteArgs];
         const s = clack.spinner();
         s.start(
           useLocal

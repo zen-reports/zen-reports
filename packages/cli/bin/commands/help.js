@@ -18,6 +18,7 @@ Usage:
                                           [--project <ID>] [--window-size <N>] with --remote
   npx zr history runs                   Same as above
   npx zr history projects [--remote]    List projects with recorded runs (run count, last run, status)
+  npx zr history health [--timeout N]   Check remote server availability (pings /health; exit 0 if available, else 1)
   npx zr history flaky                  Tests that failed in some runs and passed in others
   npx zr history regressions            Tests that passed in one run, failed in the next (latest regression per test)
   npx zr history files                  Per-spec-file summary across runs

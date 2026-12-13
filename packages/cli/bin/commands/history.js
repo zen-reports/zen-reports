@@ -13,6 +13,7 @@ import {
   openDuckDb,
   getReportOutputDir,
   loadZenConfig,
+  pingRemoteHealth,
   printPaginatedTable,
   printTable,
   REGRESSIONS_SQL,
@@ -120,7 +121,6 @@ export function extractPositionalArgs(args) {
   });
 }
 
-/**
 /**
  * Parses the remote history query overrides accepted by remote history commands
  * (`--project`, `--window-size`, `--execution-env`, `--test-env`).
@@ -548,7 +548,7 @@ function remoteAnalyticsDisplayMeta(sub, trendMetric) {
   }
 }
 /**
- * Handles all `zr history` subcommands (runs, projects, flaky, regressions, slow, trend, files, tests, report, query, clean).
+ * Handles all `zr history` subcommands (runs, projects, health, flaky, regressions, slow, trend, files, tests, report, query, clean).
  * The `runs`, `report`, and `projects` subcommands support `--remote`, which queries the
  * configured remote server (credentials from `--server-url`/`--api-key` flags, env vars, or
  * Zen config) without requiring a local `history.db` or the DuckDB engine; when `--remote`
@@ -618,6 +618,55 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
     } finally {
       await store.close();
     }
+  }
+
+  if (sub === 'health') {
+    const remoteConfig = resolveRemoteBrowseConfig(subArgs, cwd, historyDir);
+    if (!remoteConfig) {
+      console.error(
+        '✗ Remote history configuration or API key is missing — cannot check server availability. Set "history.serverUrl" and "history.apiKey" in your Zen config, or the ZEN_SERVER_URL and ZEN_SERVER_API_KEY environment variables, or pass --server-url and --api-key.'
+      );
+      process.exitCode = 1;
+      return;
+    }
+    const rawTimeout = getFlagValue(subArgs, '--timeout');
+    let timeoutSeconds = 5;
+    if (rawTimeout !== undefined) {
+      timeoutSeconds = Number.parseInt(rawTimeout, 10);
+      if (!Number.isFinite(timeoutSeconds) || timeoutSeconds <= 0) {
+        console.error(
+          `✗ Invalid value for --timeout: "${rawTimeout}". Expected a positive integer.`
+        );
+        process.exitCode = 1;
+        return;
+      }
+      if (timeoutSeconds > 300) {
+        console.error(
+          `✗ Invalid value for --timeout: "${rawTimeout}". Expected a timeout of 300 seconds or less.`
+        );
+        process.exitCode = 1;
+        return;
+      }
+    }
+    const result = await pingRemoteHealth(remoteConfig.serverUrl, timeoutSeconds * 1000);
+    const serverUrl = remoteConfig.serverUrl.replace(/\/+$/, '');
+    if (result.ok) {
+      console.log(
+        `✓ Remote server available at ${serverUrl} (HTTP ${result.status}, ${result.elapsedMs}ms).`
+      );
+    } else if (result.timedOut) {
+      console.error(`✗ Remote server did not respond within ${timeoutSeconds}s at ${serverUrl}.`);
+      process.exitCode = 1;
+    } else if (result.status !== null) {
+      console.error(
+        `✗ Remote server responded with HTTP ${result.status} at ${serverUrl} (${result.elapsedMs}ms).`
+      );
+      process.exitCode = 1;
+    } else {
+      console.error(`✗ Remote server unreachable at ${serverUrl}: ${result.error}`);
+      process.exitCode = 1;
+    }
+    return;
   }
 
   if (sub === 'clean') {

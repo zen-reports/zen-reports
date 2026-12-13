@@ -175,6 +175,7 @@ If you prefer terminal-driven menus, you can execute the migration interactively
    ```
 
    _(A **Switch Source** entry is shown at the top when both a remote history configuration and a local `history.db` exist.)_
+   _(A **Check Server Availability** entry is shown when a remote history configuration exists.)_
 
 4. Confirm whether you want to delete source `.jsonl` files when prompted:
 

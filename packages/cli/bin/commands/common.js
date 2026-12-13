@@ -108,6 +108,37 @@ export function resolveRemoteBrowseConfig(args, cwd, historyDir = 'zen-report') 
 }
 
 /**
+ * Pings the remote server's /health endpoint with a timeout and reports the HTTP
+ * status and round-trip latency, so slow-but-working servers stay distinguishable
+ * from unreachable ones. Shared by the interactive menu and `zr history health`.
+ *
+ * @param {string} rawServerUrl - Base URL of the remote Zen server (trailing slashes are tolerated).
+ * @param {number} timeoutMs - Abort timeout in milliseconds.
+ * @returns {Promise<{ ok: boolean, status: number | null, elapsedMs: number | null, timedOut: boolean, error: string | null }>} Ping result; ok is true for 2xx/3xx responses.
+ */
+export async function pingRemoteHealth(rawServerUrl, timeoutMs) {
+  const serverUrl = rawServerUrl.replace(/\/+$/, '');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const startedAt = Date.now();
+  try {
+    const res = await fetch(`${serverUrl}/health`, { signal: controller.signal });
+    const elapsedMs = Date.now() - startedAt;
+    return { ok: res.ok, status: res.status, elapsedMs, timedOut: false, error: null };
+  } catch (err) {
+    return {
+      ok: false,
+      status: null,
+      elapsedMs: null,
+      timedOut: err?.name === 'AbortError',
+      error: err?.message || String(err),
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
  * Checks SQLite history database file size and outputs proactive maintenance tips if size exceeds thresholds.
  *
  * @param {string} historyDir - Output directory name.
