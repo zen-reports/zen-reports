@@ -283,12 +283,12 @@ test.describe('Summary Breakdown Table Builders', () => {
     const spy = vi.spyOn(console, 'log');
 
     try {
-      handleSummary(dir, ['--projects']);
+      await handleSummary(dir, ['--projects']);
       const out = spy.mock.calls.map((c) => c.join(' ')).join('\n');
       expect(out).toContain('chromium');
       expect(out).toContain('firefox');
 
-      handleSummary(dir, ['--projects', '-e', 'proj.csv']);
+      await handleSummary(dir, ['--projects', '-e', 'proj.csv']);
       const csvPath = join(dir, 'proj.csv');
       expect(existsSync(csvPath)).toBe(true);
       expect(readFileSync(csvPath, 'utf8')).toContain('chromium');
@@ -307,11 +307,13 @@ test.describe('Summary Breakdown Table Builders', () => {
     const spy = vi.spyOn(console, 'log');
 
     try {
-      handleSummary(dir, ['--files']);
+      await handleSummary(dir, ['--files']);
       const out = spy.mock.calls.map((c) => c.join(' ')).join('\n');
       expect(out).toContain('a.spec.js');
 
-      expect(() => handleSummary(dir, ['--projects', '--files'])).toThrow('mutually exclusive');
+      await expect(handleSummary(dir, ['--projects', '--files'])).rejects.toThrow(
+        'mutually exclusive'
+      );
     } finally {
       spy.mockRestore();
       rmSync(dir, { recursive: true, force: true });
@@ -451,5 +453,177 @@ test.describe('Remote History Query Flag Parser', () => {
     expect(() => parseRemoteQueryOptions(['runs', '--project'])).toThrow(
       /Missing value for --project/
     );
+  });
+});
+
+test.describe('Summary Remote Fallback (--remote)', () => {
+  test.afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  /**
+   * Creates a temporary workspace with a remote-mode `.zen-config.json` and no `report.json`.
+   *
+   * @returns {string} Path to the temporary workspace directory.
+   */
+  function makeRemoteWorkspace() {
+    const dir = mkdtempSync(join(tmpdir(), 'zen-summary-remote-'));
+    mkdirSync(join(dir, 'zen-report'), { recursive: true });
+    writeFileSync(
+      join(dir, 'zen-report', '.zen-config.json'),
+      JSON.stringify({
+        outputDir: 'zen-report',
+        history: { mode: 'remote', serverUrl: 'https://zen.example.com' },
+      })
+    );
+    return dir;
+  }
+
+  test('hints at --remote when report.json is missing but remote history is configured', async () => {
+    const { handleSummary } = await import('../bin/commands/summary.js');
+    vi.stubEnv('ZEN_SERVER_API_KEY', 'test-key');
+    const dir = makeRemoteWorkspace();
+    try {
+      await expect(handleSummary(dir, [])).rejects.toThrow(/zr summary --remote/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('errors clearly when --remote is passed without remote configuration', async () => {
+    const { handleSummary } = await import('../bin/commands/summary.js');
+    const dir = mkdtempSync(join(tmpdir(), 'zen-summary-no-remote-'));
+    mkdirSync(join(dir, 'zen-report'), { recursive: true });
+    try {
+      await expect(handleSummary(dir, ['--remote'])).rejects.toThrow(
+        /remote history configuration or API key is missing/i
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('summarizes the latest remote run when --remote is passed', async () => {
+    const { handleSummary } = await import('../bin/commands/summary.js');
+    vi.stubEnv('ZEN_SERVER_API_KEY', 'test-key');
+    const dir = makeRemoteWorkspace();
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: unknown) => {
+        if (String(url).includes('/api/v1/history')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              generated_at: '2026-02-01T00:00:00.000Z',
+              runs: [
+                { run_id: 'run-new', run_name: 'New Run', started_at: '2026-02-01T00:00:00.000Z' },
+                { run_id: 'run-old', run_name: 'Old Run', started_at: '2026-01-01T00:00:00.000Z' },
+              ],
+              flaky: [],
+              regressions: [],
+              slowest: [],
+              files: [],
+              tests: [],
+            }),
+          };
+        }
+        if (String(url).includes('/api/v1/runs/run-new')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              run: {
+                id: 'run-new',
+                runName: 'New Run',
+                projectName: 'Acme Test Suite',
+                startedAt: '2026-02-01T00:00:00.000Z',
+                endedAt: '2026-02-01T00:01:00.000Z',
+                runDurationMs: 60000,
+                runTotal: 4,
+                runPassed: 4,
+                runFailed: 0,
+                runSkipped: 0,
+                runTimedOut: 0,
+                runInterrupted: 0,
+              },
+              testCases: [],
+            }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({}) };
+      })
+    );
+
+    const spy = vi.spyOn(console, 'log');
+    try {
+      await handleSummary(dir, ['--remote']);
+      const out = spy.mock.calls.map((c) => c.join(' ')).join('\n');
+      expect(out).toContain('### 📊 Test Run Summary: Acme Test Suite — New Run');
+      expect(out).toContain('| PASSED |');
+    } finally {
+      spy.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+test.describe('History Report Remote Without Local Database', () => {
+  test.afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  test('builds history.json from remote without a local history.db', async () => {
+    const { handleHistory } = await import('../bin/commands/history.js');
+    vi.stubEnv('ZEN_SERVER_API_KEY', 'test-key');
+    const dir = mkdtempSync(join(tmpdir(), 'zen-report-remote-'));
+    mkdirSync(join(dir, 'zen-report'), { recursive: true });
+    writeFileSync(
+      join(dir, 'zen-report', '.zen-config.json'),
+      JSON.stringify({
+        outputDir: 'zen-report',
+        history: { mode: 'remote', serverUrl: 'https://zen.example.com' },
+      })
+    );
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          generated_at: '2026-02-01T00:00:00.000Z',
+          runs: [],
+          flaky: [],
+          regressions: [],
+          slowest: [],
+          files: [],
+          tests: [],
+        }),
+      }))
+    );
+
+    try {
+      await handleHistory(['report', '--remote'], dir);
+      expect(existsSync(join(dir, 'zen-report', 'history.json'))).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('still requires history.db for local report generation', async () => {
+    const { handleHistory } = await import('../bin/commands/history.js');
+    const dir = mkdtempSync(join(tmpdir(), 'zen-report-local-'));
+    mkdirSync(join(dir, 'zen-report'), { recursive: true });
+    try {
+      await expect(handleHistory(['report'], dir)).rejects.toThrow(
+        /SQLite history database not found/
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

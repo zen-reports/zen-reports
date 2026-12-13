@@ -11,7 +11,13 @@ import {
   generateExportFilename,
   getTestEnvironmentHint,
 } from '@zen-reports/zen-core';
-import { exportTableToCsv, getReportOutputDir, padCenter, printTable } from './common.js';
+import {
+  exportTableToCsv,
+  getReportOutputDir,
+  padCenter,
+  printTable,
+  resolveRemoteHistoryConfig,
+} from './common.js';
 
 /**
  * Column names for the per-project breakdown table.
@@ -299,10 +305,12 @@ export function buildFileBreakdownRows(reportData) {
  * @returns {number | undefined} returns.limit - Explicit row limit from `--limit <N>`.
  * @returns {boolean} returns.export - Whether `-e/--export` was requested.
  * @returns {string | undefined} returns.exportPath - Optional CSV target path from `-e/--export`.
+ * @returns {boolean} returns.remote - Whether `--remote` was requested.
  */
 function parseSummaryFlags(args) {
   const projects = args.includes('--projects');
   const files = args.includes('--files');
+  const remote = args.includes('--remote');
 
   if (projects && files) {
     throw new Error('"--projects" and "--files" are mutually exclusive.');
@@ -326,37 +334,77 @@ function parseSummaryFlags(args) {
     }
   }
 
-  return { projects, files, limit, export: exportIdx >= 0, exportPath };
+  return { projects, files, limit, export: exportIdx >= 0, exportPath, remote };
 }
 
 /**
- * Handles the `zr summary` command by reading `report.json` and printing a
- * Markdown summary, or a per-project/per-spec-file breakdown table when
- * `--projects` or `--files` is passed.
+ * Fetches the most recent run's report data from the configured remote history server.
  *
- * @param {string} [cwd=process.cwd()] - Current working directory.
- * @param {string[]} [args=[]] - Arguments following `summary`.
- * @returns {void}
+ * @param {string} cwd - Current working directory.
+ * @param {string} outputDir - Report output directory name used to resolve remote history config.
+ * @returns {Promise<object>} The reconstructed ReportData for the latest remote run.
  */
-export function handleSummary(cwd = process.cwd(), args = []) {
-  const outputDir = getReportOutputDir();
-  const reportJsonPath = resolve(cwd, outputDir, 'report.json');
-
-  if (!existsSync(reportJsonPath)) {
+async function fetchLatestRemoteReportData(cwd, outputDir) {
+  const remoteConfig = resolveRemoteHistoryConfig(cwd, outputDir);
+  if (!remoteConfig) {
     throw new Error(
-      `Report file not found at "${outputDir}/report.json".\n  Make sure you have run your tests first.`
+      'Remote history configuration or API key is missing. Set "history.serverUrl" and "history.apiKey" in your Zen config, or the ZEN_SERVER_URL and ZEN_SERVER_API_KEY environment variables, to use "zr summary --remote".'
     );
   }
 
-  let reportData;
+  const { RemoteHistoryStore } = await import('../../dist/index.js');
+  const remoteStore = new RemoteHistoryStore({ ...remoteConfig, outputDir });
   try {
-    const rawData = readFileSync(reportJsonPath, 'utf8');
-    reportData = JSON.parse(rawData);
-  } catch (err) {
-    throw new Error(`Failed to read report summary: ${err.message || err}`, { cause: err });
+    const history = await remoteStore.getHistoryData(1);
+    const runs = history.runs || [];
+    if (runs.length === 0) {
+      throw new Error('No remote runs found for the configured project and API key.');
+    }
+    const latest = runs.reduce((a, b) => (String(b.started_at) > String(a.started_at) ? b : a));
+    const reportData = await remoteStore.getRunReport(latest.run_id);
+    if (!reportData) {
+      throw new Error(`Remote run "${latest.run_id}" could not be reconstructed from the server.`);
+    }
+    return reportData;
+  } finally {
+    await remoteStore.close();
   }
+}
 
+/**
+ * Handles the `zr summary` command by reading `report.json` — or the latest run from
+ * the configured remote server when `--remote` is passed — and printing a Markdown
+ * summary, or a per-project/per-spec-file breakdown table when `--projects` or
+ * `--files` is passed.
+ *
+ * @param {string} [cwd=process.cwd()] - Current working directory.
+ * @param {string[]} [args=[]] - Arguments following `summary`.
+ * @returns {Promise<void>}
+ */
+export async function handleSummary(cwd = process.cwd(), args = []) {
+  const outputDir = getReportOutputDir();
+  const reportJsonPath = resolve(cwd, outputDir, 'report.json');
   const flags = parseSummaryFlags(args);
+
+  let reportData;
+  if (flags.remote) {
+    reportData = await fetchLatestRemoteReportData(cwd, outputDir);
+  } else if (existsSync(reportJsonPath)) {
+    try {
+      const rawData = readFileSync(reportJsonPath, 'utf8');
+      reportData = JSON.parse(rawData);
+    } catch (err) {
+      throw new Error(`Failed to read report summary: ${err.message || err}`, { cause: err });
+    }
+  } else {
+    const remoteConfigured = Boolean(resolveRemoteHistoryConfig(cwd, outputDir));
+    const remoteHint = remoteConfigured
+      ? '\n  Remote history is configured — run "zr summary --remote" to summarize the latest remote run.'
+      : '';
+    throw new Error(
+      `Report file not found at "${outputDir}/report.json".\n  Make sure you have run your tests first.${remoteHint}`
+    );
+  }
 
   if (flags.projects || flags.files) {
     const rows = flags.projects

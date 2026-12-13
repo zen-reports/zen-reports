@@ -8,6 +8,7 @@ Zen Reports CLI
 Usage:
   npx zr show [--remote]                Serve and view the HTML report (--remote uses remote server)
   npx zr summary                        Output Markdown summary snippet for current run results
+  npx zr summary --remote               Summarize the latest run from the configured remote server
   npx zr summary --projects             Per-project breakdown table for the current run
   npx zr summary --files                Per-spec-file breakdown table for the current run
   npx zr env                            Print environment details (versions, OS)

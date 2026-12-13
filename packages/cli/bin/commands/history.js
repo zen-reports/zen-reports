@@ -176,6 +176,8 @@ function parseDatasetFilters(args) {
 
 /**
  * Handles all `zr history` subcommands (runs, flaky, regressions, slow, trend, files, tests, report, query, clean).
+ * The `report` subcommand supports `--remote`, which builds `history.json` from the
+ * configured remote server and does not require a local `history.db`.
  *
  * @param {string[]} subArgs - Command line sub-arguments passed to history.
  * @param {string} [cwd=process.cwd()] - Current working directory.
@@ -187,13 +189,6 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
   const sub = subArgs[0] || 'runs';
 
   if (sub === 'report') {
-    const dbPath = resolve(cwd, historyDir, 'history.db');
-    if (!existsSync(dbPath)) {
-      throw new Error(
-        `SQLite history database not found at "${historyDir}/history.db". Report generation requires local SQLite engine.`
-      );
-    }
-
     const useRemote = subArgs.includes('--remote');
     const remoteConfig = useRemote ? resolveRemoteHistoryConfig(cwd, historyDir) : null;
     if (remoteConfig) {
@@ -210,6 +205,17 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
       } finally {
         await remoteStore.close();
       }
+    }
+
+    // Local report generation reads history.db; remote mode queries the server
+    // directly and never needs it — healthy remote setups keep every run
+    // server-side, so the database may not exist at all (runs are only written
+    // locally when a remote upload fails and fallbackToLocal kicks in).
+    const dbPath = resolve(cwd, historyDir, 'history.db');
+    if (!existsSync(dbPath)) {
+      throw new Error(
+        `SQLite history database not found at "${historyDir}/history.db". Local report generation requires the local SQLite engine — run "zr history report --remote" to build history.json from the configured remote server instead.`
+      );
     }
 
     const { SqliteHistoryStore } = await import('../../dist/index.js');
