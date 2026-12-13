@@ -56,13 +56,13 @@ Remote History Options (--remote: runs, report, projects, show, flaky, regressio
   --api-key <KEY>                       Remote API key (overrides ZEN_SERVER_API_KEY and Zen config)
   --project-id <ID>                     Project binding for the API key (overrides ZEN_PROJECT_ID and Zen config)
   --project <ID>                        Scope the query to a project ID (local or remote; discover IDs with "zr history projects")
-  --execution-env <NAME>                Filter remote runs by execution environment
-  --test-env <NAME>                     Filter remote runs by test environment
-  --window-size <N>                     Number of recent runs to include in the query (remote)
+  --execution-env <NAME>                Filter runs by execution environment (local or remote)
+  --test-env <NAME>                     Filter runs by test environment (local or remote)
+  --window-size <N>                     Number of recent runs to include in the query (remote and "history report")
 
 Notes:
   - Analytics (flaky, regressions, slow, files, tests, trends) accept --remote to query the remote server's /api/v1/history aggregates; they fall back to local DuckDB history when --remote is omitted or the server lacks that endpoint. The "query" subcommand is local-only.
-  - --project <ID> scopes queries by project ID in both local and remote history; use --project-name <NAME> on files/tests to match by runner project name locally.
+  - --project <ID>, --execution-env <NAME>, and --test-env <NAME> scope queries in both local and remote history; use --project-name <NAME> on local files/tests to match by runner project name.
   - "zr history report --remote" against servers without /api/v1/history writes history.json with runs only (empty analytics sections).
 
 Summary Table Options:

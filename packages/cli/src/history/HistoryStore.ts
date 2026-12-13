@@ -27,6 +27,11 @@ export interface HistoryStore {
   /**
    * Queries aggregated historical metrics for HTML report embedding or CLI display.
    *
+   * Note on `projectId` scoping: `RemoteHistoryStore` falls back to its configured `projectId`
+   * (from options or `ZEN_PROJECT_ID`) when `projectIdOrFilters` omits `projectId`, because remote
+   * servers are multi-project. `SqliteHistoryStore` remains unscoped by default unless an explicit
+   * `projectId` is passed, because local `history.db` is typically single-project.
+   *
    * @param windowSize - Maximum number of recent runs to include in the trend window.
    * @param projectIdOrFilters - Optional project ID string or filter options scoping the query.
    * @returns Formatted historical dataset containing runs, flaky tests, regressions, and slowest tests.

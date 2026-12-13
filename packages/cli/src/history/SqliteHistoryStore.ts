@@ -6,6 +6,7 @@ import {
   buildSuitesFromCases,
   computePassRate,
   DEFAULT_TEST_ENVIRONMENT,
+  normalizeHistoryFilters,
 } from '@zen-reports/zen-core';
 import type { WriteRunHistoryOptions } from '../runHistoryWriter.js';
 import type {
@@ -1051,6 +1052,10 @@ export class SqliteHistoryStore implements HistoryStore {
   /**
    * Generates aggregated historical data from the SQLite database.
    *
+   * Unlike `RemoteHistoryStore`, `SqliteHistoryStore` does not fall back to a configured
+   * default `projectId` when `projectIdOrFilters` omits `projectId`; local queries remain
+   * unscoped unless an explicit `projectId` is provided.
+   *
    * @param windowSize - Maximum number of recent runs in the shared window; the runs list and every analytics section (flaky, slowest, regressions, files, tests, project trends) are limited to it.
    * @param projectIdOrFilters - Optional project ID string or filter options. All sections (runs, flaky, regressions, slowest, files, tests, project trends) are scoped to the matching runs.
    * @returns Aggregated history dataset.
@@ -1065,10 +1070,7 @@ export class SqliteHistoryStore implements HistoryStore {
       throw new Error('Database not initialized');
     }
 
-    const filters: HistoryFilterOptions =
-      typeof projectIdOrFilters === 'string'
-        ? { projectId: projectIdOrFilters }
-        : (projectIdOrFilters ?? {});
+    const filters = normalizeHistoryFilters(projectIdOrFilters);
     const whereClauses: string[] = [];
     const whereParams: Array<string | number> = [];
 

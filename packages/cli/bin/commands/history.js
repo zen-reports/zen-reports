@@ -123,13 +123,13 @@ export function extractPositionalArgs(args) {
 }
 
 /**
- * Parses the remote history query overrides accepted by remote history commands
+ * Parses the mode-agnostic history query scope options accepted by history commands
  * (`--project`, `--window-size`, `--execution-env`, `--test-env`).
  *
  * @param {string[]} args - Raw CLI arguments to scan for flag values.
  * @returns {{ projectId: string | undefined, windowSize: number | undefined, executionEnvironment: string | undefined, testEnvironment: string | undefined }} Parsed query overrides.
  */
-export function parseRemoteQueryOptions(args) {
+export function parseHistoryQueryOptions(args) {
   const projectId = getFlagValue(args, '--project');
   const rawWindowSize = getFlagValue(args, '--window-size');
   const executionEnvironment = getFlagValue(args, '--execution-env');
@@ -160,14 +160,15 @@ export function parseRemoteQueryOptions(args) {
 }
 
 /**
- * Builds the shared filter object used by the `files` and `tests` history subcommands.
+ * Parses dataset-specific filter flags (`--project-name`, `--file`, `--run-id`) used by the
+ * `files` and `tests` history subcommands. Scope flags (`--project`, `--execution-env`,
+ * `--test-env`) are parsed separately by `parseHistoryQueryOptions`.
  *
  * @param {string[]} args - Raw CLI arguments.
- * @returns {object} Filter values keyed by project, file, and runId.
+ * @returns {{ projectName: string | undefined, file: string | undefined, runId: string | undefined }} Dataset filter values.
  */
 function parseDatasetFilters(args) {
   return {
-    projectId: getFlagValue(args, '--project'),
     projectName: getFlagValue(args, '--project-name'),
     file: getFlagValue(args, '--file'),
     runId: getFlagValue(args, '--run-id'),
@@ -579,7 +580,7 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
       const remoteStore = new RemoteHistoryStore({ ...remoteConfig, outputDir: historyDir });
       try {
         const { projectId, windowSize, executionEnvironment, testEnvironment } =
-          parseRemoteQueryOptions(subArgs);
+          parseHistoryQueryOptions(subArgs);
         const historyData = await remoteStore.getHistoryData(windowSize, {
           projectId,
           executionEnvironment,
@@ -614,11 +615,8 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
       autoMigrate: false,
     });
     try {
-      const projectId = getFlagValue(subArgs, '--project');
-      const executionEnvironment = getFlagValue(subArgs, '--execution-env');
-      const testEnvironment = getFlagValue(subArgs, '--test-env');
-      const rawWindowSize = getFlagValue(subArgs, '--window-size');
-      const windowSize = rawWindowSize ? Number(rawWindowSize) : undefined;
+      const { projectId, windowSize, executionEnvironment, testEnvironment } =
+        parseHistoryQueryOptions(subArgs);
       const historyData = await store.getHistoryData(windowSize, {
         projectId,
         executionEnvironment,
@@ -1242,7 +1240,7 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
       const remoteStore = new RemoteHistoryStore({ ...remoteConfig, outputDir: historyDir });
       try {
         const { projectId, windowSize, executionEnvironment, testEnvironment } =
-          parseRemoteQueryOptions(subArgs);
+          parseHistoryQueryOptions(subArgs);
         const history = await remoteStore.getHistoryData(windowSize, {
           projectId,
           executionEnvironment,
@@ -1307,7 +1305,7 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
       const remoteStore = new RemoteHistoryStore({ ...remoteConfig, outputDir: historyDir });
       try {
         const { projectId, windowSize, executionEnvironment, testEnvironment } =
-          parseRemoteQueryOptions(subArgs);
+          parseHistoryQueryOptions(subArgs);
         const analytics = await remoteStore.getHistoryAnalytics(windowSize, {
           projectId,
           executionEnvironment,
@@ -1349,10 +1347,13 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
   const conn = await openDuckDb();
   await setupHistorySource(conn, historyDir, cwd);
 
+  const { projectId, executionEnvironment, testEnvironment } = parseHistoryQueryOptions(subArgs);
+  const scopeFilters = { projectId, executionEnvironment, testEnvironment };
+
   try {
     switch (sub) {
       case 'runs': {
-        const scopedRuns = scopeHistorySql(RUNS_SQL, getFlagValue(subArgs, '--project'));
+        const scopedRuns = scopeHistorySql(RUNS_SQL, scopeFilters);
         await handleDataset(
           await runQuery(conn, scopedRuns.sql, scopedRuns.params),
           'No historic test runs found.',
@@ -1367,7 +1368,7 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
       }
 
       case 'flaky': {
-        const scopedFlaky = scopeHistorySql(FLAKY_SQL, getFlagValue(subArgs, '--project'));
+        const scopedFlaky = scopeHistorySql(FLAKY_SQL, scopeFilters);
         await handleDataset(
           await runQuery(conn, scopedFlaky.sql, scopedFlaky.params),
           'No flaky tests found.',
@@ -1382,10 +1383,7 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
       }
 
       case 'regressions': {
-        const scopedRegressions = scopeHistorySql(
-          REGRESSIONS_SQL,
-          getFlagValue(subArgs, '--project')
-        );
+        const scopedRegressions = scopeHistorySql(REGRESSIONS_SQL, scopeFilters);
         await handleDataset(
           await runQuery(conn, scopedRegressions.sql, scopedRegressions.params),
           'No test regressions found.',
@@ -1403,7 +1401,7 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
               ? subArgs[1]
               : '10';
         const limit = Math.max(1, parseInt(rawLimit, 10) || 10);
-        const scopedSlow = scopeHistorySql(SLOW_SQL, getFlagValue(subArgs, '--project'));
+        const scopedSlow = scopeHistorySql(SLOW_SQL, scopeFilters);
         const table = await runQuery(conn, scopedSlow.sql, [...scopedSlow.params, limit]);
         await handleDataset(table, 'No slow tests found.', 'slow tests', {
           all: isAllFlag,
@@ -1423,10 +1421,7 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
           );
         }
         if (trendMetric === 'duration') {
-          const scopedDuration = scopeHistorySql(
-            DURATION_TREND_SQL,
-            getFlagValue(subArgs, '--project')
-          );
+          const scopedDuration = scopeHistorySql(DURATION_TREND_SQL, scopeFilters);
           const queryRes = await runQuery(conn, scopedDuration.sql, scopedDuration.params);
           const transformedRows = (queryRes.rows || []).map((r) => {
             let deltaStr = '-';
@@ -1456,7 +1451,7 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
             interactive: isInteractiveSession && !isExport,
           });
         } else {
-          const scopedTrend = scopeHistorySql(TREND_SQL, getFlagValue(subArgs, '--project'));
+          const scopedTrend = scopeHistorySql(TREND_SQL, scopeFilters);
           await handleDataset(
             await runQuery(conn, scopedTrend.sql, scopedTrend.params),
             'No trend data found.',
@@ -1472,7 +1467,7 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
       }
 
       case 'files': {
-        const fileFilters = parseDatasetFilters(subArgs);
+        const fileFilters = { ...parseDatasetFilters(subArgs), ...scopeFilters };
         const fileQuery = buildFilesSummarySql(fileFilters);
         await handleDataset(
           await runQuery(conn, fileQuery.sql, fileQuery.params),
@@ -1484,7 +1479,7 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
       }
 
       case 'tests': {
-        const testFilters = parseDatasetFilters(subArgs);
+        const testFilters = { ...parseDatasetFilters(subArgs), ...scopeFilters };
         const testQuery = buildTestsSummarySql(testFilters);
         await handleDataset(
           await runQuery(conn, testQuery.sql, testQuery.params),

@@ -2,7 +2,12 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync, mkdirSy
 import { dirname, relative, resolve } from 'path';
 import * as clack from '@clack/prompts';
 import pc from 'picocolors';
-import { exportToCsvString, formatDuration, generateExportFilename } from '@zen-reports/zen-core';
+import {
+  exportToCsvString,
+  formatDuration,
+  generateExportFilename,
+  normalizeHistoryFilters,
+} from '@zen-reports/zen-core';
 import { getReportOutputDir, loadZenConfig } from '../../dist/index.js';
 
 export {
@@ -864,6 +869,14 @@ export async function setupHistorySource(conn, historyDir, cwd = process.cwd()) 
     }
     const escapedPath = sanitizedDbPath.replace(/'/g, "''");
     await conn.run(`ATTACH IF NOT EXISTS '${escapedPath}' AS history (TYPE SQLITE)`);
+    const runsColsReader = await conn.runAndReadAll('DESCRIBE history.history_runs');
+    const runsColNames = new Set(runsColsReader.getRowObjects().map((c) => String(c.column_name)));
+    const execEnvSelect = runsColNames.has('execution_environment')
+      ? 'r.execution_environment'
+      : 'CAST(NULL AS VARCHAR) AS execution_environment';
+    const testEnvSelect = runsColNames.has('test_environment')
+      ? 'r.test_environment'
+      : 'CAST(NULL AS VARCHAR) AS test_environment';
     await conn.run(`CREATE OR REPLACE VIEW history_src AS
       SELECT
         r.run_id,
@@ -894,6 +907,8 @@ export async function setupHistorySource(conn, historyDir, cwd = process.cwd()) 
         r.git_branch,
         r.git_commit,
         r.git_commit_full,
+        ${execEnvSelect},
+        ${testEnvSelect},
         t.file,
         t.suite,
         t.title,
@@ -919,11 +934,12 @@ export async function setupHistorySource(conn, historyDir, cwd = process.cwd()) 
     );
     const colsReader = await conn.runAndReadAll('DESCRIBE history_src_raw');
     const colNames = new Set(colsReader.getRowObjects().map((c) => String(c.column_name)));
-    const extraProjectId = colNames.has('project_id')
-      ? ''
-      : ', CAST(NULL AS VARCHAR) AS project_id';
+    const extraCols = ['project_id', 'execution_environment', 'test_environment']
+      .filter((col) => !colNames.has(col))
+      .map((col) => `, CAST(NULL AS VARCHAR) AS ${col}`)
+      .join('');
     await conn.run(
-      `CREATE OR REPLACE VIEW history_src AS SELECT *${extraProjectId} FROM history_src_raw`
+      `CREATE OR REPLACE VIEW history_src AS SELECT *${extraCols} FROM history_src_raw`
     );
     return { isSqlite: false, target: runsGlob };
   }
@@ -979,20 +995,53 @@ export async function runQuery(conn, sql, params) {
 }
 
 /**
- * Scopes a `history_src` DuckDB query to a specific `project_id` when provided.
+ * Builds SQL predicate fragments and bound parameters for shared `HistoryFilterOptions` fields.
+ *
+ * @param {object} [filters={}] - History scope filter options.
+ * @param {string} [filters.projectId] - Exact project identifier filter.
+ * @param {string} [filters.executionEnvironment] - Exact execution environment filter.
+ * @param {string} [filters.testEnvironment] - Exact test environment filter.
+ * @returns {{ clauses: string[], params: unknown[] }} SQL predicate fragments and bound parameters.
+ */
+export function historyScopeClause(filters = {}) {
+  const clauses = [];
+  const params = [];
+
+  if (filters.projectId !== undefined) {
+    clauses.push('project_id = ?');
+    params.push(filters.projectId);
+  }
+
+  if (filters.executionEnvironment !== undefined) {
+    clauses.push('execution_environment = ?');
+    params.push(filters.executionEnvironment);
+  }
+
+  if (filters.testEnvironment !== undefined) {
+    clauses.push('test_environment = ?');
+    params.push(filters.testEnvironment);
+  }
+
+  return { clauses, params };
+}
+
+/**
+ * Scopes a `history_src` DuckDB query to a specific `project_id` and/or environment filters when provided.
  *
  * @param {string} sql - Base SQL query referencing `history_src`.
- * @param {string | undefined} projectId - Optional project identifier filter.
+ * @param {string | object | undefined} projectIdOrFilters - Optional project identifier string or `HistoryFilterOptions`.
  * @returns {{ sql: string, params: unknown[] }} Scoped SQL and bound parameters.
  */
-export function scopeHistorySql(sql, projectId) {
-  if (!projectId) return { sql, params: [] };
+export function scopeHistorySql(sql, projectIdOrFilters) {
+  const filters = normalizeHistoryFilters(projectIdOrFilters);
+  const { clauses, params } = historyScopeClause(filters);
+  if (clauses.length === 0) return { sql, params: [] };
   return {
     sql: sql.replace(
       /\bFROM history_src\b/g,
-      'FROM (SELECT * FROM history_src WHERE project_id = ?) AS history_src'
+      `FROM (SELECT * FROM history_src WHERE ${clauses.join(' AND ')}) AS history_src`
     ),
-    params: [projectId],
+    params,
   };
 }
 
@@ -1099,19 +1148,15 @@ const FILES_SUMMARY_SELECT = `SELECT file, count(DISTINCT run_id) AS runs, count
  * @param {string} baseSql - Base select query ending before GROUP BY.
  * @param {object} [filters={}] - Filter options.
  * @param {string} [filters.projectId] - Exact project identifier filter.
+ * @param {string} [filters.executionEnvironment] - Exact execution environment filter.
+ * @param {string} [filters.testEnvironment] - Exact test environment filter.
  * @param {string} [filters.projectName] - Exact runner project name filter.
  * @param {string} [filters.file] - Exact spec file path filter.
  * @param {string} [filters.runId] - Exact run id filter.
  * @returns {{ sql: string, params: unknown[] }} Filtered query and bound parameters.
  */
 function appendSummaryFilters(baseSql, filters = {}) {
-  const clauses = [];
-  const params = [];
-
-  if (filters.projectId !== undefined) {
-    clauses.push('project_id = ?');
-    params.push(filters.projectId);
-  }
+  const { clauses, params } = historyScopeClause(filters);
 
   if (filters.projectName !== undefined) {
     clauses.push('project = ?');
@@ -1138,6 +1183,8 @@ function appendSummaryFilters(baseSql, filters = {}) {
  *
  * @param {object} [filters={}] - Filter options.
  * @param {string} [filters.projectId] - Exact project identifier filter.
+ * @param {string} [filters.executionEnvironment] - Exact execution environment filter.
+ * @param {string} [filters.testEnvironment] - Exact test environment filter.
  * @param {string} [filters.projectName] - Exact runner project name filter.
  * @param {string} [filters.file] - Exact spec file path filter.
  * @param {string} [filters.runId] - Exact run id filter.
@@ -1155,6 +1202,8 @@ const TESTS_SUMMARY_SELECT = `SELECT suite, file, title, project, count(DISTINCT
  *
  * @param {object} [filters={}] - Filter options.
  * @param {string} [filters.projectId] - Exact project identifier filter.
+ * @param {string} [filters.executionEnvironment] - Exact execution environment filter.
+ * @param {string} [filters.testEnvironment] - Exact test environment filter.
  * @param {string} [filters.projectName] - Exact runner project name filter.
  * @param {string} [filters.file] - Exact spec file path filter.
  * @param {string} [filters.runId] - Exact run id filter.

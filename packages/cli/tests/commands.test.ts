@@ -424,21 +424,23 @@ test.describe('Report Server History Query Filters', () => {
   });
 });
 
-test.describe('Remote History Query Flag Parser', () => {
+test.describe('History Query Flag Parser', () => {
   test('returns undefined overrides when no flags are passed', async () => {
-    const { parseRemoteQueryOptions } = await import('../bin/commands/history.js');
+    const { parseHistoryQueryOptions } = await import('../bin/commands/history.js');
 
-    expect(parseRemoteQueryOptions(['runs', '--remote'])).toEqual({
+    expect(parseHistoryQueryOptions(['runs', '--remote'])).toEqual({
       projectId: undefined,
       windowSize: undefined,
+      executionEnvironment: undefined,
+      testEnvironment: undefined,
     });
   });
 
   test('parses --project and --window-size into query overrides', async () => {
-    const { parseRemoteQueryOptions } = await import('../bin/commands/history.js');
+    const { parseHistoryQueryOptions } = await import('../bin/commands/history.js');
 
     expect(
-      parseRemoteQueryOptions([
+      parseHistoryQueryOptions([
         'report',
         '--remote',
         '--project',
@@ -446,24 +448,29 @@ test.describe('Remote History Query Flag Parser', () => {
         '--window-size',
         '25',
       ])
-    ).toEqual({ projectId: 'frontend-e2e', windowSize: 25 });
+    ).toEqual({
+      projectId: 'frontend-e2e',
+      windowSize: 25,
+      executionEnvironment: undefined,
+      testEnvironment: undefined,
+    });
   });
 
   test('rejects a non-positive or non-numeric window size', async () => {
-    const { parseRemoteQueryOptions } = await import('../bin/commands/history.js');
+    const { parseHistoryQueryOptions } = await import('../bin/commands/history.js');
 
-    expect(() => parseRemoteQueryOptions(['runs', '--window-size', '0'])).toThrow(
+    expect(() => parseHistoryQueryOptions(['runs', '--window-size', '0'])).toThrow(
       /Invalid value for --window-size/
     );
-    expect(() => parseRemoteQueryOptions(['runs', '--window-size', 'abc'])).toThrow(
+    expect(() => parseHistoryQueryOptions(['runs', '--window-size', 'abc'])).toThrow(
       /Invalid value for --window-size/
     );
   });
 
   test('throws when a flag is missing its value', async () => {
-    const { parseRemoteQueryOptions } = await import('../bin/commands/history.js');
+    const { parseHistoryQueryOptions } = await import('../bin/commands/history.js');
 
-    expect(() => parseRemoteQueryOptions(['runs', '--project'])).toThrow(
+    expect(() => parseHistoryQueryOptions(['runs', '--project'])).toThrow(
       /Missing value for --project/
     );
   });
@@ -827,10 +834,10 @@ test.describe('Remote Env Filter Flags', () => {
   });
 
   test('parses --execution-env and --test-env into query overrides', async () => {
-    const { parseRemoteQueryOptions } = await import('../bin/commands/history.js');
+    const { parseHistoryQueryOptions } = await import('../bin/commands/history.js');
 
     expect(
-      parseRemoteQueryOptions([
+      parseHistoryQueryOptions([
         'runs',
         '--remote',
         '--execution-env',
@@ -1440,6 +1447,70 @@ test.describe('Local DuckDB --project Scoping', () => {
         expect(jsonlRuns.rows).toHaveLength(0);
       } finally {
         rmSync(jsonlDir, { recursive: true, force: true });
+      }
+      // Also verify pre-migration SQLite DB without execution_environment/test_environment works
+      const preMigDir = mkdtempSync(join(tmpdir(), 'zen-duckdb-legacy-'));
+      try {
+        const { DatabaseSync } = await import('node:sqlite');
+        const preMigDb = new DatabaseSync(join(preMigDir, 'history.db'));
+        preMigDb.exec(`
+          CREATE TABLE history_runs (
+            run_id TEXT PRIMARY KEY,
+            run_name TEXT NOT NULL,
+            executor_name TEXT,
+            executor_email TEXT,
+            project_id TEXT NOT NULL,
+            project_name TEXT,
+            started_at TEXT NOT NULL,
+            ended_at TEXT NOT NULL,
+            run_duration_ms INTEGER NOT NULL,
+            run_sequential_duration_ms INTEGER,
+            run_total INTEGER NOT NULL,
+            run_passed INTEGER NOT NULL,
+            run_flaky INTEGER NOT NULL,
+            run_failed INTEGER NOT NULL,
+            run_skipped INTEGER NOT NULL,
+            run_timed_out INTEGER NOT NULL,
+            run_interrupted INTEGER NOT NULL,
+            run_workers INTEGER,
+            run_projects INTEGER,
+            step_assertions INTEGER,
+            step_actions INTEGER,
+            step_network INTEGER,
+            step_hooks INTEGER,
+            step_waits INTEGER,
+            step_others INTEGER,
+            git_branch TEXT,
+            git_commit TEXT,
+            git_commit_full TEXT
+          );
+          CREATE TABLE history_test_cases (
+            run_id TEXT NOT NULL,
+            file TEXT,
+            suite TEXT,
+            title TEXT,
+            project TEXT,
+            status TEXT,
+            duration_ms INTEGER,
+            attempts INTEGER,
+            failed_attempts INTEGER,
+            passed_on_retry INTEGER,
+            error_message TEXT,
+            error_stack TEXT,
+            error_file TEXT,
+            error_line INTEGER,
+            tags TEXT
+          );
+        `);
+        preMigDb.close();
+
+        const preMigConn = await openDuckDb();
+        await setupHistorySource(preMigConn, '.', preMigDir);
+        const envScoped = scopeHistorySql(RUNS_SQL, { executionEnvironment: 'ci' });
+        const envRuns = await runQuery(preMigConn, envScoped.sql, envScoped.params);
+        expect(envRuns.rows).toHaveLength(0);
+      } finally {
+        rmSync(preMigDir, { recursive: true, force: true });
       }
     } finally {
       rmSync(dir, { recursive: true, force: true });

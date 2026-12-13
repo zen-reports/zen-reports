@@ -38,6 +38,20 @@ export interface HistoryFilterOptions {
   testEnvironment?: string;
 }
 
+/**
+ * Normalizes a legacy string `projectId` or a `HistoryFilterOptions` object into a `HistoryFilterOptions` object.
+ *
+ * @param projectIdOrFilters - Optional project ID string or filter options object.
+ * @returns Normalized filter options object.
+ */
+export function normalizeHistoryFilters(
+  projectIdOrFilters?: string | HistoryFilterOptions
+): HistoryFilterOptions {
+  return typeof projectIdOrFilters === 'string'
+    ? { projectId: projectIdOrFilters }
+    : (projectIdOrFilters ?? {});
+}
+
 /** Summary entry returned by `GET /api/v1/projects`. */
 export interface RemoteProjectSummary {
   projectId: string;

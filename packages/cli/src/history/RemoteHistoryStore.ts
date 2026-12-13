@@ -3,7 +3,11 @@ import * as path from 'path';
 import { buildRunId, normalizeRunner } from '../runHistory.js';
 import { getGitBranch, getGitCommit } from '../gitUtils.js';
 import { getExecutionEnvironment } from '../system.js';
-import { buildSuitesFromCases, DEFAULT_TEST_ENVIRONMENT } from '@zen-reports/zen-core';
+import {
+  buildSuitesFromCases,
+  DEFAULT_TEST_ENVIRONMENT,
+  normalizeHistoryFilters,
+} from '@zen-reports/zen-core';
 import type { HistoryStore } from './HistoryStore.js';
 import type { WriteRunHistoryOptions } from '../runHistoryWriter.js';
 import type {
@@ -565,27 +569,21 @@ export class RemoteHistoryStore implements HistoryStore {
   }
 
   /**
-   * Fetches aggregated history analytics from the remote server's `/api/v1/history`
-   * endpoint — runs plus the flaky/regression/slowest/files/tests sections.
+   * Builds query parameters for `/api/v1/history` or `/api/v1/runs` requests, applying the store's
+   * configured `projectId` as a fallback when the caller does not specify one.
    *
-   * Unlike `getHistoryData`, this method does not fall back to `/api/v1/runs` when the
-   * server lacks `/api/v1/history`; it returns `null` so callers can degrade gracefully
-   * (e.g. warn and query local history instead).
-   *
-   * @param windowSize - Maximum number of runs to aggregate (default: 50).
-   * @param projectIdOrFilters - Optional project ID string or filter options; projectId defaults to the store's configured projectId.
-   * @returns The aggregated history payload, or `null` when the server does not expose `/api/v1/history`.
+   * @param windowSize - Maximum number of runs to request.
+   * @param filters - Normalized history filter options.
+   * @param limitParamName - Query parameter name for the run limit (`windowSize` or `limit`).
+   * @returns Populated `URLSearchParams` instance.
    */
-  async getHistoryAnalytics(
-    windowSize = 50,
-    projectIdOrFilters?: string | HistoryFilterOptions
-  ): Promise<HistoryData | null> {
-    const filters: HistoryFilterOptions =
-      typeof projectIdOrFilters === 'string'
-        ? { projectId: projectIdOrFilters }
-        : (projectIdOrFilters ?? {});
+  private buildHistoryQueryParams(
+    windowSize: number,
+    filters: HistoryFilterOptions,
+    limitParamName: 'windowSize' | 'limit' = 'windowSize'
+  ): URLSearchParams {
     const effectiveProjectId = filters.projectId ?? this.projectId;
-    const params = new URLSearchParams({ windowSize: String(windowSize) });
+    const params = new URLSearchParams({ [limitParamName]: String(windowSize) });
     if (effectiveProjectId) {
       params.set('projectId', effectiveProjectId);
     }
@@ -595,6 +593,30 @@ export class RemoteHistoryStore implements HistoryStore {
     if (filters.testEnvironment) {
       params.set('testEnvironment', filters.testEnvironment);
     }
+    return params;
+  }
+
+  /**
+   * Fetches aggregated history analytics from the remote server's `/api/v1/history`
+   * endpoint — runs plus the flaky/regression/slowest/files/tests sections.
+   *
+   * Unlike `getHistoryData`, this method does not fall back to `/api/v1/runs` when the
+   * server lacks `/api/v1/history`; it returns `null` so callers can degrade gracefully
+   * (e.g. warn and query local history instead).
+   *
+   * Falls back to this store's configured `projectId` (from options or `ZEN_PROJECT_ID`) when
+   * `projectIdOrFilters` omits `projectId`.
+   *
+   * @param windowSize - Maximum number of runs to aggregate (default: 50).
+   * @param projectIdOrFilters - Optional project ID string or filter options; projectId defaults to the store's configured projectId.
+   * @returns The aggregated history payload, or `null` when the server does not expose `/api/v1/history`.
+   */
+  async getHistoryAnalytics(
+    windowSize = 50,
+    projectIdOrFilters?: string | HistoryFilterOptions
+  ): Promise<HistoryData | null> {
+    const filters = normalizeHistoryFilters(projectIdOrFilters);
+    const params = this.buildHistoryQueryParams(windowSize, filters);
 
     const res = await fetch(`${this.serverUrl}/api/v1/history?${params.toString()}`, {
       headers: this.getHeaders(),
@@ -617,6 +639,9 @@ export class RemoteHistoryStore implements HistoryStore {
    * Retrieves aggregated historical runs from the remote server, optionally scoped to a project
    * and/or execution/test environment.
    *
+   * Falls back to this store's configured `projectId` (from options or `ZEN_PROJECT_ID`) when
+   * `projectIdOrFilters` omits `projectId`.
+   *
    * @param windowSize - Maximum number of runs to fetch (default: 50).
    * @param projectIdOrFilters - Optional project ID string or filter options; projectId defaults to the store's configured projectId.
    * @returns Historical run dataset.
@@ -625,21 +650,8 @@ export class RemoteHistoryStore implements HistoryStore {
     windowSize = 50,
     projectIdOrFilters?: string | HistoryFilterOptions
   ): Promise<HistoryData> {
-    const filters: HistoryFilterOptions =
-      typeof projectIdOrFilters === 'string'
-        ? { projectId: projectIdOrFilters }
-        : (projectIdOrFilters ?? {});
-    const effectiveProjectId = filters.projectId ?? this.projectId;
-    const historyParams = new URLSearchParams({ windowSize: String(windowSize) });
-    if (effectiveProjectId) {
-      historyParams.set('projectId', effectiveProjectId);
-    }
-    if (filters.executionEnvironment) {
-      historyParams.set('executionEnvironment', filters.executionEnvironment);
-    }
-    if (filters.testEnvironment) {
-      historyParams.set('testEnvironment', filters.testEnvironment);
-    }
+    const filters = normalizeHistoryFilters(projectIdOrFilters);
+    const historyParams = this.buildHistoryQueryParams(windowSize, filters);
 
     const res = await fetch(`${this.serverUrl}/api/v1/history?${historyParams.toString()}`, {
       headers: this.getHeaders(),
@@ -658,16 +670,7 @@ export class RemoteHistoryStore implements HistoryStore {
     }
 
     // Fallback for older servers without /api/v1/history
-    const runsParams = new URLSearchParams({ limit: String(windowSize) });
-    if (effectiveProjectId) {
-      runsParams.set('projectId', effectiveProjectId);
-    }
-    if (filters.executionEnvironment) {
-      runsParams.set('executionEnvironment', filters.executionEnvironment);
-    }
-    if (filters.testEnvironment) {
-      runsParams.set('testEnvironment', filters.testEnvironment);
-    }
+    const runsParams = this.buildHistoryQueryParams(windowSize, filters, 'limit');
     const runsRes = await fetch(`${this.serverUrl}/api/v1/runs?${runsParams.toString()}`, {
       headers: this.getHeaders(),
     });
