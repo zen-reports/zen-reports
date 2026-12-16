@@ -105,6 +105,8 @@ export function handleShow(cwd = process.cwd()) {
 
   const dbPath = join(reportDir, 'history.db');
   let historyStore = null;
+  let remoteHistoryError = null;
+  let remoteHistoryPromise = null;
   const useRemote = process.argv.includes('--remote');
   let historyNote = '';
 
@@ -117,13 +119,15 @@ export function handleShow(cwd = process.cwd()) {
         outputDir,
       });
       historyNote = `History: remote (${remoteConfig.serverUrl})`;
-      historyStore
+      remoteHistoryPromise = historyStore
         .getHistoryData()
         .then((remoteHistory) => {
+          remoteHistoryError = null;
           writeFileSync(join(reportDir, 'history.json'), JSON.stringify(remoteHistory, null, 2));
         })
         .catch((err) => {
-          if (err?.status === 400 || err?.status === 403) {
+          if (err?.status === 400 || err?.status === 403 || err?.status === 401) {
+            remoteHistoryError = { status: err.status, message: err.message };
             console.warn(`[zen-reports] ${err.message}`);
           }
         });
@@ -172,13 +176,30 @@ export function handleShow(cwd = process.cwd()) {
           );
           return;
         }
+        const sanitizedConfig =
+          zenConfig?.history?.apiKey !== undefined
+            ? { ...zenConfig, history: { ...zenConfig.history, apiKey: '***' } }
+            : zenConfig;
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify(zenConfig));
+        res.end(JSON.stringify(sanitizedConfig));
       } catch (error) {
         res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify({ error: error?.message || String(error) }));
       }
       return;
+    }
+
+    if (pathname === '/history.json' && req.method === 'GET') {
+      if (remoteHistoryPromise) {
+        await remoteHistoryPromise;
+      }
+      if (remoteHistoryError) {
+        res.writeHead(remoteHistoryError.status, {
+          'Content-Type': 'application/json; charset=utf-8',
+        });
+        res.end(JSON.stringify({ error: remoteHistoryError.message }));
+        return;
+      }
     }
 
     // API Routes for Multi-Run Browsing

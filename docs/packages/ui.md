@@ -125,7 +125,7 @@ src/components/
     ├── GuideModal.tsx, LearnMoreButton.tsx, ShortcutsModal.tsx, InfoTooltip.tsx, StatusPill.tsx
     ├── SearchInput.tsx, MultiSelectFilter.tsx, TagCloudModal.tsx
     ├── StatCard.tsx, PassRateBadge.tsx, StatusCountBadge.tsx, TestCaseCard.tsx
-    ├── TestCaseDetail.tsx, RunSwitcherModal.tsx, Toast.tsx
+    ├── TestCaseDetail.tsx, RunSwitcherModal.tsx, ProjectFilterDropdown.tsx, Toast.tsx
     ├── BackToTopButton.tsx, HistoryDisabledBanner.tsx, OfflineHistoryNotice.tsx, NotificationsBanner.tsx
 ```
 

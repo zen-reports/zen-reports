@@ -142,14 +142,26 @@ describe('RunSwitcherModal', () => {
       />
     );
 
-    const group = screen.getByRole('group', { name: /filter runs by project/i });
-    const frontend = within(group).getByRole('button', { name: /^Frontend/ });
-    const backend = within(group).getByRole('button', { name: /^Backend/ });
+    const trigger = screen.getByRole('button', { name: /filter runs by project/i });
+    expect(trigger).toHaveTextContent('Frontend');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
 
-    expect(frontend).toHaveAttribute('aria-pressed', 'true');
-    expect(backend).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
 
-    fireEvent.click(backend);
+    const listbox = screen.getByRole('listbox', { name: /projects/i });
+    const frontend = within(listbox).getByRole('option', { name: /Frontend/i });
+    const backend = within(listbox).getByRole('option', { name: /Backend/i });
+
+    expect(frontend).toHaveAttribute('aria-selected', 'true');
+    expect(backend).toHaveAttribute('aria-selected', 'false');
+
+    fireEvent.change(screen.getByRole('textbox', { name: /filter projects/i }), {
+      target: { value: 'backend-api' },
+    });
+    expect(within(listbox).queryByRole('option', { name: /Frontend/i })).not.toBeInTheDocument();
+
+    fireEvent.click(within(listbox).getByRole('option', { name: /Backend/i }));
     expect(onSelectProject).toHaveBeenCalledWith('backend-api');
   });
 });

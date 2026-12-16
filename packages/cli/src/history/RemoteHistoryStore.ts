@@ -663,9 +663,11 @@ export class RemoteHistoryStore implements HistoryStore {
 
     if (res.status === 400 || res.status === 403) {
       const detail = await this.readErrorMessage(res);
+      const requestedProjectId = filters.projectId ?? this.projectId;
+      const projectSuffix = requestedProjectId ? ` "${requestedProjectId}"` : '';
       throw new RemoteHistoryError(
         res.status,
-        `Project scope error querying history (${res.status}): ${detail}`
+        `Project scope error querying history: ${res.status} - ${detail}${projectSuffix}`
       );
     }
 
@@ -678,9 +680,11 @@ export class RemoteHistoryStore implements HistoryStore {
     if (!runsRes.ok) {
       const detail = await this.readErrorMessage(runsRes);
       if (runsRes.status === 400 || runsRes.status === 403) {
+        const requestedProjectId = filters.projectId ?? this.projectId;
+        const projectSuffix = requestedProjectId ? ` "${requestedProjectId}"` : '';
         throw new RemoteHistoryError(
           runsRes.status,
-          `Project scope error querying runs (${runsRes.status}): ${detail}`
+          `Project scope error querying runs: ${runsRes.status} - ${detail}${projectSuffix}`
         );
       }
       throw new RemoteHistoryError(

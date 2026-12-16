@@ -323,12 +323,17 @@ export async function writeRunHistory(
         return;
       } catch (remoteError) {
         if (!fallbackToLocal) {
-          throw remoteError;
+          const message = remoteError instanceof Error ? remoteError.message : String(remoteError);
+          console.error(
+            `[zen-reports] Remote history upload failed (fallbackToLocal is false): ${message}`
+          );
+          process.exitCode = 1;
+          return;
         }
 
         printZenWarning(
           'Remote history ingestion failed; falling back to local SQLite store.',
-          remoteError
+          remoteError instanceof Error ? remoteError.message : String(remoteError)
         );
 
         const notice =

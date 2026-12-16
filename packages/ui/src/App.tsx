@@ -139,6 +139,7 @@ export default function App() {
   const [reportData, setReportData] = useState<ReportData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [historyData, setHistoryData] = useState<HistoryData | null>(null);
+  const [historyError, setHistoryError] = useState<string | null>(null);
   const [projects, setProjects] = useState<RemoteProjectSummary[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string>(
     () => readUrlFilters().projectId
@@ -721,10 +722,26 @@ export default function App() {
         // so the user gets complete historical depth seamlessly
         if (typeof window !== 'undefined' && window.location.protocol !== 'file:') {
           try {
-            const resp = await fetch('./history.json');
+            const resp = await fetch('./history.json', { cache: 'no-store' });
             if (resp.ok) {
               const fullHistory = (await resp.json()) as HistoryData;
               setHistoryData(fullHistory);
+              setHistoryError(null);
+              return;
+            }
+            if (resp.status === 403 || resp.status === 401) {
+              let detail = 'API key is not authorized for the requested projectId.';
+              try {
+                const errBody = (await resp.json()) as { error?: string; message?: string };
+                if (errBody.error || errBody.message) {
+                  detail = errBody.error ?? errBody.message ?? detail;
+                }
+              } catch {
+                /* ignore non-JSON error body */
+              }
+              setHistoryData(null);
+              setProjects([]);
+              setHistoryError(detail);
               return;
             }
           } catch {
@@ -1402,7 +1419,48 @@ export default function App() {
             setDarkMode(mode);
             localStorage.setItem('zen-dark-mode', mode);
           }}
+          projects={projects}
+          selectedProjectId={selectedProjectId}
+          onSelectProject={handleSelectProject}
         />
+
+        {historyError && (
+          <div
+            role="alert"
+            className="mx-4 mt-3 flex items-center justify-between gap-3 rounded-lg border border-danger/40 bg-danger/10 px-4 py-2.5 text-xs text-danger sm:mx-6"
+          >
+            <div className="flex items-center gap-2">
+              <svg
+                className="size-4 shrink-0 text-danger"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z"
+                />
+              </svg>
+              <div>
+                <span className="font-semibold">Remote history unavailable: </span>
+                <span>{historyError}</span>
+                <p className="mt-0.5 text-[11px] opacity-80">
+                  Showing the latest run from the local report.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setHistoryError(null)}
+              aria-label="Dismiss error"
+              className="shrink-0 rounded px-2 py-0.5 text-xs font-medium hover:bg-danger/20"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
         <div className="relative flex min-h-0 flex-1 flex-col">
           <div
@@ -1634,11 +1692,11 @@ export default function App() {
         onDismiss={() => setToastNotification(null)}
       />
 
-      {historyData && historyData.runs && (
+      {(historyData?.runs || historyError) && (
         <RunSwitcherModal
           isOpen={isRunSwitcherOpen}
           onClose={() => setIsRunSwitcherOpen(false)}
-          runs={historyData.runs}
+          runs={historyData?.runs ?? []}
           currentRunId={effectiveRunId || ''}
           onSelectRun={(runId) => {
             handleSelectRun(runId);
@@ -1652,6 +1710,7 @@ export default function App() {
             // Close the switcher so the project transition is visible right away.
             setIsRunSwitcherOpen(false);
           }}
+          historyError={historyError}
         />
       )}
 

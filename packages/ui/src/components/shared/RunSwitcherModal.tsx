@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import BaseModal from '@/components/shared/BaseModal';
 import CurrentRunMissingNotice from '@/components/shared/CurrentRunMissingNotice';
+import ProjectFilterDropdown from '@/components/shared/ProjectFilterDropdown';
 import SearchInput from '@/components/shared/SearchInput';
 import { PassRateBadge } from '@/components/shared/PassRateBadge';
 import Kbd from '@/components/shared/Kbd';
@@ -19,6 +20,7 @@ export interface RunSwitcherModalProps {
   projects?: RemoteProjectSummary[];
   selectedProjectId?: string;
   onSelectProject?: (projectId: string) => void;
+  historyError?: string | null;
 }
 
 /**
@@ -34,6 +36,7 @@ export interface RunSwitcherModalProps {
  * @param props.projects - Optional list of projects available to filter runs by; the filter row is hidden when empty.
  * @param props.selectedProjectId - Currently selected project id, or an empty string to show all projects.
  * @param props.onSelectProject - Optional callback triggered when the user picks a project to filter by.
+ * @param props.historyError - Optional remote history error message (e.g., 403 project scope error).
  * @returns The rendered modal element, or null if isOpen is false.
  */
 export default function RunSwitcherModal({
@@ -46,6 +49,7 @@ export default function RunSwitcherModal({
   projects = [],
   selectedProjectId = '',
   onSelectProject,
+  historyError = null,
 }: RunSwitcherModalProps) {
   const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
   const [searchTerm, setSearchTerm] = useState('');
@@ -57,6 +61,13 @@ export default function RunSwitcherModal({
       setSearchTerm('');
     }
   }
+  const projectMap = useMemo(() => {
+    const map = new Map<string, RemoteProjectSummary>();
+    for (const p of projects) {
+      map.set(p.projectId, p);
+    }
+    return map;
+  }, [projects]);
 
   const latestRunId = useMemo(() => {
     if (runs.length === 0) return null;
@@ -277,39 +288,17 @@ export default function RunSwitcherModal({
       shortcuts={modalShortcuts}
     >
       <div ref={modalContainerRef} className="space-y-4">
-        {isCurrentRunMissing && <CurrentRunMissingNotice className="rounded-lg px-3 py-2" />}
-        {projects.length > 0 && (
+        {historyError && (
           <div
-            className="flex flex-wrap items-center gap-2"
-            role="group"
-            aria-label="Filter runs by project"
+            role="alert"
+            className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-danger"
           >
-            <span className="text-xs font-semibold tracking-wide text-text-body-mid uppercase">
-              Project
-            </span>
-            {projects.map((project) => {
-              const isActive = project.projectId === selectedProjectId;
-              return (
-                <button
-                  key={project.projectId}
-                  type="button"
-                  aria-pressed={isActive}
-                  onClick={() => onSelectProject?.(project.projectId)}
-                  className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-                    isActive
-                      ? 'border-accent-blue bg-accent-blue text-text-on-primary'
-                      : 'border-border-default bg-surface-200 text-text-body-mid'
-                  }`}
-                >
-                  {project.projectName}
-                  <span className="ml-1.5 opacity-70">{project.runCount}</span>
-                </button>
-              );
-            })}
+            <span className="font-semibold">Remote history unavailable: </span>
+            <span>{historyError}</span>
           </div>
         )}
-
-        {/* Search */}
+        {isCurrentRunMissing && <CurrentRunMissingNotice className="rounded-lg px-3 py-2" />}
+        {/* Search & Project Filter */}
         <div className="flex items-center justify-between gap-3">
           <SearchInput
             value={searchTerm}
@@ -318,8 +307,19 @@ export default function RunSwitcherModal({
               pagination.setPage(1);
             }}
             placeholder="Search runs by name, date, branch, or commit..."
-            className="w-full"
+            className="min-w-0 flex-1"
           />
+
+          {projects.length > 1 && (
+            <ProjectFilterDropdown
+              projects={projects}
+              selectedProjectId={selectedProjectId}
+              onSelectProject={(projectId) => {
+                onSelectProject?.(projectId);
+                pagination.setPage(1);
+              }}
+            />
+          )}
         </div>
 
         {/* Runs List Table */}
@@ -460,41 +460,62 @@ export default function RunSwitcherModal({
                         </div>
                       </div>
 
-                      {/* Pass Rate & Action Button with Keyboard Shortcut Keycap */}
-                      <div className="flex shrink-0 items-center gap-3">
-                        <div className="flex w-14 justify-end">
-                          <PassRateBadge passRate={passRate} />
+                      {/* Pass Rate, Action Button & Muted Project Info */}
+                      <div className="flex shrink-0 flex-col items-end gap-1">
+                        <div className="flex items-center gap-3">
+                          <div className="flex w-14 justify-end">
+                            <PassRateBadge passRate={passRate} />
+                          </div>
+
+                          <button
+                            type="button"
+                            disabled={isCurrent}
+                            className={`inline-flex w-20 items-center justify-center gap-1.5 rounded-md py-1 text-xs font-semibold transition-colors select-none ${
+                              isCurrent
+                                ? 'cursor-not-allowed border border-border-default bg-surface-100 text-text-ink opacity-40 dark:bg-surface-200 dark:text-text-on-primary'
+                                : 'cursor-pointer border border-border-default bg-surface-100 text-accent-blue shadow-2xs hover:bg-surface-200'
+                            }`}
+                          >
+                            {isCurrent ? 'Viewing' : 'Switch'}
+                            {/*
+                              Numbered shortcut embedded inside the button as a small flat Kbd
+                              keycap (no height override, no keyboard icon prefix, 3D pressed-key
+                              look disabled) so it reads as part of the button. It is rendered
+                              only for switchable runs; on the Viewing run no keycap space is
+                              reserved, so the "Viewing" label stays centered. The "L" shortcut
+                              still uses the small Kbd keycap next to the "Latest" badge.
+                            */}
+                            {shortcutNumber !== null && (
+                              <Kbd
+                                size="sm"
+                                variant="keycap"
+                                flat
+                                title={`Press ${shortcutNumber} to switch to this run`}
+                              >
+                                {shortcutNumber}
+                              </Kbd>
+                            )}
+                          </button>
                         </div>
 
-                        <button
-                          type="button"
-                          disabled={isCurrent}
-                          className={`inline-flex w-20 items-center justify-center gap-1.5 rounded-md py-1 text-xs font-semibold transition-colors select-none ${
-                            isCurrent
-                              ? 'cursor-not-allowed border border-border-default bg-surface-100 text-text-ink opacity-40 dark:bg-surface-200 dark:text-text-on-primary'
-                              : 'cursor-pointer border border-border-default bg-surface-100 text-accent-blue shadow-2xs hover:bg-surface-200'
-                          }`}
-                        >
-                          {isCurrent ? 'Viewing' : 'Switch'}
-                          {/*
-                            Numbered shortcut embedded inside the button as a small flat Kbd
-                            keycap (no height override, no keyboard icon prefix, 3D pressed-key
-                            look disabled) so it reads as part of the button. It is rendered
-                            only for switchable runs; on the Viewing run no keycap space is
-                            reserved, so the "Viewing" label stays centered. The "L" shortcut
-                            still uses the small Kbd keycap next to the "Latest" badge.
-                          */}
-                          {shortcutNumber !== null && (
-                            <Kbd
-                              size="sm"
-                              variant="keycap"
-                              flat
-                              title={`Press ${shortcutNumber} to switch to this run`}
-                            >
-                              {shortcutNumber}
-                            </Kbd>
-                          )}
-                        </button>
+                        {run.projectId && (
+                          <div
+                            className="flex items-center gap-1.5 text-[11px] text-text-muted"
+                            title={
+                              projectMap.get(run.projectId)
+                                ? `${projectMap.get(run.projectId)?.projectName} (${run.projectId})`
+                                : run.projectId
+                            }
+                          >
+                            <span className="max-w-35 truncate font-mono">{run.projectId}</span>
+                            {projectMap.get(run.projectId) && (
+                              <>
+                                <span>·</span>
+                                <span>{projectMap.get(run.projectId)?.runCount} runs</span>
+                              </>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
                   );

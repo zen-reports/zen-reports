@@ -1,8 +1,10 @@
 import HeaderRunSwitcher from '@/components/layout/HeaderRunSwitcher';
+import ProjectFilterDropdown from '@/components/shared/ProjectFilterDropdown';
 import ThemeControls from '@/components/layout/ThemeControls';
 import { formatDateRange, formatDuration } from '@zen-reports/zen-core/browser';
 import type {
   HistoryData,
+  RemoteProjectSummary,
   HistoryRun,
   ResultSummary,
   ThemeMode,
@@ -28,6 +30,9 @@ export interface HeaderProps {
   onThemeChange: (theme: ThemeMode) => void;
   darkMode: 'system' | 'light' | 'dark';
   onDarkModeChange: (mode: 'system' | 'light' | 'dark') => void;
+  projects?: RemoteProjectSummary[];
+  selectedProjectId?: string;
+  onSelectProject?: (projectId: string) => void;
 }
 
 interface CopyButtonProps {
@@ -113,6 +118,9 @@ function formatExecutionEnvironment(value: string): string {
  * @param onActiveRunSelected - Callback shown when the already-active run is picked from the quick switcher.
  * @param onCopyBranch - Callback that copies the git branch to the clipboard and shows the toast.
  * @param branchCopied - Whether the branch was just copied, controlling the check-icon flash.
+ * @param projects - Optional list of remote projects; renders the breadcrumb project switcher when more than one exists.
+ * @param selectedProjectId - Currently selected project id, or empty string for all projects.
+ * @param onSelectProject - Callback invoked when the user switches projects from the breadcrumb.
  * @param onCopyCommit - Callback that copies the full commit SHA to the clipboard and shows the toast.
  * @param commitCopied - Whether the commit was just copied, controlling the check-icon flash.
  * @param theme - Active dashboard theme id.
@@ -143,15 +151,30 @@ export default function Header({
   onThemeChange,
   darkMode,
   onDarkModeChange,
+  projects = [],
+  selectedProjectId = '',
+  onSelectProject,
 }: HeaderProps) {
   return (
     <header className="flex h-24 shrink-0 items-center justify-between gap-6 border-b border-border-default bg-surface-50/50 px-6 py-3 sm:px-8">
       <div className="flex h-full min-w-0 flex-col justify-between">
         {/* Row 1: Breadcrumb */}
         <div className="flex min-w-0 items-center gap-2 text-base leading-tight font-bold tracking-tight text-text-ink sm:text-lg dark:text-text-on-primary">
-          <span className="truncate font-extrabold text-text-ink dark:text-text-on-primary">
-            {projectName || 'Test Execution Report'}
-          </span>
+          {projects.length > 1 ? (
+            <ProjectFilterDropdown
+              projects={projects}
+              selectedProjectId={selectedProjectId}
+              onSelectProject={onSelectProject}
+              fallbackLabel={projectName || 'Test Execution Report'}
+              ariaLabel="Switch project"
+              align="left"
+              variant="breadcrumb"
+            />
+          ) : (
+            <span className="truncate font-extrabold text-text-ink dark:text-text-on-primary">
+              {projectName || 'Test Execution Report'}
+            </span>
+          )}
           <svg
             className="size-4 shrink-0 text-text-muted"
             fill="none"
