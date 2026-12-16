@@ -11,8 +11,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { DatabaseSync } from 'node:sqlite';
 import * as path from 'path';
 import * as os from 'os';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ZenVitestReporter } from '../src/lib/reporter.ts';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { ZenVitestReporter, type VitestContext } from '../src/lib/reporter.ts';
 
 /**
  * Options for driving a minimal reporter run.
@@ -288,9 +288,11 @@ describe('ZenVitestReporter config resolution', { tags: ['config'] }, () => {
       'Execution #3',
       'Execution #4',
     ]);
+    // history: false keeps the write off (the minimal fixture schema is
+    // probe-only); resolveRunNumber still reads the seeded database.
     const run = await driveReporter({
       outputDir: dir,
-      options: { testRunName: 'Execution #{N}' },
+      options: { testRunName: 'Execution #{N}', history: false },
     });
     expect(run.testRunName).toBe('Execution #5');
   });
@@ -300,9 +302,11 @@ describe('ZenVitestReporter config resolution', { tags: ['config'] }, () => {
     mkdirSync(dir, { recursive: true });
     // Simulates a pruned history where only a high-numbered run remains.
     createHistoryDb(path.join(dir, 'history.db'), ['Execution #135']);
+    // history: false keeps the write off (the minimal fixture schema is
+    // probe-only); resolveRunNumber still reads the seeded database.
     const run = await driveReporter({
       outputDir: dir,
-      options: { testRunName: 'Execution #{N}' },
+      options: { testRunName: 'Execution #{N}', history: false },
     });
     expect(run.testRunName).toBe('Execution #136');
   });
@@ -417,5 +421,31 @@ describe('ZenVitestReporter report artifacts', { tags: ['config'] }, () => {
     expect(reportJson.testRun.summary.interrupted).toBe(1);
     expect(reportJson.testRun.summary.failed).toBe(0);
     expect(reportJson.testRun.suites[0].cases[0].status).toBe('interrupted');
+  });
+
+  it('throws on init when remote history mode lacks an explicit projectId', () => {
+    vi.stubEnv('ZEN_PROJECT_ID', '');
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'zen-vitest-init-'));
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const reporter = new ZenVitestReporter({
+        outputDir: path.join(outputDir, 'remote-no-project-id'),
+        history: { mode: 'remote', serverUrl: 'https://zen.example.com', apiKey: 'k' },
+      });
+      // Point the config anchor at a temp directory without a Zen config file
+      // so discovery never falls back to the package's own zen.config.ts via cwd.
+      const vitestStub: VitestContext = {
+        viteConfig: { configFile: path.join(dir, 'vitest.config.ts') },
+      };
+      expect(() => reporter.onInit(vitestStub)).toThrow(/invalid configuration/);
+      // The detailed remediation text is printed to stderr, not repeated in the throw.
+      expect(
+        errorSpy.mock.calls.some(([line]) => String(line).includes('explicit project id'))
+      ).toBe(true);
+    } finally {
+      errorSpy.mockRestore();
+      vi.unstubAllEnvs();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

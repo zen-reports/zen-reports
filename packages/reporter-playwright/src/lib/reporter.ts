@@ -20,7 +20,12 @@ import {
   type ReporterConfig,
 } from '@zen-reports/zen-cli';
 import { processAttachments } from './attachmentManager';
-import { convertPlaywrightSteps, sanitizeAnsi, setFsModule } from '@zen-reports/zen-core';
+import {
+  convertPlaywrightSteps,
+  formatZenMessage,
+  sanitizeAnsi,
+  setFsModule,
+} from '@zen-reports/zen-core';
 import { generateTerminalSummaryTable } from '@zen-reports/zen-core';
 import { generateHtmlReport } from './htmlReportGenerator';
 import { ProgressPrinter, type ProgressMode, type TestStatus } from './progressPrinter';
@@ -281,7 +286,10 @@ class ZenReporter implements Reporter {
   }
 
   /**
-   * Playwright lifecycle hook called before running tests.
+   * Playwright lifecycle hook called before running tests. Resolves the reporter
+   * configuration and, when fatal `configErrors` are present (e.g. remote history
+   * missing a required `apiKey` or `projectId`), writes them to stderr and exits
+   * before any test executes instead of failing ingestion at the end of the run.
    *
    * @param config - Full Playwright test configuration.
    * @param suite - Root test suite object.
@@ -300,16 +308,23 @@ class ZenReporter implements Reporter {
       process.cwd(),
       config.configFile ? path.dirname(config.configFile) : process.cwd()
     );
-    if (this.reportConfig.configWarnings?.length) {
-      const isTTY =
-        typeof process !== 'undefined' && process.stderr && Boolean(process.stderr.isTTY);
-      for (const warning of this.reportConfig.configWarnings) {
-        if (isTTY) {
-          console.warn(`\x1b[33m[Zen Reports Warning]\x1b[0m ${warning}`);
-        } else {
-          console.warn(`[Zen Reports Warning] ${warning}`);
-        }
-      }
+    const configWarnings = this.reportConfig.configWarnings ?? [];
+    const configErrors = this.reportConfig.configErrors ?? [];
+
+    if (configErrors.length > 0) {
+      // Fail fast before any test executes. Playwright catches reporter lifecycle
+      // throws (Multiplexer._wrap) and continues the run, so the process must exit
+      // directly. Warnings and errors are written together in one synchronous
+      // fs.writeSync so piped output stays ordered and intact — console.warn would
+      // buffer asynchronously and could be lost before the exit flushes.
+      fs.writeSync(2, formatFatalConfigOutput(configWarnings, configErrors));
+      process.exit(1);
+    }
+
+    // No config errors: surface warnings normally. The run continues, so
+    // console.warn buffering drains on its own.
+    for (const warning of configWarnings) {
+      console.warn(formatZenMessage('warning', warning));
     }
 
     if (this.reportConfig.enableHistory === true) {
@@ -652,6 +667,24 @@ class ZenReporter implements Reporter {
       history: this.reportConfig.history,
     });
   }
+}
+
+/**
+ * Formats startup config warnings, fatal config errors, and the abort banner
+ * into a single newline-terminated stderr payload.
+ *
+ * @param configWarnings - Non-fatal configuration warning messages.
+ * @param configErrors - Fatal configuration error messages.
+ * @returns Combined stderr output string ending with a newline.
+ */
+export function formatFatalConfigOutput(configWarnings: string[], configErrors: string[]): string {
+  const lines = [
+    ...configWarnings.map((warning) => formatZenMessage('warning', warning)),
+    ...configErrors.map((configError) => formatZenMessage('error', configError)),
+    'Zen Reports: invalid configuration — aborting before the test run.',
+    '',
+  ];
+  return lines.join('\n');
 }
 
 export { getShowReportCommand, updateReportHtmlFiles } from './htmlReportGenerator';

@@ -7,8 +7,9 @@ import {
   checkDatabaseSizeWarning,
   getReportOutputDir,
   loadZenConfig,
+  missingCredentialsClause,
   readResolvedZenConfig,
-  resolveRemoteBrowseConfig,
+  resolveRemoteBrowseOnce,
 } from './common.js';
 
 const MIME_TYPES = {
@@ -76,6 +77,17 @@ export function parseHistoryQueryFilters(searchParams) {
 }
 
 /**
+ * Builds the local-fallback history note shown when `--remote` was requested but
+ * one or more required remote credentials could not be resolved.
+ *
+ * @param {string[]} missing - Human-readable names of the required values that are missing (for example `['server URL', 'API key']`).
+ * @returns {string} The history note explaining the fallback to local history and how to supply the missing values.
+ */
+function buildRemoteFallbackNote(missing) {
+  return `History: local (warning: --remote specified, but ${missingCredentialsClause(missing)} — falling back to local history. Set the ZEN_SERVER_URL / ZEN_SERVER_API_KEY environment variables, pass --server-url / --api-key, or run from a directory whose Zen config defines history.serverUrl / history.apiKey.)`;
+}
+
+/**
  * Serves and displays the generated HTML report using an internal Node.js static server bound to 127.0.0.1.
  *
  * @param {string} [cwd=process.cwd()] - Current working directory.
@@ -98,7 +110,7 @@ export function handleShow(cwd = process.cwd()) {
 
   if (useRemote) {
     // Credential flags (--server-url/--api-key/--project-id) override env vars and Zen config.
-    const remoteConfig = resolveRemoteBrowseConfig(process.argv, cwd, outputDir);
+    const { remoteConfig, missing } = resolveRemoteBrowseOnce(process.argv, cwd, outputDir);
     if (remoteConfig) {
       historyStore = new RemoteHistoryStore({
         ...remoteConfig,
@@ -116,8 +128,7 @@ export function handleShow(cwd = process.cwd()) {
           }
         });
     } else {
-      historyNote =
-        'History: local (warning: --remote specified, but remote config or API key is missing)';
+      historyNote = buildRemoteFallbackNote(missing);
     }
   }
 

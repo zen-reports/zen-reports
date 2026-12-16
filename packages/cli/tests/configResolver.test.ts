@@ -299,35 +299,41 @@ test.describe('resolveConfig remote history validation', () => {
     vi.unstubAllEnvs();
   });
 
-  test('warns when remote mode has no apiKey in config or environment', () => {
+  test('reports a config error when remote mode has no apiKey in config or environment', () => {
+    vi.stubEnv('ZEN_SERVER_API_KEY', '');
     const cfg = resolveConfig(
-      { history: { mode: 'remote', serverUrl: 'https://zen.example.com' } },
+      { history: { mode: 'remote', serverUrl: 'https://zen.example.com', projectId: 'p' } },
       process.cwd()
     );
-    expect(cfg.configWarnings ?? []).toContain(
+    expect(cfg.configErrors ?? []).toContain(
       'Remote history mode requires an API key: set "history.apiKey" in your config or the ZEN_SERVER_API_KEY environment variable; ingestion requests are rejected by the server without one.'
     );
   });
 
-  test('does not warn when apiKey is set in the config', () => {
+  test('does not report a config error when apiKey is set in the config', () => {
+    vi.stubEnv('ZEN_PROJECT_ID', '');
     const cfg = resolveConfig(
-      { history: { mode: 'remote', serverUrl: 'https://zen.example.com', apiKey: 'key-123' } },
+      {
+        history: {
+          mode: 'remote',
+          serverUrl: 'https://zen.example.com',
+          apiKey: 'key-123',
+          projectId: 'my-proj',
+        },
+      },
       process.cwd()
     );
-    expect(
-      (cfg.configWarnings ?? []).some((w) => w.includes('Remote history mode requires an API key'))
-    ).toBe(false);
+    expect(cfg.configErrors).toBeUndefined();
   });
 
-  test('does not warn when ZEN_SERVER_API_KEY is set', () => {
+  test('does not report a config error when ZEN_SERVER_API_KEY is set', () => {
     vi.stubEnv('ZEN_SERVER_API_KEY', 'env-key');
+    vi.stubEnv('ZEN_PROJECT_ID', 'p');
     const cfg = resolveConfig(
       { history: { mode: 'remote', serverUrl: 'https://zen.example.com' } },
       process.cwd()
     );
-    expect(
-      (cfg.configWarnings ?? []).some((w) => w.includes('Remote history mode requires an API key'))
-    ).toBe(false);
+    expect(cfg.configErrors).toBeUndefined();
   });
 
   test('accepts ZEN_SERVER_URL from the environment when the config omits serverUrl', () => {
@@ -339,15 +345,15 @@ test.describe('resolveConfig remote history validation', () => {
     );
   });
 
-  test('advises setting an explicit projectId for remote history mode without one', () => {
+  test('reports a config error for remote history mode without an explicit projectId', () => {
     vi.stubEnv('ZEN_PROJECT_ID', '');
     const withoutId = resolveConfig(
       { history: { mode: 'remote', serverUrl: 'https://zen.example.com', apiKey: 'k' } },
       process.cwd()
     );
     expect(
-      (withoutId.configWarnings ?? []).some((w) =>
-        w.includes('Remote history will derive a project id from the project name')
+      (withoutId.configErrors ?? []).some((w) =>
+        w.includes('Remote history mode requires an explicit project id')
       )
     ).toBe(true);
 
@@ -362,11 +368,20 @@ test.describe('resolveConfig remote history validation', () => {
       },
       process.cwd()
     );
-    expect(
-      (withId.configWarnings ?? []).some((w) =>
-        w.includes('Remote history will derive a project id from the project name')
-      )
-    ).toBe(false);
+    expect(withId.configErrors).toBeUndefined();
+  });
+
+  test('does not report config errors when minimalReport disables history ingestion', () => {
+    vi.stubEnv('ZEN_SERVER_API_KEY', '');
+    const cfg = resolveConfig(
+      {
+        minimalReport: true,
+        history: { mode: 'remote', serverUrl: 'https://zen.example.com', projectId: 'p' },
+      },
+      process.cwd()
+    );
+    expect(cfg.enableHistory).toBe(false);
+    expect(cfg.configErrors).toBeUndefined();
   });
 });
 

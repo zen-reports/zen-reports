@@ -29,6 +29,7 @@ import type {
   TestSuite,
 } from '@zen-reports/zen-core';
 import {
+  formatZenMessage,
   countStepCategories,
   generateTerminalSummaryTable,
   buildTerminalFooterHints,
@@ -306,7 +307,10 @@ export class ZenVitestReporter {
   }
 
   /**
-   * Called when Vitest initializes the reporter.
+   * Called when Vitest initializes the reporter. Resolves the reporter configuration,
+   * prints any config warnings, and throws when fatal `configErrors` are present
+   * (e.g. remote history missing a required `apiKey` or `projectId`) so the run
+   * aborts before any test executes instead of failing ingestion at the end.
    *
    * @param vitest - The Vitest context object.
    * @returns {void}
@@ -318,6 +322,20 @@ export class ZenVitestReporter {
     const configFile = vitest?.viteConfig?.configFile;
     const configDir = configFile ? path.dirname(path.resolve(configFile)) : process.cwd();
     this.reportConfig = resolveConfig({ ...this.options }, process.cwd(), configDir);
+
+    if (this.reportConfig.configWarnings?.length) {
+      for (const warning of this.reportConfig.configWarnings) {
+        console.warn(formatZenMessage('warning', warning));
+      }
+    }
+
+    if (this.reportConfig.configErrors?.length) {
+      for (const configError of this.reportConfig.configErrors) {
+        console.error(formatZenMessage('error', configError));
+      }
+      throw new Error('Zen Reports: invalid configuration — aborting before the test run.');
+    }
+
     // Fall back to the Vitest project name only when no project name was resolved:
     // no inline option, no config file entry, and no usable name derivable
     // from the consumer package.json or directory name (built-in default in place).
@@ -351,18 +369,6 @@ export class ZenVitestReporter {
       console.log(
         `Running Vitest tests using ${workerStr}\n\nLegend: . passed | F failed | T timed out | I interrupted | ± flaky | s skipped\n`
       );
-    }
-
-    if (this.reportConfig.configWarnings?.length) {
-      const isTTY =
-        typeof process !== 'undefined' && process.stderr && Boolean(process.stderr.isTTY);
-      for (const warning of this.reportConfig.configWarnings) {
-        if (isTTY) {
-          console.warn(`\x1b[33m[Zen Reports Warning]\x1b[0m ${warning}`);
-        } else {
-          console.warn(`[Zen Reports Warning] ${warning}`);
-        }
-      }
     }
   }
 

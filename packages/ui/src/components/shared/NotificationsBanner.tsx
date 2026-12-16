@@ -28,19 +28,32 @@ export default function NotificationsBanner({
     return null;
   }
 
+  const hasErrors = notifications.some((n) => n.category === 'error');
   const hasWarnings = notifications.some((n) => n.category === 'warning');
 
-  // Choose styling based on priority: warning (amber) > info (blue)
+  // Choose styling by severity priority: error (danger) > warning > info. Every
+  // color is a semantic design token redefined per theme (Bamboo/Lotus/Oasis) and
+  // per dark/light mode in app.css, so the banner stays legible and on-palette in
+  // every theme and mode combination.
   let containerColor = 'border-accent-blue/30 bg-accent-blue/5 text-accent-blue';
   let iconColor = 'text-accent-blue';
 
   if (hasWarnings) {
-    containerColor = 'border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200';
-    iconColor = 'text-amber-600 dark:text-amber-400';
+    containerColor =
+      'border-warning-500/30 bg-warning-500/10 text-warning-600 dark:text-warning-500';
+    iconColor = 'text-warning-600 dark:text-warning-500';
   }
 
-  // Select highest-severity item as the primary headline (warning > info)
-  const primaryNotice = notifications.find((n) => n.category === 'warning') ?? notifications[0];
+  if (hasErrors) {
+    containerColor = 'border-danger-500/30 bg-danger-500/10 text-danger-600 dark:text-danger-500';
+    iconColor = 'text-danger-600 dark:text-danger-500';
+  }
+
+  // Select the highest-severity item as the primary headline (error > warning > info)
+  const primaryNotice =
+    notifications.find((n) => n.category === 'error') ??
+    notifications.find((n) => n.category === 'warning') ??
+    notifications[0];
   const moreCount = notifications.length - 1;
 
   return (
@@ -56,7 +69,7 @@ export default function NotificationsBanner({
           stroke="currentColor"
           strokeWidth={1.75}
         >
-          {hasWarnings ? (
+          {hasErrors || hasWarnings ? (
             <path
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -92,7 +105,7 @@ export default function NotificationsBanner({
         >
           <span>View All</span>
           {unreadCount > 0 && (
-            <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-white dark:text-surface-950">
+            <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-warning-600 px-1 text-[10px] font-bold text-white dark:text-surface-950">
               {unreadCount}
             </span>
           )}

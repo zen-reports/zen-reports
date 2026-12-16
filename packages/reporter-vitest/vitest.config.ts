@@ -3,6 +3,10 @@ import { ZenVitestReporter } from './src/lib/reporter.ts';
 
 export default defineConfig({
   test: {
+    // Run workers serially: the SQLite/report-heavy tests contend on I/O when
+    // files run in parallel, occasionally tipping past the default 5s timeout.
+    // Serial execution keeps the suite stable and still completes in seconds.
+    maxWorkers: 1,
     projects: [
       {
         test: {

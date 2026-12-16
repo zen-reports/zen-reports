@@ -16,3 +16,4 @@ export * from './errorSignature.js';
 export * from './visualDiff.js';
 export * from './progressPrinter.js';
 export * from './pathUtils.js';
+export * from './terminalMessages.js';

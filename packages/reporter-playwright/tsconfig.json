@@ -12,5 +12,5 @@
       "@zen-reports/zen-core": ["../core/src/index.ts"]
     }
   },
-  "include": ["src/lib/**/*.ts", "tests/**/*.ts", "playwright.config.ts"]
+  "include": ["src/lib/**/*.ts", "tests/**/*.ts", "playwright.config.ts", "zen.config.ts"]
 }

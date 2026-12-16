@@ -17,6 +17,9 @@ import {
   padCenter,
   printTable,
   resolveRemoteHistoryConfig,
+  resolveRemoteBrowseCredentials,
+  capitalizeFirst,
+  missingCredentialsClause,
 } from './common.js';
 
 /**
@@ -347,8 +350,13 @@ function parseSummaryFlags(args) {
 async function fetchLatestRemoteReportData(cwd, outputDir) {
   const remoteConfig = resolveRemoteHistoryConfig(cwd, outputDir);
   if (!remoteConfig) {
+    const { missing } = resolveRemoteBrowseCredentials([], cwd, outputDir);
+    const detail =
+      missing.length > 0
+        ? capitalizeFirst(missingCredentialsClause(missing))
+        : 'Remote history is not configured for this project';
     throw new Error(
-      'Remote history configuration or API key is missing. Set "history.serverUrl" and "history.apiKey" in your Zen config, or the ZEN_SERVER_URL and ZEN_SERVER_API_KEY environment variables, to use "zr summary --remote".'
+      `${detail}. Set "history.serverUrl" and "history.apiKey" in your Zen config, or the ZEN_SERVER_URL and ZEN_SERVER_API_KEY environment variables, to use "zr summary --remote".`
     );
   }
 

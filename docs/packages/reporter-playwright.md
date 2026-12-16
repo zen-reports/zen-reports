@@ -65,6 +65,8 @@ separate repository under the restrictive FSL-1.1-MIT license), PUTs attachment
 binaries directly to S3/GCS/Azure object storage, and streams lightweight run
 metadata to the PostgreSQL-backed ingestion API. See the [zen-server documentation](https://github.com/zen-reports/zen-server#readme).
 
+Remote mode requires an `apiKey` and an explicit `projectId` (or the `ZEN_SERVER_API_KEY` / `ZEN_PROJECT_ID` environment variables). The reporter validates these at startup and, when either is missing, writes the error to stderr and exits before any test runs instead of completing the run and failing ingestion at the end (see the fail-fast validation note in `docs/configuration.md`).
+
 ---
 
 ## Build Pipeline

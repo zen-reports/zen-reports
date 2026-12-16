@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 // Remote browsing commands must never touch the DuckDB engine (G4): mock it to throw so
 // any remote path that still opens DuckDB fails loudly instead of silently passing.
@@ -515,9 +515,11 @@ test.describe('Summary Remote Fallback (--remote)', () => {
     const { handleSummary } = await import('../bin/commands/summary.js');
     const dir = mkdtempSync(join(tmpdir(), 'zen-summary-no-remote-'));
     mkdirSync(join(dir, 'zen-report'), { recursive: true });
+    vi.stubEnv('ZEN_SERVER_URL', '');
+    vi.stubEnv('ZEN_SERVER_API_KEY', '');
     try {
       await expect(handleSummary(dir, ['--remote'])).rejects.toThrow(
-        /remote history configuration or API key is missing/i
+        /The remote server URL and API key are missing/
       );
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -737,6 +739,8 @@ test.describe('Remote Fallback Warning (--remote without credentials)', () => {
     const { handleHistory } = await import('../bin/commands/history.js');
     const dir = mkdtempSync(join(tmpdir(), 'zen-history-fallback-'));
     mkdirSync(join(dir, 'zen-report'), { recursive: true });
+    vi.stubEnv('ZEN_SERVER_URL', '');
+    vi.stubEnv('ZEN_SERVER_API_KEY', '');
     const warnSpy = vi.spyOn(console, 'warn');
     try {
       // No remote config and no local runs: the fallback path reports the missing local history.
@@ -744,7 +748,7 @@ test.describe('Remote Fallback Warning (--remote without credentials)', () => {
         /No historic runs found/
       );
       const warned = warnSpy.mock.calls.map((c) => c.join(' ')).join('\n');
-      expect(warned).toMatch(/remote history configuration or API key is missing/i);
+      expect(warned).toMatch(/the remote server URL and API key are missing/i);
     } finally {
       warnSpy.mockRestore();
       rmSync(dir, { recursive: true, force: true });
@@ -755,13 +759,15 @@ test.describe('Remote Fallback Warning (--remote without credentials)', () => {
     const { handleHistory } = await import('../bin/commands/history.js');
     const dir = mkdtempSync(join(tmpdir(), 'zen-report-fallback-'));
     mkdirSync(join(dir, 'zen-report'), { recursive: true });
+    vi.stubEnv('ZEN_SERVER_URL', '');
+    vi.stubEnv('ZEN_SERVER_API_KEY', '');
     const warnSpy = vi.spyOn(console, 'warn');
     try {
       await expect(handleHistory(['report', '--remote'], dir)).rejects.toThrow(
-        /Remote history configuration or API key is missing/
+        /The remote server URL and API key are missing/
       );
       const warned = warnSpy.mock.calls.map((c) => c.join(' ')).join('\n');
-      expect(warned).toMatch(/remote history configuration or API key is missing/i);
+      expect(warned).toMatch(/the remote server URL and API key are missing/i);
     } finally {
       warnSpy.mockRestore();
       rmSync(dir, { recursive: true, force: true });
@@ -1514,6 +1520,149 @@ test.describe('Local DuckDB --project Scoping', () => {
       }
     } finally {
       rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+test.describe('Remote browse credential resolution', () => {
+  let dir: string;
+  let common: typeof import('../bin/commands/common.js');
+
+  beforeEach(async () => {
+    common = await import('../bin/commands/common.js');
+    dir = mkdtempSync(join(tmpdir(), 'zen-browse-credentials-'));
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  test('reports both server URL and API key missing when nothing is configured', () => {
+    vi.stubEnv('ZEN_SERVER_URL', '');
+    vi.stubEnv('ZEN_SERVER_API_KEY', '');
+    const result = common.resolveRemoteBrowseCredentials([], dir, 'zen-report');
+    expect(result.missing).toEqual(['server URL', 'API key']);
+    expect(result.serverUrl).toBeUndefined();
+    expect(result.apiKey).toBeUndefined();
+  });
+
+  test('names only the API key missing when the server URL resolves from env', () => {
+    vi.stubEnv('ZEN_SERVER_URL', 'http://zen.example:3000');
+    vi.stubEnv('ZEN_SERVER_API_KEY', '');
+    const result = common.resolveRemoteBrowseCredentials([], dir, 'zen-report');
+    expect(result.missing).toEqual(['API key']);
+    expect(result.serverUrl).toBe('http://zen.example:3000');
+  });
+
+  test('names only the server URL missing when the API key resolves from env', () => {
+    vi.stubEnv('ZEN_SERVER_URL', '');
+    vi.stubEnv('ZEN_SERVER_API_KEY', 'secret-key');
+    const result = common.resolveRemoteBrowseCredentials([], dir, 'zen-report');
+    expect(result.missing).toEqual(['server URL']);
+    expect(result.apiKey).toBe('secret-key');
+  });
+
+  test('resolves both from flags and returns no missing values', () => {
+    vi.stubEnv('ZEN_SERVER_URL', '');
+    vi.stubEnv('ZEN_SERVER_API_KEY', '');
+    const args = ['--server-url', 'http://flag:3000', '--api-key', 'flag-key'];
+    const result = common.resolveRemoteBrowseCredentials(args, dir, 'zen-report');
+    expect(result.missing).toEqual([]);
+    expect(result.serverUrl).toBe('http://flag:3000');
+    expect(result.apiKey).toBe('flag-key');
+    expect(common.resolveRemoteBrowseOnce(args, dir, 'zen-report')).toEqual({
+      remoteConfig: {
+        mode: 'remote',
+        serverUrl: 'http://flag:3000',
+        apiKey: 'flag-key',
+        projectId: undefined,
+      },
+      missing: [],
+    });
+  });
+
+  test('resolveRemoteBrowseOnce returns null remoteConfig when credentials are incomplete', () => {
+    vi.stubEnv('ZEN_SERVER_URL', '');
+    vi.stubEnv('ZEN_SERVER_API_KEY', 'secret-key');
+    expect(common.resolveRemoteBrowseOnce([], dir, 'zen-report')).toEqual({
+      remoteConfig: null,
+      missing: ['server URL'],
+    });
+  });
+
+  test('reports only API key as missing when .zen-config.json defines serverUrl only', () => {
+    vi.stubEnv('ZEN_SERVER_URL', '');
+    vi.stubEnv('ZEN_SERVER_API_KEY', '');
+    mkdirSync(join(dir, 'zen-report'), { recursive: true });
+    writeFileSync(
+      join(dir, 'zen-report', '.zen-config.json'),
+      JSON.stringify({ history: { mode: 'remote', serverUrl: 'http://cfg:3000' } })
+    );
+    const result = common.resolveRemoteBrowseCredentials([], dir, 'zen-report');
+    expect(result.serverUrl).toBe('http://cfg:3000');
+    expect(result.missing).toEqual(['API key']);
+  });
+
+  test('reports only server URL as missing when .zen-config.json defines apiKey only', () => {
+    vi.stubEnv('ZEN_SERVER_URL', '');
+    vi.stubEnv('ZEN_SERVER_API_KEY', '');
+    mkdirSync(join(dir, 'zen-report'), { recursive: true });
+    writeFileSync(
+      join(dir, 'zen-report', '.zen-config.json'),
+      JSON.stringify({ history: { mode: 'remote', apiKey: 'cfg-key' } })
+    );
+    const result = common.resolveRemoteBrowseCredentials([], dir, 'zen-report');
+    expect(result.apiKey).toBe('cfg-key');
+    expect(result.missing).toEqual(['server URL']);
+  });
+
+  test('combines serverUrl from .zen-config.json with --api-key CLI flag', () => {
+    vi.stubEnv('ZEN_SERVER_URL', '');
+    vi.stubEnv('ZEN_SERVER_API_KEY', '');
+    mkdirSync(join(dir, 'zen-report'), { recursive: true });
+    writeFileSync(
+      join(dir, 'zen-report', '.zen-config.json'),
+      JSON.stringify({ history: { mode: 'remote', serverUrl: 'http://cfg:3000' } })
+    );
+    const result = common.resolveRemoteBrowseOnce(['--api-key', 'flag-key'], dir, 'zen-report');
+    expect(result).toEqual({
+      remoteConfig: {
+        mode: 'remote',
+        serverUrl: 'http://cfg:3000',
+        apiKey: 'flag-key',
+        projectId: undefined,
+      },
+      missing: [],
+    });
+  });
+
+  test('missingCredentialsClause handles an empty list defensively', () => {
+    expect(common.missingCredentialsClause([])).toBe(
+      'the remote credentials could not be resolved'
+    );
+  });
+
+  test('handleHistory emits a single warning naming the exact missing credential', async () => {
+    const { handleHistory } = await import('../bin/commands/history.js');
+    vi.stubEnv('ZEN_REPORT_OUTPUT', 'zen-report');
+    vi.stubEnv('PW_REPORTER_OUTPUT', '');
+    vi.stubEnv('ZEN_SERVER_URL', '');
+    vi.stubEnv('ZEN_SERVER_API_KEY', '');
+    mkdirSync(join(dir, 'zen-report'), { recursive: true });
+    writeFileSync(
+      join(dir, 'zen-report', '.zen-config.json'),
+      JSON.stringify({ history: { mode: 'remote', apiKey: 'cfg-key' } })
+    );
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      await expect(handleHistory(['projects', '--remote'], dir)).rejects.toThrow(
+        /SQLite history database not found/
+      );
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      expect(warnSpy.mock.calls[0]?.[0]).toMatch(/the remote server URL is missing/i);
+    } finally {
+      warnSpy.mockRestore();
     }
   });
 });

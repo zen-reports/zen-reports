@@ -43,6 +43,16 @@ export interface ReporterConfig {
   consoleProgress: 'auto' | 'line' | 'dot' | boolean;
   openAutomatically: 'always' | 'never' | 'on-failure-only';
   configWarnings?: string[];
+  /**
+   * Fatal configuration errors that make history ingestion impossible (e.g. remote
+   * mode without an explicit `projectId` or API key). Reporters print these at
+   * startup and throw, so the run fails fast instead of completing the tests and
+   * failing ingestion at the end.
+   * Only populated when history ingestion is enabled; a disabled `enableHistory`
+   * (e.g. `minimalReport: true`) suppresses these errors, since ingestion would
+   * not run anyway.
+   */
+  configErrors?: string[];
   systemNotices?: string[];
 }
 
@@ -543,7 +553,11 @@ function realPathOf(target: string): string {
  * Merges an optional Zen config file (`zen.config.ts`/`.js`,
  * discovered from `configDir`, walking up towards `cwd`) with
  * inline options — inline values win field-by-field — then validates every key and
- * falls back to defaults with recorded warnings.
+ * falls back to defaults with recorded warnings; fatal configuration errors
+ * (e.g. remote history missing a required projectId) are recorded separately.
+ * When `configErrors` is populated, `testRunName` (run number `1`) and the
+ * `executorName` / `executorEmail` fields are placeholders because callers are
+ * expected to abort before running tests.
  *
  * @param inlineConfig - Options passed inline in the runner reporter configuration.
  * @param cwd - Current working directory (defaults to process.cwd()).
@@ -561,6 +575,7 @@ export function resolveConfig(
   };
 
   const configWarnings: string[] = [];
+  const configErrors: string[] = [];
 
   for (const key of Object.keys(rawConfig)) {
     if (RUNNER_INTERNAL_KEYS.has(key)) {
@@ -770,7 +785,7 @@ export function resolveConfig(
             !(typeof histObj.apiKey === 'string' && histObj.apiKey.trim().length > 0) &&
             !process.env.ZEN_SERVER_API_KEY?.trim()
           ) {
-            configWarnings.push(
+            configErrors.push(
               'Remote history mode requires an API key: set "history.apiKey" in your config or the ZEN_SERVER_API_KEY environment variable; ingestion requests are rejected by the server without one.'
             );
           }
@@ -778,8 +793,8 @@ export function resolveConfig(
             (typeof histObj.projectId === 'string' && histObj.projectId.trim().length > 0) ||
             Boolean(process.env.ZEN_PROJECT_ID?.trim());
           if (!hasRemoteProjectId) {
-            configWarnings.push(
-              'Info: No explicit project id is configured (set "history.projectId" or the ZEN_PROJECT_ID environment variable). Remote history will derive a project id from the project name, which is not persisted across renames; setting an explicit project id is recommended so renaming the repository or package does not split remote history.'
+            configErrors.push(
+              'Remote history mode requires an explicit project id: set "history.projectId" in your config or the ZEN_PROJECT_ID environment variable. Remote ingestion cannot derive a project id from the project name, so ingestion would fail once the run completes.'
             );
           }
         } else {
@@ -853,7 +868,11 @@ export function resolveConfig(
     }
   }
 
-  const runNumber = resolveRunNumber(cwd, outputDir, history);
+  // Must stay after every configErrors.push(...) call.
+  const hasFatalErrors = configErrors.length > 0 && enableHistory !== false;
+
+  // Skip run-number and git-executor probes when fatal config errors will abort the run.
+  const runNumber = hasFatalErrors ? 1 : resolveRunNumber(cwd, outputDir, history);
 
   const testRunName = testRunNamePattern.replaceAll('{N}', String(runNumber));
 
@@ -864,7 +883,9 @@ export function resolveConfig(
     );
   }
 
-  const { executorName, executorEmail } = resolveExecutorInfo(cwd);
+  const { executorName, executorEmail } = hasFatalErrors
+    ? { executorName: undefined, executorEmail: undefined }
+    : resolveExecutorInfo(cwd);
 
   return {
     outputDir,
@@ -887,6 +908,9 @@ export function resolveConfig(
     consoleProgress,
     openAutomatically,
     configWarnings: configWarnings.length > 0 ? configWarnings : undefined,
+    // Remote-history config errors are only fatal when history ingestion will
+    // run; a disabled enableHistory (e.g. minimalReport) makes them moot.
+    configErrors: hasFatalErrors ? configErrors : undefined,
     systemNotices: systemNotices && systemNotices.length > 0 ? systemNotices : undefined,
   };
 }

@@ -33,6 +33,8 @@ export default defineConfig({
 
 The reporter accepts the same option keys as the Playwright reporter (see `docs/configuration.md`) — full parity with the shared config engine: inline options win field-by-field over an optional `zen.config.ts`/`.js` discovered next to your `vitest.config.ts` (probing upwards towards the working directory). Run numbers for `testRunName` patterns containing `#{N}` are probed monotonically from existing history, the same as the Playwright reporter. `theme`, `darkMode`, `configWarnings`, and `systemNotices` are persisted into the report model, and `openAutomatically` opens the report via `zr show` when enabled. The generated report is tagged `runner: 'vitest'`, which drives the dashboard's runner-aware branding (sidebar subtitle and tab title). The run summary records the installed Vitest version (`vitestVersion`), OS name (`osName`), and git commit metadata, which are persisted to run history alongside the `runner` identifier for later reconstruction.
 
+At initialization the reporter resolves and validates the configuration; when fatal errors are present — for example remote history missing a required `apiKey` or `projectId` — it prints them and throws, so the run aborts before any test executes (see the fail-fast validation note in `docs/configuration.md`).
+
 ## Test Tags & Annotations
 
 - **Tags**: Vitest tags declared on a test (`it('name', { tag: 'smoke' })` or `test.skip('...', { tag: [...] })`) are ingested into the report model. Tagged tests render tag chips in the Suites tab and become filterable via the tag filters / tag cloud across the dashboard — the same tag pipeline as the Playwright reporter.

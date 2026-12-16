@@ -150,4 +150,78 @@ test.describe('Notification Center Unit Tests', () => {
       runName: 'run-fallback',
     });
   });
+
+  test('classifies error-prefixed system notices as error', () => {
+    const report: ReportData = {
+      testRun: {
+        summary: dummySummary,
+        suites: [],
+        systemNotices: [
+          'error:History write failed (db locked). This run was not saved to execution history yet.',
+        ],
+      },
+    };
+
+    const notifications = extractNotificationsFromReport(report, 'run-error');
+    expect(notifications).toHaveLength(1);
+    expect(notifications[0]).toEqual({
+      id: 'system:0:error:History write failed (db locked). This run was not saved to execution history yet.',
+      category: 'error',
+      scope: 'system',
+      title: 'System Alert',
+      message: 'History write failed (db locked). This run was not saved to execution history yet.',
+      timestamp: new Date('2026-11-17T01:00:00.000Z').getTime(),
+      runId: 'run-error',
+      runName: 'run-error',
+    });
+  });
+
+  test('classifies warning-prefixed system notices as warning', () => {
+    const report: ReportData = {
+      testRun: {
+        summary: dummySummary,
+        suites: [],
+        systemNotices: [
+          'warning:Remote history ingestion server unreachable or rejected upload. Execution history was preserved in local SQLite storage.',
+        ],
+      },
+    };
+
+    const notifications = extractNotificationsFromReport(report, 'run-warning');
+    expect(notifications).toHaveLength(1);
+    expect(notifications[0]).toEqual({
+      id: 'system:0:warning:Remote history ingestion server unreachable or rejected upload. Execution history was preserved in local SQLite storage.',
+      category: 'warning',
+      scope: 'system',
+      title: 'System Alert',
+      message:
+        'Remote history ingestion server unreachable or rejected upload. Execution history was preserved in local SQLite storage.',
+      timestamp: new Date('2026-11-17T01:00:00.000Z').getTime(),
+      runId: 'run-warning',
+      runName: 'run-warning',
+    });
+  });
+
+  test('classifies info-prefixed system notices as info', () => {
+    const report: ReportData = {
+      testRun: {
+        summary: dummySummary,
+        suites: [],
+        systemNotices: ['info:Database vacuum completed.'],
+      },
+    };
+
+    const notifications = extractNotificationsFromReport(report, 'run-info');
+    expect(notifications).toHaveLength(1);
+    expect(notifications[0]).toEqual({
+      id: 'system:0:info:Database vacuum completed.',
+      category: 'info',
+      scope: 'system',
+      title: 'System Notice',
+      message: 'Database vacuum completed.',
+      timestamp: new Date('2026-11-17T01:00:00.000Z').getTime(),
+      runId: 'run-info',
+      runName: 'run-info',
+    });
+  });
 });

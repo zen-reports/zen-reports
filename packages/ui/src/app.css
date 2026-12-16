@@ -83,6 +83,7 @@
   --color-accent-blue-info: #00754a;
   --color-accent-orange: #ff6b00;
   --color-accent-yellow: #cba258;
+  --color-accent-purple: #7e22ce;
   /* ── Tooltip Palette ─────────────────────────── */
   --color-tooltip-bg: #1e3932;
   --color-tooltip-text: #ffffff;
@@ -152,6 +153,9 @@ html.dark {
   --color-step-cat-waits-border: #ea580c;
   --color-step-cat-others: #94a3b8;
   --color-step-cat-others-border: #64748b;
+
+  /* System scope badge accent — lighter shade for dark mode */
+  --color-accent-purple: #c084fc;
 }
 
 /* ── Dark mode variant definition ─ */

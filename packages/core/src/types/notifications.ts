@@ -20,8 +20,16 @@ export interface UserNotificationPreferences {
   [id: string]: NotificationState;
 }
 
+/** Matches an explicit severity prefix (error, warning, or info) at the start of a system notice. */
+const SEVERITY_PREFIX_RE = /^(error|warning|info):\s*/i;
+
 /**
  * Extracts raw notification objects from the given report data and run id.
+ *
+ * System notices may carry an explicit severity prefix (`error:`, `warning:`,
+ * or `info:`), which sets the notification category directly; unprefixed
+ * notices fall back to keyword matching (`unreachable`/`failed` render as
+ * warnings, everything else as info) so historical entries keep their severity.
  *
  * @param reportData - Active test report data payload.
  * @param effectiveRunId - Resolved execution run id string.
@@ -59,21 +67,30 @@ export function extractNotificationsFromReport(
     });
   }
 
-  // 2. System notices (System-scoped)
+  // 2. System notices (System-scoped). A notice may carry an explicit severity
+  // prefix ("error:", "warning:", or "info:") set by the reporter; unprefixed
+  // notices fall back to keyword matching so historical entries still render.
   const systemNotices = testRun?.systemNotices;
   if (systemNotices && systemNotices.length > 0) {
     systemNotices.forEach((notice, idx) => {
-      const isWarning =
-        notice.toLowerCase().startsWith('warning:') ||
-        notice.toLowerCase().includes('unreachable') ||
-        notice.toLowerCase().includes('failed');
-      const cleanMessage = notice.replace(/^(warning|info):\s*/i, '');
+      const severityMatch = notice.match(SEVERITY_PREFIX_RE);
+      let category: NotificationCategory;
+      let cleanMessage: string;
+      if (severityMatch) {
+        category = severityMatch[1].toLowerCase() as NotificationCategory;
+        cleanMessage = notice.replace(SEVERITY_PREFIX_RE, '');
+      } else {
+        const lowered = notice.toLowerCase();
+        const isWarning = lowered.includes('unreachable') || lowered.includes('failed');
+        category = isWarning ? 'warning' : 'info';
+        cleanMessage = notice;
+      }
 
       items.push({
         id: `system:${idx}:${notice}`,
-        category: isWarning ? 'warning' : 'info',
+        category,
         scope: 'system',
-        title: isWarning ? 'System Alert' : 'System Notice',
+        title: category === 'info' ? 'System Notice' : 'System Alert',
         message: cleanMessage,
         timestamp,
         runId,

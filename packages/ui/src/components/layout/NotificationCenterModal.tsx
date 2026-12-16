@@ -14,7 +14,7 @@ export interface NotificationCenterModalProps {
 }
 
 /**
- * Returns a category badge with appropriate background and border colors.
+ * Returns a category badge with appropriate background and border colors, drawn from semantic design tokens that adapt across themes and dark/light modes.
  *
  * @param category - Notification category.
  * @returns JSX badge element.
@@ -23,19 +23,19 @@ function CategoryBadge({ category }: { category: AppNotification['category'] }) 
   switch (category) {
     case 'warning':
       return (
-        <span className="inline-flex items-center rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-amber-700 uppercase dark:text-amber-400">
+        <span className="inline-flex items-center rounded border border-warning-500/30 bg-warning-500/10 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-warning-600 uppercase dark:text-warning-500">
           Warning
         </span>
       );
     case 'error':
       return (
-        <span className="inline-flex items-center rounded border border-red-500/30 bg-red-500/10 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-red-700 uppercase dark:text-red-400">
+        <span className="inline-flex items-center rounded border border-danger-500/30 bg-danger-500/10 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-danger-600 uppercase dark:text-danger-500">
           Error
         </span>
       );
     case 'success':
       return (
-        <span className="inline-flex items-center rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-emerald-700 uppercase dark:text-emerald-400">
+        <span className="inline-flex items-center rounded border border-success-500/30 bg-success-500/10 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-success-600 uppercase dark:text-success-500">
           Success
         </span>
       );
@@ -58,7 +58,7 @@ function CategoryBadge({ category }: { category: AppNotification['category'] }) 
 function ScopeBadge({ scope }: { scope?: AppNotification['scope'] }) {
   if (scope === 'system') {
     return (
-      <span className="inline-flex items-center rounded border border-purple-500/30 bg-purple-500/10 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-purple-700 uppercase dark:text-purple-400">
+      <span className="inline-flex items-center rounded border border-accent-purple/30 bg-accent-purple/10 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-accent-purple uppercase">
         System
       </span>
     );
@@ -105,7 +105,7 @@ function NotificationMessageBody({ title, message }: { title?: string; message?:
 }
 
 /**
- * Category-themed icon node for notification cards.
+ * Category-themed icon node for notification cards, colored with semantic design tokens that adapt across themes and modes.
  *
  * @param category - Category of notification.
  * @returns SVG icon element.
@@ -114,7 +114,7 @@ function CategoryIcon({ category }: { category: AppNotification['category'] }) {
   switch (category) {
     case 'warning':
       return (
-        <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-amber-500/10 text-amber-600 ring-1 ring-amber-500/20 dark:text-amber-400">
+        <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-warning-500/10 text-warning-600 ring-1 ring-warning-500/20 dark:text-warning-500">
           <svg
             className="size-4.5"
             fill="none"
@@ -132,7 +132,7 @@ function CategoryIcon({ category }: { category: AppNotification['category'] }) {
       );
     case 'error':
       return (
-        <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-red-500/10 text-red-600 ring-1 ring-red-500/20 dark:text-red-400">
+        <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-danger-500/10 text-danger-600 ring-1 ring-danger-500/20 dark:text-danger-500">
           <svg
             className="size-4.5"
             fill="none"
@@ -150,7 +150,7 @@ function CategoryIcon({ category }: { category: AppNotification['category'] }) {
       );
     case 'success':
       return (
-        <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 ring-1 ring-emerald-500/20 dark:text-emerald-400">
+        <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-success-500/10 text-success-600 ring-1 ring-success-500/20 dark:text-success-500">
           <svg
             className="size-4.5"
             fill="none"
@@ -318,7 +318,7 @@ export default function NotificationCenterModal({
             }
             className={`rounded-full px-2 py-0.5 text-xs font-semibold shadow-2xs transition-colors ${
               unreadCount > 0
-                ? 'bg-amber-500 font-bold text-white dark:text-surface-950'
+                ? 'bg-warning-600 font-bold text-white dark:text-surface-950'
                 : 'border border-border-default/60 bg-surface-200 text-text-body-mid dark:bg-surface-100 dark:text-text-muted'
             }`}
           >
@@ -370,7 +370,7 @@ export default function NotificationCenterModal({
       <div className="flex-1 overflow-y-auto p-1">
         {!hasNotifications ? (
           <div className="flex flex-col items-center justify-center px-4 py-16 text-center">
-            <div className="mb-3 flex size-12 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 ring-1 ring-emerald-500/20 dark:text-emerald-400">
+            <div className="mb-3 flex size-12 items-center justify-center rounded-full bg-success-500/10 text-success-600 ring-1 ring-success-500/20 dark:text-success-500">
               <svg
                 className="size-6"
                 fill="none"
@@ -402,7 +402,7 @@ export default function NotificationCenterModal({
                   className={`group relative flex items-start gap-3.5 rounded-lg border p-3.5 transition-all ${
                     read
                       ? 'border-border-default/60 bg-surface-50/40 opacity-80 dark:bg-surface-200/20'
-                      : 'border-amber-500/30 bg-amber-500/3 shadow-xs dark:border-amber-500/20 dark:bg-amber-500/5'
+                      : 'border-warning-500/30 bg-warning-500/3 shadow-xs dark:border-warning-500/20 dark:bg-warning-500/5'
                   }`}
                 >
                   <CategoryIcon category={item.category} />
@@ -416,7 +416,7 @@ export default function NotificationCenterModal({
                       </span>
                       {!read && (
                         <span
-                          className="size-1.5 rounded-full bg-amber-500"
+                          className="size-1.5 rounded-full bg-warning-500"
                           title="Unread notice"
                         />
                       )}
@@ -443,7 +443,7 @@ export default function NotificationCenterModal({
                       className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold transition-colors select-none ${
                         read
                           ? 'text-text-muted hover:bg-surface-200/60 hover:text-accent-blue dark:hover:bg-surface-100'
-                          : 'text-amber-600 hover:bg-amber-500/10 hover:text-amber-700 dark:text-amber-400'
+                          : 'text-warning-600 hover:bg-warning-500/10 hover:text-warning-700 dark:text-warning-500'
                       }`}
                       title={
                         idx < 9

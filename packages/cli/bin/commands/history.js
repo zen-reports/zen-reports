@@ -17,7 +17,9 @@ import {
   printPaginatedTable,
   printTable,
   REGRESSIONS_SQL,
-  resolveRemoteBrowseConfig,
+  resolveRemoteBrowseOnce,
+  capitalizeFirst,
+  missingCredentialsClause,
   runQuery,
   RUNS_SQL,
   scopeHistorySql,
@@ -177,13 +179,14 @@ function parseDatasetFilters(args) {
 
 /**
  * Builds the warning printed when `--remote` is requested but remote history
- * credentials cannot be resolved, mirroring the note `zr show --remote` prints,
- * so commands never silently fall back to local history.
+ * credentials cannot be resolved, naming the exact missing values so commands
+ * never silently fall back to local history.
  *
+ * @param {string[]} missing - Human-readable names of the missing credential values.
  * @returns {string} Warning message explaining how to configure remote history.
  */
-function remoteFallbackWarning() {
-  return '⚠ --remote specified, but remote history configuration or API key is missing — falling back to local history. Set "history.serverUrl" and "history.apiKey" in your Zen config, or the ZEN_SERVER_URL and ZEN_SERVER_API_KEY environment variables, or pass --server-url and --api-key.';
+function remoteFallbackWarning(missing) {
+  return `⚠ --remote specified, but ${missingCredentialsClause(missing)} — falling back to local history. Set "history.serverUrl" and "history.apiKey" in your Zen config, or the ZEN_SERVER_URL and ZEN_SERVER_API_KEY environment variables, or pass --server-url and --api-key.`;
 }
 
 /** Analytics subcommands that can be served from the remote `/api/v1/history` payload. */
@@ -570,10 +573,12 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
 
   if (sub === 'report') {
     const useRemote = subArgs.includes('--remote');
-    const remoteConfig = useRemote ? resolveRemoteBrowseConfig(subArgs, cwd, historyDir) : null;
+    const { remoteConfig, missing } = useRemote
+      ? resolveRemoteBrowseOnce(subArgs, cwd, historyDir)
+      : { remoteConfig: null, missing: [] };
     if (useRemote && !remoteConfig) {
       // Warn instead of silently generating the report from local history.
-      console.warn(remoteFallbackWarning());
+      console.warn(remoteFallbackWarning(missing));
     }
     if (remoteConfig) {
       const { RemoteHistoryStore } = await import('../../dist/index.js');
@@ -601,7 +606,7 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
     if (!existsSync(dbPath)) {
       if (useRemote) {
         throw new Error(
-          `Remote history configuration or API key is missing, and no local history database exists at "${historyDir}/history.db". Set "history.serverUrl" and "history.apiKey" in your Zen config, or the ZEN_SERVER_URL and ZEN_SERVER_API_KEY environment variables, or pass --server-url and --api-key to build history.json from a remote server.`
+          `${capitalizeFirst(missingCredentialsClause(missing))}, and no local history database exists at "${historyDir}/history.db". Set "history.serverUrl" and "history.apiKey" in your Zen config, or the ZEN_SERVER_URL and ZEN_SERVER_API_KEY environment variables, or pass --server-url and --api-key to build history.json from a remote server.`
         );
       }
       throw new Error(
@@ -630,10 +635,10 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
   }
 
   if (sub === 'health') {
-    const remoteConfig = resolveRemoteBrowseConfig(subArgs, cwd, historyDir);
+    const { remoteConfig, missing } = resolveRemoteBrowseOnce(subArgs, cwd, historyDir);
     if (!remoteConfig) {
       console.error(
-        '✗ Remote history configuration or API key is missing — cannot check server availability. Set "history.serverUrl" and "history.apiKey" in your Zen config, or the ZEN_SERVER_URL and ZEN_SERVER_API_KEY environment variables, or pass --server-url and --api-key.'
+        `✗ ${capitalizeFirst(missingCredentialsClause(missing))} — cannot check server availability. Set "history.serverUrl" and "history.apiKey" in your Zen config, or the ZEN_SERVER_URL and ZEN_SERVER_API_KEY environment variables, or pass --server-url and --api-key.`
       );
       process.exitCode = 1;
       return;
@@ -1187,9 +1192,11 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
   // SQLite and remote servers list projects identically — and neither path needs DuckDB.
   if (sub === 'projects') {
     const useRemote = subArgs.includes('--remote');
-    const remoteConfig = useRemote ? resolveRemoteBrowseConfig(subArgs, cwd, historyDir) : null;
+    const { remoteConfig, missing } = useRemote
+      ? resolveRemoteBrowseOnce(subArgs, cwd, historyDir)
+      : { remoteConfig: null, missing: [] };
     if (useRemote && !remoteConfig) {
-      console.warn(remoteFallbackWarning());
+      console.warn(remoteFallbackWarning(missing));
     }
 
     let projects;
@@ -1234,7 +1241,7 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
   // server. When --remote is requested but credentials are missing, warn and fall
   // through to the local DuckDB path instead of failing silently.
   if (sub === 'runs' && subArgs.includes('--remote')) {
-    const remoteConfig = resolveRemoteBrowseConfig(subArgs, cwd, historyDir);
+    const { remoteConfig, missing } = resolveRemoteBrowseOnce(subArgs, cwd, historyDir);
     if (remoteConfig) {
       const { RemoteHistoryStore } = await import('../../dist/index.js');
       const remoteStore = new RemoteHistoryStore({ ...remoteConfig, outputDir: historyDir });
@@ -1290,7 +1297,7 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
       }
       return;
     }
-    console.warn(remoteFallbackWarning());
+    console.warn(remoteFallbackWarning(missing));
   }
 
   // Remote analytics (flaky, regressions, slow, trends, files, tests): the remote
@@ -1299,7 +1306,7 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
   // missing, or the server does not expose /api/v1/history, warn and fall through
   // to the local DuckDB path instead of failing silently.
   if (subArgs.includes('--remote') && REMOTE_ANALYTICS_SUBS.includes(sub)) {
-    const remoteConfig = resolveRemoteBrowseConfig(subArgs, cwd, historyDir);
+    const { remoteConfig, missing } = resolveRemoteBrowseOnce(subArgs, cwd, historyDir);
     if (remoteConfig) {
       const { RemoteHistoryStore } = await import('../../dist/index.js');
       const remoteStore = new RemoteHistoryStore({ ...remoteConfig, outputDir: historyDir });
@@ -1336,7 +1343,7 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
         await remoteStore.close();
       }
     } else {
-      console.warn(remoteFallbackWarning());
+      console.warn(remoteFallbackWarning(missing));
     }
     // Fall through to the local DuckDB analytics path.
   }

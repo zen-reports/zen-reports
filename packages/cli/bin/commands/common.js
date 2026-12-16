@@ -20,6 +20,17 @@ export {
 } from '../../dist/index.js';
 
 /**
+ * Returns the path to the cached resolved Zen config file (`<historyDir>/.zen-config.json`).
+ *
+ * @param {string} cwd - Current working directory.
+ * @param {string} [historyDir='zen-report'] - Output directory name.
+ * @returns {string} Absolute path to `.zen-config.json`.
+ */
+function cachedZenConfigPath(cwd, historyDir = 'zen-report') {
+  return resolve(cwd, historyDir, '.zen-config.json');
+}
+
+/**
  * Reads the resolved Zen configuration, checking `<historyDir>/.zen-config.json` first and falling back to the project Zen config file (`zen.config.ts`/`.js`).
  *
  * @param {string} cwd - Current working directory.
@@ -28,15 +39,46 @@ export {
  */
 export function readResolvedZenConfig(cwd, historyDir = 'zen-report') {
   try {
-    const cachedConfigPath = resolve(cwd, historyDir, '.zen-config.json');
-    if (existsSync(cachedConfigPath)) {
-      return JSON.parse(readFileSync(cachedConfigPath, 'utf-8'));
+    const cachedPath = cachedZenConfigPath(cwd, historyDir);
+    if (existsSync(cachedPath)) {
+      return JSON.parse(readFileSync(cachedPath, 'utf-8'));
     }
     return loadZenConfig(cwd, cwd);
   } catch {
     /* ignore config parse errors */
   }
   return null;
+}
+
+/**
+ * Reads partial remote history fields from `<historyDir>/.zen-config.json` or the
+ * project Zen config file (`zen.config.ts`/`.js`) whenever `history.mode === 'remote'`,
+ * without requiring both `serverUrl` and `apiKey` to be present simultaneously.
+ *
+ * @param {string} cwd - Current working directory.
+ * @param {string} [historyDir='zen-report'] - Output directory name.
+ * @returns {object | null} Partial remote history config when `history.mode === 'remote'`, else null.
+ */
+function readRemoteHistoryFields(cwd, historyDir = 'zen-report') {
+  const hasCachedConfig = existsSync(cachedZenConfigPath(cwd, historyDir));
+  const zenConfig = readResolvedZenConfig(cwd, historyDir);
+  if (zenConfig?.history?.mode !== 'remote') return null;
+
+  let apiKey = zenConfig.history.apiKey;
+  if (!apiKey && hasCachedConfig) {
+    // Only fall back to project zen.config when .zen-config.json was read (it may omit apiKey);
+    // when no .zen-config.json exists, readResolvedZenConfig already called loadZenConfig.
+    try {
+      const projectConfig = loadZenConfig(cwd, cwd);
+      apiKey = projectConfig?.history?.apiKey;
+    } catch {
+      /* ignore config parse errors */
+    }
+  }
+  return {
+    ...zenConfig.history,
+    apiKey,
+  };
 }
 
 /**
@@ -48,26 +90,16 @@ export function readResolvedZenConfig(cwd, historyDir = 'zen-report') {
  * @returns {object | null} Remote history config if remote mode is configured with serverUrl and apiKey, else null.
  */
 export function resolveRemoteHistoryConfig(cwd, historyDir = 'zen-report') {
-  const zenConfig = readResolvedZenConfig(cwd, historyDir);
-  const serverUrl = zenConfig?.history?.serverUrl || process.env.ZEN_SERVER_URL;
-  if (zenConfig?.history?.mode === 'remote' && serverUrl) {
-    let apiKey = zenConfig.history.apiKey;
-    if (!apiKey) {
-      try {
-        const projectConfig = loadZenConfig(cwd, cwd);
-        apiKey = projectConfig?.history?.apiKey;
-      } catch {
-        /* ignore config parse errors */
-      }
-    }
-    apiKey = apiKey || process.env.ZEN_SERVER_API_KEY;
-    if (apiKey) {
-      return {
-        ...zenConfig.history,
-        serverUrl,
-        apiKey,
-      };
-    }
+  const fields = readRemoteHistoryFields(cwd, historyDir);
+  if (!fields) return null;
+  const serverUrl = fields.serverUrl || process.env.ZEN_SERVER_URL;
+  const apiKey = fields.apiKey || process.env.ZEN_SERVER_API_KEY;
+  if (serverUrl && apiKey) {
+    return {
+      ...fields,
+      serverUrl,
+      apiKey,
+    };
   }
   return null;
 }
@@ -90,26 +122,77 @@ export function getFlagValue(args, flag) {
 }
 
 /**
- * Resolves remote history credentials for remote browsing commands (`zr show --remote`,
- * `zr history runs --remote`, `zr history report --remote`, `zr history projects --remote`).
+ * Resolves remote history credentials for remote browsing commands and reports which
+ * required values could not be resolved, so callers can name the missing server URL
+ * and/or API key precisely instead of a generic "config or API key missing".
+ *
  * CLI flags take precedence over environment variables, which take precedence over the
  * Zen config file — mirroring the resolution order of `zr history upload`.
  *
  * @param {string[]} args - Raw CLI arguments to scan for `--server-url`, `--api-key`, and `--project-id` values.
  * @param {string} cwd - Current working directory.
  * @param {string} [historyDir='zen-report'] - Output directory name used to resolve the Zen config.
- * @returns {object | null} Remote history config when both serverUrl and apiKey resolve, else null.
+ * @returns {{ serverUrl: string | undefined, apiKey: string | undefined, projectId: string | undefined, missing: string[] }} Resolved credentials plus human-readable names of any required values that are missing.
  */
-export function resolveRemoteBrowseConfig(args, cwd, historyDir = 'zen-report') {
-  const configRemote = resolveRemoteHistoryConfig(cwd, historyDir) || {};
+export function resolveRemoteBrowseCredentials(args, cwd, historyDir = 'zen-report') {
+  const configRemote = readRemoteHistoryFields(cwd, historyDir) || {};
   const serverUrl =
     getFlagValue(args, '--server-url') || process.env.ZEN_SERVER_URL || configRemote.serverUrl;
   const apiKey =
     getFlagValue(args, '--api-key') || process.env.ZEN_SERVER_API_KEY || configRemote.apiKey;
   const projectId =
     getFlagValue(args, '--project-id') || process.env.ZEN_PROJECT_ID || configRemote.projectId;
-  if (!serverUrl || !apiKey) return null;
-  return { mode: 'remote', serverUrl, apiKey, projectId };
+  const missing = [];
+  if (!serverUrl) missing.push('server URL');
+  if (!apiKey) missing.push('API key');
+  return { serverUrl, apiKey, projectId, missing };
+}
+
+/**
+ * Resolves remote history credentials once for remote browsing commands (`zr show --remote`,
+ * `zr history runs --remote`, `zr history report --remote`, `zr history projects --remote`),
+ * returning both the remote config (when complete) and the list of missing credential names.
+ *
+ * @param {string[]} args - Raw CLI arguments to scan for `--server-url`, `--api-key`, and `--project-id` values.
+ * @param {string} cwd - Current working directory.
+ * @param {string} [historyDir='zen-report'] - Output directory name used to resolve the Zen config.
+ * @returns {{ remoteConfig: object | null, missing: string[] }} Resolved remote config when both serverUrl and apiKey resolve (else null) and the missing credential names.
+ */
+export function resolveRemoteBrowseOnce(args, cwd, historyDir = 'zen-report') {
+  const { serverUrl, apiKey, projectId, missing } = resolveRemoteBrowseCredentials(
+    args,
+    cwd,
+    historyDir
+  );
+  return {
+    remoteConfig: missing.length === 0 ? { mode: 'remote', serverUrl, apiKey, projectId } : null,
+    missing,
+  };
+}
+
+/**
+ * Capitalizes the first character of a string.
+ *
+ * @param {string} text - Text to capitalize.
+ * @returns {string} Text with its first character uppercased.
+ */
+export function capitalizeFirst(text) {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/**
+ * Builds a clause naming which remote credential values could not be resolved,
+ * so `--remote` messages point at the exact value to supply instead of a generic
+ * "configuration or API key is missing".
+ *
+ * @param {string[]} missing - Human-readable names of the missing values (e.g. `['server URL', 'API key']`).
+ * @returns {string} Clause like "the remote server URL and API key are missing".
+ */
+export function missingCredentialsClause(missing) {
+  if (missing.length === 0) return 'the remote credentials could not be resolved';
+  const missingList = missing.join(' and ');
+  const isMissing = missing.length === 1 ? 'is' : 'are';
+  return `the remote ${missingList} ${isMissing} missing`;
 }
 
 /**

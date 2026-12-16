@@ -1,16 +1,34 @@
 import { expect, test } from '@playwright/test';
 import * as fs from 'fs';
 import * as path from 'path';
-import type { FullResult, TestStep } from '@playwright/test/reporter';
+import type { FullConfig, FullResult, TestStep } from '@playwright/test/reporter';
 import {
   driveReporter,
   findCase,
   makeResult,
+  makeRootSuite,
   makeSuite,
   makeTestCase,
   mktemp,
   rm,
 } from './harness';
+import ZenReporter, { formatFatalConfigOutput } from '../src/lib/reporter';
+
+/**
+ * Restores an environment variable after a test mutates it, deleting the
+ * variable when it was unset before the mutation.
+ *
+ * @param key - Environment variable name to restore.
+ * @param savedValue - The variable's value before the mutation, or undefined when unset.
+ * @returns {void}
+ */
+function restoreEnvVar(key: string, savedValue: string | undefined): void {
+  if (savedValue === undefined) {
+    delete process.env[key];
+  } else {
+    process.env[key] = savedValue;
+  }
+}
 
 test.describe('Playwright ZenReporter (direct lifecycle)', () => {
   test('computes summary counts including flaky, workers and git metadata', async ({}, testInfo) => {
@@ -342,5 +360,48 @@ test.describe('Playwright ZenReporter (direct lifecycle)', () => {
     } finally {
       rm(dir);
     }
+  });
+
+  test('aborts at onBegin when remote history mode lacks an explicit projectId', async ({}, testInfo) => {
+    const dir = mktemp(testInfo);
+    const savedProjectId = process.env.ZEN_PROJECT_ID;
+    delete process.env.ZEN_PROJECT_ID;
+    const originalExit = process.exit;
+    const exitSentinel = new Error('zen-reporter-test-exit');
+    let exitCode: number | undefined;
+    process.exit = (code?: number): never => {
+      exitCode = code;
+      throw exitSentinel;
+    };
+    try {
+      const reporter = new ZenReporter({
+        outputDir: dir,
+        history: { mode: 'remote', serverUrl: 'http://localhost:3000', apiKey: 'k' },
+        openAutomatically: 'never',
+      });
+      const config = {
+        projects: [],
+        workers: 1,
+        configFile: path.join(dir, 'playwright.config.ts'),
+      } as unknown as FullConfig;
+      expect(() => reporter.onBegin(config, makeRootSuite([]))).toThrow(exitSentinel);
+      expect(exitCode).toBe(1);
+    } finally {
+      process.exit = originalExit;
+      restoreEnvVar('ZEN_PROJECT_ID', savedProjectId);
+      rm(dir);
+    }
+  });
+
+  test('formatFatalConfigOutput emits warnings, then errors, then the abort banner', () => {
+    const output = formatFatalConfigOutput(['warn one'], ['err one']);
+    const warnIdx = output.indexOf('[Zen Reports Warning]');
+    const errorIdx = output.indexOf('[Zen Reports Error]');
+    const abortIdx = output.indexOf(
+      'Zen Reports: invalid configuration — aborting before the test run.'
+    );
+    expect(warnIdx).toBeGreaterThanOrEqual(0);
+    expect(errorIdx).toBeGreaterThan(warnIdx);
+    expect(abortIdx).toBeGreaterThan(errorIdx);
   });
 });

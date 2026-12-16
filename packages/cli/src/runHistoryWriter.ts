@@ -3,6 +3,7 @@ import * as path from 'path';
 import { SqliteHistoryStore } from './history/SqliteHistoryStore';
 import { RemoteHistoryStore } from './history/RemoteHistoryStore';
 import { buildRunId, deriveProjectId } from './runHistory';
+import { formatZenMessage } from '@zen-reports/zen-core';
 import type { HistoryConfig, ResultSummary, TestCase } from '@zen-reports/zen-core';
 
 export interface ShardConfig {
@@ -49,6 +50,31 @@ export interface WriteRunHistoryOptions {
 export const PENDING_RUNS_DIRNAME = 'pending-runs';
 
 const MAX_SAVE_ATTEMPTS = 3;
+
+/**
+ * Prints a yellow "[Zen Reports Warning]" line to stderr, colored only when
+ * stderr is a TTY. Use for degraded-but-recoverable history situations, such as
+ * a remote ingestion fallback that preserved the run in local storage.
+ *
+ * @param message - Warning description to print.
+ * @param rest - Additional values forwarded to console.warn (e.g. the error object).
+ * @returns {void}
+ */
+function printZenWarning(message: string, ...rest: unknown[]): void {
+  console.warn(formatZenMessage('warning', message), ...rest);
+}
+
+/**
+ * Prints a red "[Zen Reports Error]" line to stderr, colored only when stderr
+ * is a TTY. Use for history persistence failures where the run was not saved.
+ *
+ * @param message - Error description to print.
+ * @param rest - Additional values forwarded to console.error (e.g. the error object).
+ * @returns {void}
+ */
+function printZenError(message: string, ...rest: unknown[]): void {
+  console.error(formatZenMessage('error', message), ...rest);
+}
 
 /**
  * Persists a run payload to the pending-runs sidecar directory so it can be
@@ -173,7 +199,7 @@ async function rehydratePendingRuns(
         `\n\x1b[36mℹ\x1b[0m Zen Reports: Rehydrated pending run "${pending.testRunName}" into execution history.`
       );
     } catch (error) {
-      console.warn(`Failed to rehydrate pending run ${file}:`, error);
+      printZenWarning(`Failed to rehydrate pending run ${file}:`, error);
     }
   }
   return rehydrated;
@@ -206,10 +232,10 @@ async function writeLocalHistory(
     persistPendingRun(outputDir, options);
     const reason =
       saveResult.error instanceof Error ? saveResult.error.message : String(saveResult.error);
-    console.warn(
+    printZenError(
       `History write failed after ${MAX_SAVE_ATTEMPTS} attempts; run preserved in pending-runs sidecar: ${reason}`
     );
-    const notice = `History write failed (${reason}). This run was not saved to execution history yet; it is preserved in the pending-runs sidecar and will be re-added on the next successful history write.`;
+    const notice = `error:History write failed (${reason}). This run was not saved to execution history yet; it is preserved in the pending-runs sidecar and will be re-added on the next successful history write.`;
     return options.systemNotices ? [...options.systemNotices, notice] : [notice];
   }
   const rehydrated = await rehydratePendingRuns(dbPath, outputDir, maxRuns, windowSize);
@@ -300,16 +326,13 @@ export async function writeRunHistory(
           throw remoteError;
         }
 
-        const isTTY =
-          typeof process !== 'undefined' && process.stderr && Boolean(process.stderr.isTTY);
-        const prefix = isTTY ? '\x1b[33m[Zen Reports Warning]\x1b[0m' : '[Zen Reports Warning]';
-        console.warn(
-          `${prefix} Remote history ingestion failed; falling back to local SQLite store.`,
+        printZenWarning(
+          'Remote history ingestion failed; falling back to local SQLite store.',
           remoteError
         );
 
         const notice =
-          'Remote history ingestion server unreachable or rejected upload. Execution history was preserved in local SQLite storage.';
+          'warning:Remote history ingestion server unreachable or rejected upload. Execution history was preserved in local SQLite storage.';
         const systemNotices = options.systemNotices ? [...options.systemNotices, notice] : [notice];
 
         const dbPath = resolveHistoryDbPath(normalizedCwd, outputDir, options.historyConfig);
@@ -338,7 +361,7 @@ export async function writeRunHistory(
     );
     return result ?? options.systemNotices;
   } catch (e) {
-    console.warn('History write failed:', e);
+    printZenError('History write failed.', e);
     return options.systemNotices;
   }
 }

@@ -34,6 +34,7 @@ packages/core/
     ├── stepCategoryClassifier.ts # Title-based step category classification & counters
     ├── tagColors.ts         # Deterministic HSL color generator for tags
     ├── theme.ts             # Unified UI theme tokens, project identity color palette & status color palettes
+    ├── terminalMessages.ts  # Severity-prefixed terminal lifecycle messages (`formatZenMessage`), TTY-aware coloring
     └── visualDiff.ts        # Actual/expected/diff image attachment pairing for visual regression
 ```
 
@@ -54,6 +55,7 @@ packages/core/
 | `errorSignature.ts`         | Error text normalization and deterministic SHA-256 error signatures for flaky/regression clustering                                                                             |
 | `formatters.ts`             | Duration, timestamp, file path formatting shared across UI and CLI, plus the ASCII terminal summary table                                                                       |
 | `progressPrinter.ts`        | Shared terminal progress ticker (`line`/`dot`/`none` modes) used by both reporters                                                                                              |
+| `terminalMessages.ts`       | Severity-prefixed terminal lifecycle messages (`formatZenMessage`) with TTY-aware coloring, used by both reporters and the CLI history writer                                   |
 | `visualDiff.ts`             | Pairs actual/expected/diff image attachments for visual regression display in test case detail                                                                                  |
 | `stepCategoryClassifier.ts` | Classifies step titles into categories for the Trends tab                                                                                                                       |
 | `tagColors.ts`              | Deterministic tag colors for tag clouds and filters                                                                                                                             |
