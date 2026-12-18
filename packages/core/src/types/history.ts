@@ -2,7 +2,7 @@
 // deliberately match the JSONL/SQL column names)
 
 export interface HistoryRun {
-  projectId?: string;
+  project_id?: string;
   run_id: string;
   run_name: string;
   started_at: string;

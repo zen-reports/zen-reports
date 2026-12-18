@@ -164,4 +164,35 @@ describe('RunSwitcherModal', () => {
     fireEvent.click(within(listbox).getByRole('option', { name: /Backend/i }));
     expect(onSelectProject).toHaveBeenCalledWith('backend-api');
   });
+
+  it('displays project name under Viewing/Switch button without runCount when project_id is present', () => {
+    const projects: RemoteProjectSummary[] = [
+      {
+        projectId: 'frontend-e2e',
+        projectName: 'Frontend App',
+        runCount: 12,
+        lastRunAt: '',
+        lastRunStatus: 'passed',
+      },
+    ];
+    const runsWithProject = [
+      { ...mockRuns[0], project_id: 'frontend-e2e' },
+      { ...mockRuns[1], project_id: 'unknown-project' },
+    ] as unknown as HistoryRun[];
+
+    render(
+      <RunSwitcherModal
+        isOpen
+        onClose={() => {}}
+        runs={runsWithProject}
+        currentRunId="run-1"
+        onSelectRun={() => {}}
+        projects={projects}
+      />
+    );
+
+    expect(screen.getByText('Frontend App')).toBeInTheDocument();
+    expect(screen.getByText('unknown-project')).toBeInTheDocument();
+    expect(screen.queryByText(/12 runs/i)).not.toBeInTheDocument();
+  });
 });

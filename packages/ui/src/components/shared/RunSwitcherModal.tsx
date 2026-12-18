@@ -345,6 +345,7 @@ export default function RunSwitcherModal({
                     interrupted: run.run_interrupted,
                     duration: run.run_duration_ms,
                   });
+                  const project = run.project_id ? projectMap.get(run.project_id) : undefined;
 
                   return (
                     <div
@@ -356,7 +357,7 @@ export default function RunSwitcherModal({
                           onActiveRunSelected?.(run);
                         }
                       }}
-                      className={`group flex items-center justify-between gap-4 p-3.5 transition-colors ${
+                      className={`group flex items-stretch justify-between gap-4 p-3.5 transition-colors ${
                         isCurrent
                           ? 'border-l-4 border-l-accent-blue bg-accent-blue/5'
                           : 'cursor-pointer hover:bg-surface-100'
@@ -461,7 +462,7 @@ export default function RunSwitcherModal({
                       </div>
 
                       {/* Pass Rate, Action Button & Muted Project Info */}
-                      <div className="flex shrink-0 flex-col items-end gap-1">
+                      <div className="flex shrink-0 flex-col items-end justify-between gap-1">
                         <div className="flex items-center gap-3">
                           <div className="flex w-14 justify-end">
                             <PassRateBadge passRate={passRate} />
@@ -498,22 +499,18 @@ export default function RunSwitcherModal({
                           </button>
                         </div>
 
-                        {run.projectId && (
+                        {run.project_id && (
                           <div
                             className="flex items-center gap-1.5 text-[11px] text-text-muted"
                             title={
-                              projectMap.get(run.projectId)
-                                ? `${projectMap.get(run.projectId)?.projectName} (${run.projectId})`
-                                : run.projectId
+                              project
+                                ? `${project.projectName} (${run.project_id})`
+                                : run.project_id
                             }
                           >
-                            <span className="max-w-35 truncate font-mono">{run.projectId}</span>
-                            {projectMap.get(run.projectId) && (
-                              <>
-                                <span>·</span>
-                                <span>{projectMap.get(run.projectId)?.runCount} runs</span>
-                              </>
-                            )}
+                            <span className="max-w-35 truncate">
+                              {project?.projectName ?? run.project_id}
+                            </span>
                           </div>
                         )}
                       </div>

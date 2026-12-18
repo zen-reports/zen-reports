@@ -1707,8 +1707,6 @@ export default function App() {
           selectedProjectId={selectedProjectId}
           onSelectProject={(projectId) => {
             handleSelectProject(projectId);
-            // Close the switcher so the project transition is visible right away.
-            setIsRunSwitcherOpen(false);
           }}
           historyError={historyError}
         />
