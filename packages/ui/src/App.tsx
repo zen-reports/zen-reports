@@ -1451,9 +1451,11 @@ export default function App() {
               <div>
                 <span className="font-semibold">Remote history unavailable: </span>
                 <span>{historyError}</span>
-                <p className="mt-0.5 text-[11px] opacity-80">
-                  Showing the latest run from the local report.
-                </p>
+                {reportData && (
+                  <p className="mt-0.5 text-[11px] opacity-80">
+                    Showing the latest run from the local report.
+                  </p>
+                )}
               </div>
             </div>
             <button
@@ -1559,11 +1561,7 @@ export default function App() {
                     </div>
                     <h3 className="text-base font-semibold text-text-ink">No report data</h3>
                     <p className="mt-1 text-sm text-text-body-mid">
-                      Run your tests with the Zen Reports to generate a report, or place a{' '}
-                      <code className="rounded bg-surface-100 px-1 py-0.5 font-mono text-xs">
-                        report/report.json
-                      </code>{' '}
-                      in the project.
+                      Run your tests with Zen Reports to generate a report.
                     </p>
                   </div>
                 </div>
@@ -1634,6 +1632,7 @@ export default function App() {
 
               {!isLoading &&
                 !loadError &&
+                reportData &&
                 !isSummaryView &&
                 !isMinimalReport &&
                 activeTab === 'trends' && (
@@ -1655,6 +1654,7 @@ export default function App() {
 
               {!isLoading &&
                 !loadError &&
+                reportData &&
                 !isSummaryView &&
                 !isMinimalReport &&
                 activeTab === 'insights' && (
@@ -1671,6 +1671,7 @@ export default function App() {
 
               {!isLoading &&
                 !loadError &&
+                reportData &&
                 !isSummaryView &&
                 !isMinimalReport &&
                 activeTab === 'history' && (
