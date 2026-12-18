@@ -104,15 +104,19 @@ export interface HistorySlowRow {
 
 export interface HistoryFileRow {
   run_id?: string;
-  started_at: string;
+  started_at?: string;
   file: string;
-  total: number;
-  passed: number;
+  total?: number;
+  passed?: number;
   flaky?: number;
-  failed: number;
-  timed_out: number;
-  interrupted: number;
-  skipped: number;
+  failed?: number;
+  timed_out?: number;
+  interrupted?: number;
+  skipped?: number;
+  test_count?: number;
+  fail_count?: number;
+  run_count?: number;
+  avg_duration_ms?: number;
 }
 
 export interface HistoryTestRow {

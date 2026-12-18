@@ -42,9 +42,11 @@ export function HistoryFileSection({
 
   const aggregatedFiles = useMemo(() => {
     const filtered = rawFiles.filter((row) => {
-      const rowTime = new Date(row.started_at).getTime();
-      if (fileFilterRange.fromTimestamp && rowTime < fileFilterRange.fromTimestamp) return false;
-      if (fileFilterRange.toTimestamp && rowTime > fileFilterRange.toTimestamp) return false;
+      if (row.started_at) {
+        const rowTime = new Date(row.started_at).getTime();
+        if (fileFilterRange.fromTimestamp && rowTime < fileFilterRange.fromTimestamp) return false;
+        if (fileFilterRange.toTimestamp && rowTime > fileFilterRange.toTimestamp) return false;
+      }
       if (
         fileNameSearchTerm.trim() &&
         !row.file.toLowerCase().includes(fileNameSearchTerm.trim().toLowerCase())
@@ -66,6 +68,7 @@ export function HistoryFileSection({
         interrupted: number;
         skipped: number;
         runIds: Set<string>;
+        runs: number;
       }
     >();
 
@@ -82,18 +85,24 @@ export function HistoryFileSection({
           interrupted: 0,
           skipped: 0,
           runIds: new Set<string>(),
+          runs: 0,
         };
         map.set(row.file, item);
       }
-      item.total += row.total;
-      item.passed += row.passed;
+      item.total += row.total ?? row.test_count ?? 0;
+      const failedCount = row.failed ?? row.fail_count ?? 0;
+      item.failed += failedCount;
+      item.passed +=
+        row.passed ??
+        (row.test_count !== undefined ? Math.max(0, row.test_count - failedCount) : 0);
       item.flaky += row.flaky ?? 0;
-      item.failed += row.failed;
-      item.timedOut += row.timed_out;
-      item.interrupted += row.interrupted;
-      item.skipped += row.skipped;
+      item.timedOut += row.timed_out ?? 0;
+      item.interrupted += row.interrupted ?? 0;
+      item.skipped += row.skipped ?? 0;
       if (row.run_id) {
         item.runIds.add(row.run_id);
+      } else if (row.run_count !== undefined) {
+        item.runs += row.run_count;
       }
     }
 
@@ -103,7 +112,7 @@ export function HistoryFileSection({
         const passRate = calculatePassRate(item.passed + item.flaky, total);
         return {
           file: item.file,
-          runsCount: item.runIds.size || 1,
+          runsCount: item.runIds.size > 0 ? item.runIds.size : item.runs || 1,
           total,
           passed: item.passed,
           flaky: item.flaky,
