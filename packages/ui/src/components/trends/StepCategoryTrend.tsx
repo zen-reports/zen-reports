@@ -472,83 +472,57 @@ export default function StepCategoryTrend({
         </div>
       </div>
 
-      {/* Recharts Stacked Bar Trend Chart or Empty State */}
-      {!hasAnyStepData ? (
-        <div className="flex h-72 flex-col items-center justify-center rounded-md border border-dashed border-border-default bg-surface-100/50 p-6 text-center">
-          <div className="mx-auto mb-2 flex size-10 items-center justify-center rounded-full bg-surface-200 text-text-muted">
-            <svg
-              className="size-5 text-text-body-mid dark:text-text-muted"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={1.5}
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M3.75 3v11.25A2.25 2.25 0 006 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0118 16.5h-2.25m-7.5 0h7.5m-7.5 0l-1 3m8.5-3l1 3m0 0l.5 1.5m-.5-1.5h-9.5m0 0l-.5 1.5m.75-9l3-3 2.143 2.143L15.75 6"
-              />
-            </svg>
-          </div>
-          <p className="text-sm font-semibold text-text-ink dark:text-text-on-primary">
-            No step data available for current run
-          </p>
-          <p className="mt-1 text-xs text-text-body-mid dark:text-text-muted">
-            No test steps were executed or recorded for this run.
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          <StepCategoryChart
-            chartData={chartData}
-            viewMode={viewMode}
-            hoveredRunId={hoveredRunId}
-            onHoverRun={setHoveredRunId}
-          />
+      {/* Recharts Stacked Bar Trend Chart */}
+      <div className="space-y-4">
+        <StepCategoryChart
+          chartData={chartData}
+          viewMode={viewMode}
+          hoveredRunId={hoveredRunId}
+          onHoverRun={setHoveredRunId}
+        />
 
-          <details
-            open={isTableOpen}
-            onToggle={(e) => setIsTableOpen(e.currentTarget.open)}
-            className="group overflow-hidden rounded-md border border-border-default bg-surface-100/40 transition-colors"
-          >
-            <summary className="flex cursor-pointer items-center justify-between p-3 text-xs font-semibold text-text-ink transition-colors select-none hover:bg-surface-100 dark:text-text-on-primary">
-              <div className="flex items-center gap-2">
-                <svg
-                  className={`size-4 text-text-body-mid transition-transform duration-200 ${
-                    isTableOpen ? 'rotate-90' : ''
-                  }`}
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                >
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-                </svg>
-                <span>{isTableOpen ? 'Hide run history' : 'Show run history'}</span>
-                <span className="rounded-full bg-surface-200 px-2 py-0.5 text-[10px] font-medium text-text-body-mid dark:text-text-muted">
-                  {tableRows.length} {tableRows.length === 1 ? 'run' : 'runs'}
-                </span>
-              </div>
-            </summary>
-            <div className="border-t border-border-default p-3 pt-2">
-              <DataTable
-                data={tableRows}
-                columns={columns}
-                getRowKey={(row) => row.id}
-                getRowClassName={(row) =>
-                  row.id === hoveredRunId
-                    ? 'bg-accent-blue/15 dark:bg-accent-blue/25 ring-1 ring-inset ring-accent-blue/40'
-                    : ''
-                }
-                onRowMouseEnter={(row) => setHoveredRunId(row.id)}
-                onRowMouseLeave={() => setHoveredRunId(null)}
-                compact
-                exportFilename={() => generateExportFilename('step_category_trend')}
-              />
+        <details
+          open={isTableOpen}
+          onToggle={(e) => setIsTableOpen(e.currentTarget.open)}
+          className="group overflow-hidden rounded-md border border-border-default bg-surface-100/40 transition-colors"
+        >
+          <summary className="flex cursor-pointer items-center justify-between p-3 text-xs font-semibold text-text-ink transition-colors select-none hover:bg-surface-100 dark:text-text-on-primary">
+            <div className="flex items-center gap-2">
+              <svg
+                className={`size-4 text-text-body-mid transition-transform duration-200 ${
+                  isTableOpen ? 'rotate-90' : ''
+                }`}
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+              </svg>
+              <span>{isTableOpen ? 'Hide run history' : 'Show run history'}</span>
+              <span className="rounded-full bg-surface-200 px-2 py-0.5 text-[10px] font-medium text-text-body-mid dark:text-text-muted">
+                {tableRows.length} {tableRows.length === 1 ? 'run' : 'runs'}
+              </span>
             </div>
-          </details>
-        </div>
-      )}
+          </summary>
+          <div className="border-t border-border-default p-3 pt-2">
+            <DataTable
+              data={tableRows}
+              columns={columns}
+              getRowKey={(row) => row.id}
+              getRowClassName={(row) =>
+                row.id === hoveredRunId
+                  ? 'bg-accent-blue/15 dark:bg-accent-blue/25 ring-1 ring-inset ring-accent-blue/40'
+                  : ''
+              }
+              onRowMouseEnter={(row) => setHoveredRunId(row.id)}
+              onRowMouseLeave={() => setHoveredRunId(null)}
+              compact
+              exportFilename={() => generateExportFilename('step_category_trend')}
+            />
+          </div>
+        </details>
+      </div>
     </section>
   );
 }

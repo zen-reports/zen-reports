@@ -2,6 +2,7 @@ export default {
   projectName: 'Zen Reports for Playwright',
   testRunName: 'Unit Tests Run #{N}',
   singleSummaryFile: true,
+  testEnvironment: 'Staging',
   history: {
     mode: 'remote',
     serverUrl: 'http://localhost:3000',
