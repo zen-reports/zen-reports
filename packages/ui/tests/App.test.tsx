@@ -205,7 +205,7 @@ describe('App', () => {
         });
       }
       if (input.startsWith('./api/runs/')) {
-        const runId = decodeURIComponent(input.split('./api/runs/')[1]);
+        const runId = decodeURIComponent(input.split('./api/runs/')[1].split('/')[0].split('?')[0]);
         return Promise.resolve({
           ok: true,
           json: () => Promise.resolve(makeReport(`Report ${runId}`)),
@@ -240,7 +240,7 @@ describe('App', () => {
 
     expect(await screen.findByText('Zen Reports')).toBeInTheDocument();
     await vi.waitFor(() => {
-      expect(new URLSearchParams(window.location.search).get('projectId')).toBeNull();
+      expect(new URLSearchParams(window.location.search).get('projectId')).toBe('frontend-e2e');
     });
   });
 
@@ -281,7 +281,8 @@ describe('App', () => {
     expect(await screen.findByText('Zen Reports')).toBeInTheDocument();
     // '/' opens the full run switcher, which is where the project filter lives.
     fireEvent.keyDown(window, { key: '/' });
-    fireEvent.click(await screen.findByRole('button', { name: /Beta/i }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Filter runs by project' }));
+    fireEvent.click(await screen.findByRole('option', { name: /Beta/i }));
 
     await vi.waitFor(() => {
       const params = new URLSearchParams(window.location.search);
@@ -339,16 +340,16 @@ describe('App', () => {
   it('discards a stale project response when a newer selection lands first', async () => {
     window.history.replaceState({}, '', '/?projectId=alpha');
 
-    const { pending } = stubProjectSwitchFetch({}, ['alpha', 'beta', 'gamma']);
+    const { fetchMock, pending } = stubProjectSwitchFetch({}, ['alpha', 'beta', 'gamma']);
 
     render(<App />);
     expect(await screen.findByText('Zen Reports')).toBeInTheDocument();
 
     fireEvent.keyDown(window, { key: '/' });
-    fireEvent.click(await screen.findByRole('button', { name: /Beta/i }));
-    // Selecting a project closes the switcher; reopen it for the second pick.
-    fireEvent.keyDown(window, { key: '/' });
-    fireEvent.click(await screen.findByRole('button', { name: /Gamma/i }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Filter runs by project' }));
+    fireEvent.click(await screen.findByRole('option', { name: /Beta/i }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Filter runs by project' }));
+    fireEvent.click(await screen.findByRole('option', { name: /Gamma/i }));
 
     // Gamma resolves first; the slower beta response arrives last and must be discarded.
     pending['./api/runs?projectId=gamma']([
@@ -359,21 +360,22 @@ describe('App', () => {
     ]);
 
     await vi.waitFor(() => {
-      expect(screen.getByText('Report g1')).toBeInTheDocument();
+      expect(fetchMock).toHaveBeenCalledWith('./api/runs/g1', expect.anything());
     });
-    expect(screen.queryByText('Report b1')).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalledWith('./api/runs/b1', expect.anything());
   });
 
   it('shows a project-switch overlay while the scoped load is pending', async () => {
     window.history.replaceState({}, '', '/?projectId=alpha');
 
-    const { pending } = stubProjectSwitchFetch();
+    const { fetchMock, pending } = stubProjectSwitchFetch();
 
     render(<App />);
     expect(await screen.findByText('Zen Reports')).toBeInTheDocument();
 
     fireEvent.keyDown(window, { key: '/' });
-    fireEvent.click(await screen.findByRole('button', { name: /Beta/i }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Filter runs by project' }));
+    fireEvent.click(await screen.findByRole('option', { name: /Beta/i }));
 
     // The overlay only appears after the anti-flicker delay while the load is still pending.
     expect(await screen.findByText('Switching project…')).toBeInTheDocument();
@@ -385,7 +387,7 @@ describe('App', () => {
     await vi.waitFor(() => {
       expect(screen.queryByText('Switching project…')).not.toBeInTheDocument();
     });
-    expect(await screen.findByText('Report b1')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith('./api/runs/b1', expect.anything());
   });
 
   it('reverts the project filter and toasts when a switch fails', async () => {
@@ -400,12 +402,46 @@ describe('App', () => {
     expect(await screen.findByText('Zen Reports')).toBeInTheDocument();
 
     fireEvent.keyDown(window, { key: '/' });
-    fireEvent.click(await screen.findByRole('button', { name: /Beta/i }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Filter runs by project' }));
+    fireEvent.click(await screen.findByRole('option', { name: /Beta/i }));
 
     // The failed switch must not leave the URL pointing at a project whose data is not shown.
     await vi.waitFor(() => {
       expect(new URLSearchParams(window.location.search).get('projectId')).toBe('alpha');
     });
     expect(await screen.findByText('Failed to Switch Project')).toBeInTheDocument();
+  });
+
+  it('omits local-report fallback copy and server-mode notices when no report data exists', async () => {
+    window.history.replaceState({}, '', '/');
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: string) => {
+        if (input === './report/report.json') {
+          return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({}) });
+        }
+        if (input === './history.json') {
+          return Promise.resolve({
+            ok: false,
+            status: 403,
+            json: () => Promise.resolve({ error: 'Access denied for project' }),
+          });
+        }
+        if (input === './api/projects') {
+          return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve([]) });
+        }
+        return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({}) });
+      })
+    );
+
+    render(<App />);
+
+    expect(await screen.findByText('No report data')).toBeInTheDocument();
+    expect(screen.queryByText(/report\/report\.json/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Showing the latest run from the local report\./i)
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/require server mode/i)).not.toBeInTheDocument();
   });
 });

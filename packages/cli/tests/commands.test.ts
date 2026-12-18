@@ -1666,3 +1666,38 @@ test.describe('Remote browse credential resolution', () => {
     }
   });
 });
+
+test('promptProjectSelection returns selected projectId for valid numeric choice, default 1, and invalid fallback', async () => {
+  const questionMock = vi
+    .fn()
+    .mockResolvedValueOnce('2')
+    .mockResolvedValueOnce('')
+    .mockResolvedValueOnce('99');
+  const closeMock = vi.fn();
+
+  vi.doMock('readline/promises', () => ({
+    createInterface: () => ({
+      question: questionMock,
+      close: closeMock,
+    }),
+  }));
+
+  vi.resetModules();
+  const { promptProjectSelection } = await import('../bin/commands/show.js');
+  const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+  const projects = [
+    { projectId: 'proj-1', projectName: 'Project One', runCount: 3 },
+    { projectId: 'proj-2', projectName: 'Project Two', runCount: 7 },
+  ];
+
+  try {
+    expect(await promptProjectSelection(projects)).toBe('proj-2');
+    expect(await promptProjectSelection(projects)).toBe('proj-1');
+    expect(await promptProjectSelection(projects)).toBe('proj-1');
+    expect(closeMock).toHaveBeenCalledTimes(3);
+  } finally {
+    logSpy.mockRestore();
+    vi.doUnmock('readline/promises');
+  }
+});

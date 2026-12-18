@@ -94,7 +94,7 @@ function buildRemoteFallbackNote(missing) {
  * @param {Array<{ projectId: string, projectName: string, runCount: number }>} projects - Available remote projects.
  * @returns {Promise<string>} The selected `projectId`.
  */
-async function promptProjectSelection(projects) {
+export async function promptProjectSelection(projects) {
   console.log('\nMultiple projects found:');
   projects.forEach((project, idx) => {
     console.log(
