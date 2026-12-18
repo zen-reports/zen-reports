@@ -797,10 +797,15 @@ export default function App() {
         // the filter stays active while its chip is absent from the list, leaving no way to reset
         // it, so drop the stale parameter instead.
         const deepLinkedProjectId = new URLSearchParams(window.location.search).get('projectId');
-        if (
+        const hasValidDeepLink =
           deepLinkedProjectId &&
-          !payload.data.some((project) => project.projectId === deepLinkedProjectId)
-        ) {
+          payload.data.some((project) => project.projectId === deepLinkedProjectId);
+
+        if (!hasValidDeepLink && payload.data.length > 0) {
+          const defaultProjectId = payload.data[0].projectId;
+          setSelectedProjectId(defaultProjectId);
+          syncProjectParam(defaultProjectId, true);
+        } else if (deepLinkedProjectId && !hasValidDeepLink) {
           setSelectedProjectId('');
           syncProjectParam('', true);
         }

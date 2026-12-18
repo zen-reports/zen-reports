@@ -2,6 +2,7 @@ import { spawn } from 'child_process';
 import { createReadStream, existsSync, statSync, writeFileSync } from 'fs';
 import { createServer } from 'http';
 import { extname, join, normalize, relative, resolve } from 'path';
+import { createInterface } from 'readline/promises';
 import { RemoteHistoryStore, SqliteHistoryStore } from '../../dist/index.js';
 import {
   checkDatabaseSizeWarning,
@@ -88,11 +89,41 @@ function buildRemoteFallbackNote(missing) {
 }
 
 /**
+ * Prompts the user in an interactive terminal to select a project from multiple available projects.
+ *
+ * @param {Array<{ projectId: string, projectName: string, runCount: number }>} projects - Available remote projects.
+ * @returns {Promise<string>} The selected `projectId`.
+ */
+async function promptProjectSelection(projects) {
+  console.log('\nMultiple projects found:');
+  projects.forEach((project, idx) => {
+    console.log(
+      `  ${idx + 1}) ${project.projectName} (${project.projectId}) - ${project.runCount} runs`
+    );
+  });
+
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    const answer = await rl.question(`Select a project [1-${projects.length}] (default: 1): `);
+    const trimmed = answer.trim();
+    const index = trimmed ? Number.parseInt(trimmed, 10) - 1 : 0;
+    if (Number.isInteger(index) && index >= 0 && index < projects.length) {
+      return projects[index].projectId;
+    }
+    console.log(`Invalid selection "${trimmed}", defaulting to ${projects[0].projectName}.`);
+    return projects[0].projectId;
+  } finally {
+    rl.close();
+  }
+}
+
+/**
  * Serves and displays the generated HTML report using an internal Node.js static server bound to 127.0.0.1.
  *
  * @param {string} [cwd=process.cwd()] - Current working directory.
+ * @returns {Promise<void>}
  */
-export function handleShow(cwd = process.cwd()) {
+export async function handleShow(cwd = process.cwd()) {
   const outputDir = getReportOutputDir();
   const reportDir = resolve(cwd, outputDir);
   const indexPath = join(reportDir, 'index.html');
@@ -110,6 +141,7 @@ export function handleShow(cwd = process.cwd()) {
   const useRemote = process.argv.includes('--remote');
   let historyNote = '';
 
+  let initialProjectId;
   if (useRemote) {
     // Credential flags (--server-url/--api-key/--project-id) override env vars and Zen config.
     const { remoteConfig, missing } = resolveRemoteBrowseOnce(process.argv, cwd, outputDir);
@@ -118,9 +150,22 @@ export function handleShow(cwd = process.cwd()) {
         ...remoteConfig,
         outputDir,
       });
+      initialProjectId = remoteConfig.projectId || undefined;
+      if (!initialProjectId) {
+        try {
+          const projects = await historyStore.getProjects();
+          if (projects.length > 1 && process.stdin.isTTY && process.stdout.isTTY) {
+            initialProjectId = await promptProjectSelection(projects);
+          } else if (projects.length === 1) {
+            initialProjectId = projects[0].projectId;
+          }
+        } catch {
+          // ignore — project discovery is optional
+        }
+      }
       historyNote = `History: remote (${remoteConfig.serverUrl})`;
       remoteHistoryPromise = historyStore
-        .getHistoryData()
+        .getHistoryData(initialProjectId ? { projectId: initialProjectId } : undefined)
         .then((remoteHistory) => {
           remoteHistoryError = null;
           writeFileSync(join(reportDir, 'history.json'), JSON.stringify(remoteHistory, null, 2));
@@ -374,7 +419,9 @@ export function handleShow(cwd = process.cwd()) {
     });
 
     server.listen(port, host, () => {
-      const url = `http://${host}:${port}`;
+      const url = initialProjectId
+        ? `http://${host}:${port}?projectId=${encodeURIComponent(initialProjectId)}`
+        : `http://${host}:${port}`;
       console.log(`Serving HTML report at ${url}`);
       console.log(historyNote);
       console.log('Press Ctrl+C to quit.');

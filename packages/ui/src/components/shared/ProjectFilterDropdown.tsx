@@ -28,7 +28,7 @@ export default function ProjectFilterDropdown({
   projects,
   selectedProjectId,
   onSelectProject,
-  fallbackLabel = 'All projects',
+  fallbackLabel = 'Select project',
   ariaLabel = 'Filter runs by project',
   align = 'right',
   variant = 'toolbar',
@@ -146,28 +146,6 @@ export default function ProjectFilterDropdown({
           </div>
 
           <div role="listbox" aria-label="Projects" className="max-h-60 overflow-y-auto p-1">
-            {!searchTerm.trim() && (
-              <button
-                type="button"
-                role="option"
-                aria-selected={selectedProjectId === ''}
-                onClick={() => {
-                  onSelectProject?.('');
-                  setIsOpen(false);
-                }}
-                className={`flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left text-xs transition-colors ${
-                  selectedProjectId === ''
-                    ? 'bg-accent-blue/10 font-semibold text-accent-blue'
-                    : 'font-normal text-text-ink hover:bg-surface-200 dark:text-text-on-primary dark:hover:bg-surface-200/50'
-                }`}
-              >
-                <span>All projects</span>
-                <span className="text-[11px] text-text-muted">
-                  {projects.reduce((sum, p) => sum + p.runCount, 0)}
-                </span>
-              </button>
-            )}
-
             {filteredProjects.length === 0 ? (
               <div className="px-2.5 py-3 text-center text-xs font-normal text-text-muted">
                 No matching projects
