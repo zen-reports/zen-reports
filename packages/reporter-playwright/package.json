@@ -23,7 +23,7 @@
   },
   "license": "MIT",
   "engines": {
-    "node": "^22.5.0 || ^24.0.0 || ^26.0.0"
+    "node": "^24.0.0 || ^26.0.0"
   },
   "scripts": {
     "build:reporter": "vite build --config vite.reporter.config.ts && tsc -p tsconfig.lib.json",
@@ -37,7 +37,7 @@
     "picocolors": "^1.1.1"
   },
   "peerDependencies": {
-    "@duckdb/node-api": ">=2.0.0-r.1",
+    "@duckdb/node-api": ">=2.0.1-r.1",
     "@playwright/test": ">=1.63.0"
   },
   "peerDependenciesMeta": {
@@ -50,8 +50,8 @@
   },
   "devDependencies": {
     "@zen-reports/zen-ui": "^1.0.0-dev",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "typescript": "^6.0.3",
-    "vite": "^8.4.1"
+    "vite": "^8.4.4"
   }
 }

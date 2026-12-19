@@ -189,7 +189,7 @@ function deriveRunStatus(row: ProjectSummaryRow): 'failed' | 'passed' | 'skipped
 
 /**
  * SQLite implementation of `HistoryStore`.
- * Uses Node's built-in `node:sqlite` (Node >= 22.5.0) or dynamic fallback
+ * Uses Node's built-in `node:sqlite` (Node >= 24.0.0) or dynamic fallback
  * to persist and query execution history in a single indexed binary file.
  */
 export class SqliteHistoryStore implements HistoryStore {
@@ -236,7 +236,7 @@ export class SqliteHistoryStore implements HistoryStore {
       ) => SqliteDatabase;
     } catch {
       throw new Error(
-        'node:sqlite is not available. Please ensure you are running on Node.js >= 22.5.0'
+        'node:sqlite is not available. Please ensure you are running on Node.js >= 24.0.0'
       );
     }
 

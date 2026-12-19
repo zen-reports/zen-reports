@@ -57,7 +57,7 @@ Dark mode:
 
 Zen Reports requires an Active or Maintenance LTS release of **Node.js**:
 
-- **Node.js 22.x** (`>= 22.5.0` for built-in `node:sqlite` database support)
+- **Node.js 24.x** (`>= 24.0.0` for built-in `node:sqlite` database support)
 - **Node.js 24.x** (LTS)
 - **Node.js 26.x** (Current / LTS)
 

@@ -6,7 +6,7 @@ Zen Reports is an npm workspaces monorepo — all runtime code lives under `pack
 
 ## Prerequisites
 
-- Node.js >= 22 (see `engines` in the root `package.json`)
+- Node.js >= 24 (see `engines` in the root `package.json`)
 - npm (the repo uses npm workspaces and `package-lock.json`)
 
 ## Setup (fresh clone)
