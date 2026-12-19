@@ -42,4 +42,4 @@ jobs:
       - name: Publish to npm
         run: |
           TAG="${{ github.event.inputs.npm_tag || 'latest' }}"
-          npm publish --access public --tag "$TAG" --provenance
+          npm publish --workspaces --access public --tag "$TAG" --provenance
