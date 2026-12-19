@@ -1,6 +1,6 @@
 {
   "name": "@zen-reports/zen-cli",
-  "version": "1.0.0-dev",
+  "version": "1.0.0-beta.0",
   "type": "module",
   "description": "Interactive terminal dashboard, CLI utilities, and history engine for Zen Reports",
   "bin": {
@@ -38,7 +38,7 @@
   },
   "dependencies": {
     "@clack/prompts": "^1.9.0",
-    "@zen-reports/zen-core": "^1.0.0-dev",
+    "@zen-reports/zen-core": "^1.0.0-beta.0",
     "jiti": "^2.7.0",
     "picocolors": "^1.1.1"
   },

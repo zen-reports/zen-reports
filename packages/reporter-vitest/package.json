@@ -1,6 +1,6 @@
 {
   "name": "@zen-reports/zen-reporter-vitest",
-  "version": "1.0.0-dev",
+  "version": "1.0.0-beta.0",
   "type": "module",
   "description": "Beautiful test execution reports for Vitest",
   "main": "dist/reporter.cjs",
@@ -31,8 +31,8 @@
     "build": "mkdir -p dist && npm run build:template && npm run build:reporter"
   },
   "dependencies": {
-    "@zen-reports/zen-cli": "^1.0.0-dev",
-    "@zen-reports/zen-core": "^1.0.0-dev",
+    "@zen-reports/zen-cli": "^1.0.0-beta.0",
+    "@zen-reports/zen-core": "^1.0.0-beta.0",
     "picocolors": "^1.1.1"
   },
   "peerDependencies": {
@@ -50,7 +50,7 @@
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@vitest/ui": "^5.1.2",
-    "@zen-reports/zen-ui": "^1.0.0-dev",
+    "@zen-reports/zen-ui": "^1.0.0-beta.0",
     "typescript": "^6.0.3",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"
