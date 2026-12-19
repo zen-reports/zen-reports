@@ -194,6 +194,71 @@ describe('ZenVitestReporter config resolution', { tags: ['config'] }, () => {
     rmSync(configDir, { recursive: true, force: true });
   });
 
+  it('loads an explicit config file via ZEN_CONFIG_FILE and skips discovery', async () => {
+    const tmpBase = path.join(process.cwd(), 'test-results');
+    mkdirSync(tmpBase, { recursive: true });
+    const configDir = mkdtempSync(path.join(tmpBase, 'zen-vitest-explicit-'));
+    writeFileSync(
+      path.join(configDir, 'zen.config.ts'),
+      `export default { projectName: 'Discovered Project' };\n`
+    );
+    const explicitPath = path.join(configDir, 'zen.prod.ts');
+    writeFileSync(
+      explicitPath,
+      `export default { projectName: 'Explicit Project', theme: 'Oasis' };\n`
+    );
+
+    const prev = process.env.ZEN_CONFIG_FILE;
+    process.env.ZEN_CONFIG_FILE = explicitPath;
+    try {
+      const run = await driveReporter({
+        outputDir: path.join(configDir, 'out'),
+        viteConfigFile: path.join(configDir, 'vitest.config.ts'),
+      });
+      expect(run.projectName).toBe('Explicit Project');
+    } finally {
+      if (prev === undefined) {
+        delete process.env.ZEN_CONFIG_FILE;
+      } else {
+        process.env.ZEN_CONFIG_FILE = prev;
+      }
+      rmSync(configDir, { recursive: true, force: true });
+    }
+  });
+
+  it('supports multiple presets in a single zen.config.ts selected via env var', async () => {
+    const tmpBase = path.join(process.cwd(), 'test-results');
+    mkdirSync(tmpBase, { recursive: true });
+    const configDir = mkdtempSync(path.join(tmpBase, 'zen-vitest-presets-'));
+    writeFileSync(
+      path.join(configDir, 'zen.config.ts'),
+      `const base = { projectName: 'Base Project', theme: 'Bamboo' };
+const presets = {
+  default: base,
+  custom: { ...base, projectName: 'Custom Preset', theme: 'Oasis' },
+};
+const mode = process.env.ZEN_MODE ?? 'default';
+export default presets[mode];\n`
+    );
+
+    const prev = process.env.ZEN_MODE;
+    process.env.ZEN_MODE = 'custom';
+    try {
+      const run = await driveReporter({
+        outputDir: path.join(configDir, 'out'),
+        viteConfigFile: path.join(configDir, 'vitest.config.ts'),
+      });
+      expect(run.projectName).toBe('Custom Preset');
+    } finally {
+      if (prev === undefined) {
+        delete process.env.ZEN_MODE;
+      } else {
+        process.env.ZEN_MODE = prev;
+      }
+      rmSync(configDir, { recursive: true, force: true });
+    }
+  });
+
   it('keeps the zen.config.ts project name over the Vitest project name fallback', async () => {
     const tmpBase = path.join(process.cwd(), 'test-results');
     mkdirSync(tmpBase, { recursive: true });

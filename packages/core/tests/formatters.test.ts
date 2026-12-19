@@ -155,7 +155,7 @@ test.describe('Formatters & Windows Path Tests', () => {
 
   test('buildTerminalFooterHints groups hints with the environment hint first', () => {
     const environmentHint =
-      '💡 Configure the "testEnvironment" option in your reporter configuration (or set the ZEN_REPORTER_ENV environment variable) to provide a Test Environment value.';
+      '💡 Configure the "testEnvironment" option in your reporter configuration (or set the ZEN_REPORT_ENV environment variable) to provide a Test Environment value.';
     expect(buildTerminalFooterHints(undefined)).toEqual([environmentHint]);
     expect(buildTerminalFooterHints('staging')).toEqual([]);
     expect(buildTerminalFooterHints('staging', '💡 Run "npx zr show"')).toEqual([

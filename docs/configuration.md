@@ -1,16 +1,18 @@
 # Zen Reports Configuration Guide
 
-This guide covers all configuration options, type specifications, theme selections, and production recipes for `@zen-reports/zen-reporter-playwright`.
+This guide covers all configuration options, type specifications, theme selections, and production recipes for `@zen-reports/zen-reporter-playwright` and `@zen-reports/zen-reporter-vitest`.
 
 ---
 
 ## Basic vs. Advanced Setup
 
-In Playwright, reporters are configured in `playwright.config.ts` (or `playwright.config.js`).
+In Playwright, reporters are configured in `playwright.config.ts` (or `playwright.config.js`). In Vitest, reporters are configured in `vitest.config.ts` (or `vitest.config.js`).
 
 ### Zero-Config Setup
 
 By default, Zen Reports operates out of the box with sensible defaults (`outputDir: 'zen-report'`, `theme: 'Bamboo'`, automatic console tickers, local SQLite history, and OS-driven dark mode):
+
+**Playwright (`playwright.config.ts`):**
 
 ```ts
 import { defineConfig } from '@playwright/test';
@@ -20,9 +22,23 @@ export default defineConfig({
 });
 ```
 
+**Vitest (`vitest.config.ts`):**
+
+```ts
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({
+  test: {
+    reporters: ['@zen-reports/zen-reporter-vitest'],
+  },
+});
+```
+
 ### Advanced Setup (Tuple Syntax)
 
-To customize reporter behavior, pass an options object using Playwright's reporter tuple syntax. The options object is a plain object — no type imports are required:
+To customize reporter behavior, pass an options object using the runner's reporter tuple syntax. The options object is a plain object — no type imports are required:
+
+**Playwright (`playwright.config.ts`):**
 
 ```ts
 import { defineConfig } from '@playwright/test';
@@ -40,6 +56,29 @@ const zenOptions = {
 
 export default defineConfig({
   reporter: [['@zen-reports/zen-reporter-playwright', zenOptions]],
+});
+```
+
+**Vitest (`vitest.config.ts`):**
+
+```ts
+import { defineConfig } from 'vitest/config';
+
+const zenOptions = {
+  outputDir: 'zen-report',
+  projectName: 'Unit & Integration Tests',
+  testRunName: 'Release Candidate #{N}',
+  theme: 'Oasis',
+  darkMode: false,
+  singleSummaryFile: true,
+  consoleProgress: 'auto',
+  openAutomatically: 'on-failure-only',
+};
+
+export default defineConfig({
+  test: {
+    reporters: [['@zen-reports/zen-reporter-vitest', zenOptions]],
+  },
 });
 ```
 
@@ -67,7 +106,7 @@ const remoteHistory: RemoteHistoryConfig = {
 | `outputDir`         | `string`                                   | `"zen-report"`                                      | Directory where the report bundle, media attachments, and SQLite database are saved. **Must resolve inside the project working directory (`process.cwd()`).** Values that resolve outside cwd (absolute paths, `../` escapes, symlink targets) are rejected with a warning and fall back to `"zen-report"`. For CI, upload the `zen-report/` directory as a build artifact (e.g. `actions/upload-artifact`) rather than pointing `outputDir` at a remote location. |
 | `projectName`       | `string`                                   | _derived from the consumer's `package.json` `name`_ | Project title displayed in the dashboard navigation header. When unset, derived from the consumer project's `package.json` `name`, falling back to the directory name, then the runner-specific project name, and finally `"Test Automation Project"`. Scoped or placeholder package names are skipped in favor of the directory name.                                                                                                                             |
 | `testRunName`       | `string`                                   | `"Test Run #{N}"`                                   | Dynamic run title displayed in the top bar. `{N}` is dynamically replaced with the monotonic run sequence number derived from the most recent run in `history.db`.                                                                                                                                                                                                                                                                                                 |
-| `testEnvironment`   | `string`                                   | `"Not configured"`                                  | Target environment label for the run (e.g. `staging`, `prod`). Works in all history modes. The `ZEN_REPORTER_ENV` environment variable takes precedence when set (useful for per-run overrides in CI); otherwise this option applies as the permanent default. Recorded in the run summary and execution history, and always shown in the dashboard's **Test Run Info** strip.                                                                                     |
+| `testEnvironment`   | `string`                                   | `"Not configured"`                                  | Target environment label for the run (e.g. `staging`, `prod`). Works in all history modes. The `ZEN_REPORT_ENV` environment variable takes precedence when set (useful for per-run overrides in CI); otherwise this option applies as the permanent default. Recorded in the run summary and execution history, and always shown in the dashboard's **Test Run Info** strip.                                                                                       |
 | `theme`             | `'Bamboo' \| 'Lotus' \| 'Oasis'`           | `"Bamboo"`                                          | Initial color theme applied to the web dashboard. Unrecognized or legacy theme names safely fall back to `"Bamboo"` and trigger a dashboard toast notice.                                                                                                                                                                                                                                                                                                          |
 | `darkMode`          | `'system' \| 'light' \| 'dark' \| boolean` | `'system'`                                          | Initial dark/light mode: `'system'` follows the OS preference, `'dark'`/`true` forces dark, `'light'`/`false` forces light                                                                                                                                                                                                                                                                                                                                         |
 | `singleSummaryFile` | `boolean`                                  | `false`                                             | When `true`, generates a standalone `summary.html` and `summary.json` file designed for executive summaries and CI artifact attachments.                                                                                                                                                                                                                                                                                                                           |
@@ -356,7 +395,7 @@ The resolved executor is:
 Every recorded run captures _where_ it was executed and _which_ environment it targeted:
 
 - **`executionEnvironment`** — derived automatically from the standard `CI` environment variable: `'ci'` when `CI` is set, otherwise `'local'`. Stored in execution history (`history.db` locally, or on the remote server), part of the run summary, and shown in the dashboard header as an execution environment chip (cloud icon for `CI`, monitor icon for local).
-- **`testEnvironment`** — a root-level option available in **all** history modes (local, remote, or off). Precedence: `ZEN_REPORTER_ENV` environment variable (run-scoped override) → `testEnvironment` config option (permanent default) → default `"Not configured"`. Part of the run summary — so the dashboard's **Test Run Info** strip always shows it, including `Not configured` when nothing is set — and persisted in execution history for historical runs.
+- **`testEnvironment`** — a root-level option available in **all** history modes (local, remote, or off). Precedence: `ZEN_REPORT_ENV` environment variable (run-scoped override) → `testEnvironment` config option (permanent default) → default `"Not configured"`. Part of the run summary — so the dashboard's **Test Run Info** strip always shows it, including `Not configured` when nothing is set — and persisted in execution history for historical runs.
 
 > When neither is set, the run records `testEnvironment: 'Not configured'`, which the dashboard shows to signal that the value can be configured.
 
@@ -387,7 +426,15 @@ export default defineConfig({
 });
 ```
 
-`defineConfig` is an identity helper exported by both reporter packages (and `@zen-reports/zen-core`): it returns the object unchanged and only adds typing and editor autocomplete. In plain `zen.config.js` files you can simply `export default { ... }` without it.
+`defineConfig` is an identity helper exported by `@zen-reports/zen-reporter-playwright` and `@zen-reports/zen-reporter-vitest`: it returns the object unchanged and only adds typing and editor autocomplete. In plain `zen.config.js` files you can omit it and use either ESM (`export default { ... }`) or CommonJS:
+
+```js
+// zen.config.js (CommonJS)
+module.exports = {
+  projectName: 'Web App E2E',
+  theme: 'Oasis',
+};
+```
 
 No change to `playwright.config.ts` is required — keep only the options you want visible inline in the tuple:
 
@@ -405,9 +452,66 @@ Rules:
 - **Fail loudly**: a malformed config file (a module that fails to load, or anything other than a plain object) aborts the run with a clear error — the file is never silently ignored.
 - **Plain object only**: the file must default-export a plain object of options — no functions, no top-level `await`. Code config files are evaluated at load time, the same trust boundary as your test runner config.
 
-### Legacy JSON config
+### Explicit config file selection
 
-`zen.config.json` is no longer supported. If you have one from an earlier version, rename it to `zen.config.ts` (or `zen.config.js`) and move any hardcoded values — especially credentials such as `history.apiKey` — into `process.env` lookups. Code config files can read environment variables; plain JSON files can only hold static values.
+**`ZEN_CONFIG_FILE`** is the explicit escape hatch: it replaces discovery entirely and loads exactly the file you point it at (resolved against the working directory). Use it when the config lives somewhere auto-discovery would never find. A missing file is a hard error.
+
+```bash
+ZEN_CONFIG_FILE=./config/zen.prod.ts npx playwright test
+ZEN_CONFIG_FILE=./config/zen.prod.ts npx vitest run
+```
+
+Inline reporter options still win over the config file.
+
+### Multiple config presets in `zen.config.ts`
+
+Because `zen.config.ts` is evaluated as TypeScript at runtime, you can keep multiple presets (e.g., default, history disabled, minimal report mode, or remote history) in a single file and select one with an environment variable:
+
+```ts
+// zen.config.ts
+import { defineConfig, type ZenConfig } from '@zen-reports/zen-reporter-playwright';
+
+const base: ZenConfig = {
+  projectName: 'Web App E2E',
+  theme: 'Bamboo',
+  history: { mode: 'local', windowSize: 100 },
+};
+
+const presets: Record<string, ZenConfig> = {
+  default: base,
+  'no-history': {
+    ...base,
+    history: { mode: 'off' },
+  },
+  minimal: {
+    ...base,
+    minimalReport: true,
+  },
+  remote: {
+    ...base,
+    theme: 'Oasis',
+    history: {
+      mode: 'remote',
+      serverUrl: process.env.ZEN_SERVER_URL,
+      apiKey: process.env.ZEN_SERVER_API_KEY,
+      projectId: 'frontend-e2e',
+    },
+  },
+};
+
+const mode = process.env.ZEN_MODE ?? 'default';
+
+if (!(mode in presets)) {
+  throw new Error(`Unknown ZEN_MODE "${mode}". Available: ${Object.keys(presets).join(', ')}`);
+}
+
+export default defineConfig(presets[mode]);
+```
+
+```bash
+ZEN_MODE=no-history npx playwright test
+ZEN_MODE=remote npx vitest run
+```
 
 ### Key Validation & Misspelling Suggestions
 
@@ -438,6 +542,10 @@ With auto-discovery in place, wiring the import manually is no longer required �
 ---
 
 ## Production Recipes
+
+### Environment-Based Presets (`ZEN_MODE`)
+
+For teams that switch between local, minimal, and remote-history configurations across local dev and CI, define named presets inside a single `zen.config.ts` and select them with an environment variable (e.g., `ZEN_MODE=remote`). See [Multiple config presets in `zen.config.ts`](configuration.md#multiple-config-presets-in-zenconfigts) for the full example.
 
 ### 1. CI / GitHub Actions Pipeline
 

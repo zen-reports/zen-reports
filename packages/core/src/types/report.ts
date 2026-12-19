@@ -1,7 +1,7 @@
 import type { HistoryConfig } from './history.js';
 /**
  * Default label recorded for a run's target environment when neither the
- * `ZEN_REPORTER_ENV` environment variable nor the `testEnvironment` option is set.
+ * `ZEN_REPORT_ENV` environment variable nor the `testEnvironment` option is set.
  */
 export const DEFAULT_TEST_ENVIRONMENT = 'Not configured';
 
@@ -145,7 +145,7 @@ export interface ReporterConfig {
   testRunName?: string;
   /**
    * Target environment label for this run (e.g. 'staging', 'prod').
-   * The `ZEN_REPORTER_ENV` environment variable takes precedence when set;
+   * The `ZEN_REPORT_ENV` environment variable takes precedence when set;
    * otherwise this option applies, falling back to 'Not configured'.
    */
   testEnvironment?: string;

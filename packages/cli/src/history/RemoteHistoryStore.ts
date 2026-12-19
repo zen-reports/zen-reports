@@ -483,7 +483,7 @@ export class RemoteHistoryStore implements HistoryStore {
       osName: options.summary.osName ?? null,
       executionEnvironment: options.executionEnvironment ?? getExecutionEnvironment(),
       testEnvironment:
-        options.testEnvironment ?? process.env.ZEN_REPORTER_ENV?.trim() ?? DEFAULT_TEST_ENVIRONMENT,
+        options.testEnvironment ?? process.env.ZEN_REPORT_ENV?.trim() ?? DEFAULT_TEST_ENVIRONMENT,
       testCases: options.testCases.map((tc: TestCase) => {
         const suite = (tc.describePath?.length ? tc.describePath.join(' > ') : tc.parent) || '';
         const attempts = tc.attempts ?? 1;

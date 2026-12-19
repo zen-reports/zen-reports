@@ -270,7 +270,7 @@ function formatExecutionEnvironment(env?: string): string {
  */
 export function getTestEnvironmentHint(testEnvironment?: string): string | null {
   if ((testEnvironment ?? DEFAULT_TEST_ENVIRONMENT) === DEFAULT_TEST_ENVIRONMENT) {
-    return '💡 Configure the "testEnvironment" option in your reporter configuration (or set the ZEN_REPORTER_ENV environment variable) to provide a Test Environment value.';
+    return '💡 Configure the "testEnvironment" option in your reporter configuration (or set the ZEN_REPORT_ENV environment variable) to provide a Test Environment value.';
   }
   return null;
 }
@@ -281,7 +281,7 @@ export function getTestEnvironmentHint(testEnvironment?: string): string | null 
  * followed by the optional `zr show` hint, so the hints read as one block at the
  * bottom of the terminal output.
  *
- * @param testEnvironment - The resolved run environment label (`ZEN_REPORTER_ENV` → `testEnvironment` → default).
+ * @param testEnvironment - The resolved run environment label (`ZEN_REPORT_ENV` → `testEnvironment` → default).
  * @param showReportHint - The `zr show` hint line to include, or `undefined` when the report opened automatically.
  * @returns The footer hint lines, possibly empty.
  */

@@ -27,7 +27,7 @@ export interface ReporterConfig {
   rawTestRunName?: string;
   /**
    * Resolved target environment under test for this run (e.g. 'staging', 'prod').
-   * Precedence: `ZEN_REPORTER_ENV` env var, then the `testEnvironment` option,
+   * Precedence: `ZEN_REPORT_ENV` env var, then the `testEnvironment` option,
    * then the 'Not configured' default. Always defined.
    */
   testEnvironment: string;
@@ -288,34 +288,65 @@ function loadCodeZenConfig(filePath: string): Record<string, unknown> {
 }
 
 /**
- * Loads the optional Zen Reports config file.
+ * Returns the first existing file from `fileNames` in `dir`, preserving the
+ * given precedence order (earlier names win).
  *
- * Probes for `zen.config.ts` and `zen.config.js` in `startDir` (the first
- * existing file wins), and when
- * none is found, walks up the parent directories towards `cwd` (inclusive)
- * so monorepo/workspace-root configurations next to a per-project test
- * runner config are discovered too. Configs are evaluated with jiti, so they
- * may read `process.env` and use comments or computed values; only their
- * default export is used, and it must be a plain object.
+ * @param dir - Directory to probe.
+ * @param fileNames - Candidate file names in precedence order.
+ * @returns The absolute path of the first existing file, or `undefined` when none exist.
+ */
+function findFirstExistingConfigFile(dir: string, fileNames: string[]): string | undefined {
+  for (const fileName of fileNames) {
+    const filePath = path.join(dir, fileName);
+    if (fs.existsSync(filePath)) {
+      return filePath;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Loads the optional Zen Reports configuration.
+ *
+ * Resolution order:
+ * 1. `ZEN_CONFIG_FILE` — when set, loads exactly that file (resolved against
+ *    `cwd`) and skips discovery; a missing file is a hard error.
+ * 2. Otherwise, probes for `zen.config.ts`/`zen.config.js` in `startDir` (first
+ *    existing file wins) and walks up the parent directories towards `cwd`
+ *    (inclusive).
+ *
+ * Configs are evaluated with jiti, so they may read `process.env` and use
+ * comments or computed values; only their default export is used, and it must be
+ * a plain object.
  *
  * @param startDir - Directory to probe first (e.g. the test runner config file directory).
  * @param cwd - Current working directory; walk-up never crosses above this directory.
- * @returns The parsed options object, or `null` when no config file is found on the walk.
- * @throws {Error} When a discovered config file cannot be read, parsed, or does not contain a plain object.
+ * @returns The parsed options object, or `null` when no config file is found.
+ * @throws {Error} When `ZEN_CONFIG_FILE` points to a missing file, or a discovered config file cannot be read, parsed, or does not contain a plain object.
  */
 export function loadZenConfig(
   startDir: string,
   cwd: string = process.cwd()
 ): Record<string, unknown> | null {
+  // 1. Explicit file override — bypasses discovery entirely.
+  const explicitFile = process.env.ZEN_CONFIG_FILE?.trim();
+  if (explicitFile) {
+    const resolved = path.resolve(cwd, explicitFile);
+    if (!fs.existsSync(resolved)) {
+      throw new Error(
+        `Zen Reports: ZEN_CONFIG_FILE points to a file that does not exist: ${resolved}`
+      );
+    }
+    return loadCodeZenConfig(resolved);
+  }
+
+  // 2. Walk up towards cwd, stopping at the first directory holding a config file.
   const cwdResolved = path.resolve(cwd);
   let dir = path.resolve(startDir);
 
   for (;;) {
-    for (const fileName of ZEN_CONFIG_FILENAMES) {
-      const filePath = path.join(dir, fileName);
-      if (!fs.existsSync(filePath)) {
-        continue;
-      }
+    const filePath = findFirstExistingConfigFile(dir, ZEN_CONFIG_FILENAMES);
+    if (filePath) {
       return loadCodeZenConfig(filePath);
     }
 
@@ -554,9 +585,10 @@ function realPathOf(target: string): string {
 /**
  * Resolves user options and defaults into a complete `ReporterConfig` object.
  *
- * Merges an optional Zen config file (`zen.config.ts`/`.js`,
- * discovered from `configDir`, walking up towards `cwd`) with
- * inline options — inline values win field-by-field — then validates every key and
+ * Merges an optional Zen config file (`zen.config.ts`/`.js`, discovered from
+ * `configDir`, walking up towards `cwd`, or replaced by an explicit
+ * `ZEN_CONFIG_FILE`) with
+ * inline options (inline values win field-by-field), then validates every key and
  * falls back to defaults with recorded warnings; fatal configuration errors
  * (e.g. remote history missing a required projectId) are recorded separately.
  * When `configErrors` is populated, `testRunName` (run number `1`) and the
@@ -573,13 +605,12 @@ export function resolveConfig(
   cwd: string = process.cwd(),
   configDir?: string
 ): ReporterConfig {
+  const configWarnings: string[] = [];
+  const configErrors: string[] = [];
   const rawConfig: Record<string, unknown> = {
     ...(configDir ? loadZenConfig(configDir, cwd) : {}),
     ...inlineConfig,
   };
-
-  const configWarnings: string[] = [];
-  const configErrors: string[] = [];
 
   for (const key of Object.keys(rawConfig)) {
     if (RUNNER_INTERNAL_KEYS.has(key)) {
@@ -695,7 +726,7 @@ export function resolveConfig(
       );
     }
   }
-  const envTestEnvironment = process.env.ZEN_REPORTER_ENV?.trim();
+  const envTestEnvironment = process.env.ZEN_REPORT_ENV?.trim();
   const resolvedTestEnvironment = envTestEnvironment || testEnvironment || DEFAULT_TEST_ENVIRONMENT;
   let minimalReport = false;
   if (rawConfig.minimalReport !== undefined) {

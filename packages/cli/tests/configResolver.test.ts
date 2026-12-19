@@ -253,26 +253,26 @@ test.describe('resolveConfig testEnvironment resolution', () => {
     expect(cfg.testEnvironment).toBe('staging');
   });
 
-  test('uses ZEN_REPORTER_ENV when no option is set', () => {
-    vi.stubEnv('ZEN_REPORTER_ENV', 'prod');
+  test('uses ZEN_REPORT_ENV when no option is set', () => {
+    vi.stubEnv('ZEN_REPORT_ENV', 'prod');
     const cfg = resolveConfig(undefined, process.cwd());
     expect(cfg.testEnvironment).toBe('prod');
   });
 
-  test('gives ZEN_REPORTER_ENV precedence over the option', () => {
-    vi.stubEnv('ZEN_REPORTER_ENV', 'prod');
+  test('gives ZEN_REPORT_ENV precedence over the option', () => {
+    vi.stubEnv('ZEN_REPORT_ENV', 'prod');
     const cfg = resolveConfig({ testEnvironment: 'staging' }, process.cwd());
     expect(cfg.testEnvironment).toBe('prod');
   });
 
-  test('falls back to the option when ZEN_REPORTER_ENV is blank', () => {
-    vi.stubEnv('ZEN_REPORTER_ENV', '   ');
+  test('falls back to the option when ZEN_REPORT_ENV is blank', () => {
+    vi.stubEnv('ZEN_REPORT_ENV', '   ');
     const cfg = resolveConfig({ testEnvironment: 'staging' }, process.cwd());
     expect(cfg.testEnvironment).toBe('staging');
   });
 
   test('trims whitespace around the env var value', () => {
-    vi.stubEnv('ZEN_REPORTER_ENV', '  prod  ');
+    vi.stubEnv('ZEN_REPORT_ENV', '  prod  ');
     const cfg = resolveConfig(undefined, process.cwd());
     expect(cfg.testEnvironment).toBe('prod');
   });
@@ -527,5 +527,33 @@ test.describe('loadZenConfig discovery', () => {
     const dir = makeTempDir('zen-config-array');
     fs.writeFileSync(path.join(dir, 'zen.config.ts'), `export default [{ projectName: 'Arr' }];\n`);
     expect(() => loadZenConfig(dir, dir)).toThrow(/plain object/);
+  });
+});
+
+test.describe('loadZenConfig ZEN_CONFIG_FILE override', () => {
+  test.afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  test('loads the explicit file and skips base/profile discovery', () => {
+    const dir = makeTempDir('zen-config-file-explicit');
+    fs.mkdirSync(path.join(dir, 'config'), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, 'zen.config.ts'),
+      `export default { projectName: 'Base Project' };\n`
+    );
+    fs.writeFileSync(
+      path.join(dir, 'config', 'prod.ts'),
+      `export default { projectName: 'Prod Project' };\n`
+    );
+    vi.stubEnv('ZEN_CONFIG_FILE', 'config/prod.ts');
+    const config = loadZenConfig(dir, dir);
+    expect(config).toEqual({ projectName: 'Prod Project' });
+  });
+
+  test('throws when ZEN_CONFIG_FILE points to a missing file', () => {
+    const dir = makeTempDir('zen-config-file-missing');
+    vi.stubEnv('ZEN_CONFIG_FILE', 'config/nope.ts');
+    expect(() => loadZenConfig(dir, dir)).toThrow(/does not exist/);
   });
 });

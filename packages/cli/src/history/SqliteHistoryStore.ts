@@ -509,7 +509,7 @@ export class SqliteHistoryStore implements HistoryStore {
       options.runner ?? null,
       summary.osName ?? null,
       options.executionEnvironment ?? getExecutionEnvironment(),
-      options.testEnvironment ?? process.env.ZEN_REPORTER_ENV?.trim() ?? DEFAULT_TEST_ENVIRONMENT,
+      options.testEnvironment ?? process.env.ZEN_REPORT_ENV?.trim() ?? DEFAULT_TEST_ENVIRONMENT,
       options.configWarnings ? JSON.stringify(options.configWarnings) : null,
       options.systemNotices ? JSON.stringify(options.systemNotices) : null
     );

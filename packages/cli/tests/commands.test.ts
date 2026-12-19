@@ -74,7 +74,7 @@ test.describe('Markdown Summary Generator Tests', () => {
       '> **Workers:** `4` | **Playwright:** `v1.50.0` | **OS:** `Ubuntu Linux` | **Branch:** `feature/ci-summary` (`abc1234`)'
     );
     expect(md).toContain(
-      '> 💡 Configure the "testEnvironment" option in your reporter configuration (or set the ZEN_REPORTER_ENV environment variable) to provide a Test Environment value.'
+      '> 💡 Configure the "testEnvironment" option in your reporter configuration (or set the ZEN_REPORT_ENV environment variable) to provide a Test Environment value.'
     );
     expect(md).toContain('| Status | Duration | Pass Rate | Total | Passed | Flaky | Failed |');
   });
