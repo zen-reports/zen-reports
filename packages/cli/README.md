@@ -32,6 +32,7 @@ npm install @zen-reports/zen-cli
 | `npx zr history trends` | Show performance trends                        |
 | `npx zr summary`        | Output a Markdown summary snippet              |
 | `npx zr env`            | Inspect the current environment                |
+| `npx zr mcp`            | Start stdio MCP server for AI agents           |
 | `npx zr help`           | Show available commands and usage              |
 
 ## Documentation

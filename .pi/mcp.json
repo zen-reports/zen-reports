@@ -4,6 +4,11 @@
       "command": "codegraph",
       "args": ["serve", "--mcp"],
       "exposure": "direct"
+    },
+    "zen-reports": {
+      "command": "npx",
+      "args": ["zr", "mcp", "--remote"],
+      "cwd": "packages/reporter-playwright"
     }
   }
 }

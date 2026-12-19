@@ -12,6 +12,7 @@ Usage:
   npx zr summary --projects             Per-project breakdown table for the current run
   npx zr summary --files                Per-spec-file breakdown table for the current run
   npx zr env                            Print environment details (versions, OS)
+  npx zr mcp [--local | --remote]       Start stdio MCP server for AI agents (local DuckDB or remote Zen Server)
   npx zr version, -v, --version         Print CLI version
   npx zr help, -h, --help               Print this help message
   npx zr history [--remote]             List historic runs (default 25; use --all, --limit <N>, --remote)

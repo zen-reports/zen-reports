@@ -2,6 +2,7 @@
 import { handleEnv } from './commands/env.js';
 import { printHelp } from './commands/help.js';
 import { handleHistory } from './commands/history.js';
+import { handleMcp } from './commands/mcp.js';
 import { runInteractiveMenu } from './commands/menu.js';
 import { handleShow } from './commands/show.js';
 import { handleSummary } from './commands/summary.js';
@@ -29,6 +30,8 @@ async function main() {
       await handleEnv(cwd);
     } else if (command === 'history') {
       await handleHistory(args.slice(1), cwd);
+    } else if (command === 'mcp') {
+      await handleMcp(args.slice(1), cwd);
     } else if (command === 'help' || command === '--help' || command === '-h') {
       printHelp();
     } else if (command === 'version' || command === '--version' || command === '-v') {

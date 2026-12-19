@@ -99,6 +99,7 @@ When tests are executed with Zen Reports configured as the Playwright or Vitest 
 > When no `testEnvironment` is configured, a 💡 hint line is appended below the metadata strip, matching the terminal footer wording.
 
 | `npx zr env` | Print diagnostic system information (Node.js, OS, the detected test runner version (`@playwright/test` or `vitest`), and the `zen-reporter` version). |
+| `npx zr mcp [--local \| --remote]` | Start a stdio MCP server exposing `get_schema`, `query_reports`, and `debug_latest_failures` for AI agents (auto-detects remote Zen Server or local DuckDB `history.db`). |
 | `npx zr version`, `-v`, `--version` | Print the `@zen-reports/zen-cli` package version. |
 | `npx zr help`, `-h`, `--help` | Print standard CLI help and subcommand descriptions. |
 
