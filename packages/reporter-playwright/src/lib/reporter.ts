@@ -25,8 +25,11 @@ import {
   formatZenMessage,
   sanitizeAnsi,
   setFsModule,
+  createReporterErrorLogger,
+  generateTerminalSummaryTable,
+  logSystemNotices,
 } from '@zen-reports/zen-core';
-import { generateTerminalSummaryTable } from '@zen-reports/zen-core';
+import type { ErrorLogger } from '@zen-reports/zen-core';
 import { generateHtmlReport } from './htmlReportGenerator';
 import { ProgressPrinter, type ProgressMode, type TestStatus } from './progressPrinter';
 import { buildSuitesFromCases } from '@zen-reports/zen-core';
@@ -88,6 +91,7 @@ class ZenReporter implements Reporter {
   private testCases: TestCaseModel[] = [];
   private options?: Record<string, unknown>;
   private progressPrinter = new ProgressPrinter();
+  private errorLogger?: ErrorLogger;
 
   /**
    * Constructs a new ZenReporter instance.
@@ -310,6 +314,8 @@ class ZenReporter implements Reporter {
     );
     const configWarnings = this.reportConfig.configWarnings ?? [];
     const configErrors = this.reportConfig.configErrors ?? [];
+
+    this.errorLogger = createReporterErrorLogger(this.reportConfig, 'playwright');
 
     if (configErrors.length > 0) {
       // Fail fast before any test executes. Playwright catches reporter lifecycle
@@ -666,6 +672,13 @@ class ZenReporter implements Reporter {
       testEnvironment: this.reportConfig.testEnvironment,
       history: this.reportConfig.history,
     });
+
+    logSystemNotices(this.errorLogger, this.reportConfig.systemNotices);
+
+    const summaryLine = this.errorLogger?.getSummaryLine();
+    if (summaryLine) {
+      console.error(`\n${summaryLine}`);
+    }
   }
 }
 

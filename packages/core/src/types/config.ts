@@ -35,4 +35,6 @@ export interface ZenReporterOptions {
   openAutomatically?: 'always' | 'never' | 'on-failure-only';
   /** System-level notices shown in the report header. */
   systemNotices?: string[];
+  /** Whether to write a JSONL error log file in `outputDir` when errors occur. Defaults to `true`. */
+  errorLog?: boolean;
 }

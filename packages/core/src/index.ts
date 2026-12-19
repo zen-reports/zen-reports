@@ -17,3 +17,4 @@ export * from './visualDiff.js';
 export * from './progressPrinter.js';
 export * from './pathUtils.js';
 export * from './terminalMessages.js';
+export * from './errorLogger.js';

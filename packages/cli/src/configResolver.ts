@@ -9,6 +9,7 @@ import {
   isPathContained,
   normalizeTheme,
   parseDarkMode,
+  resolveErrorLogEnabled,
 } from '@zen-reports/zen-core';
 import { resolveHistoryDbPath } from './runHistoryWriter';
 import { detectPackageManager } from './packageManager';
@@ -54,6 +55,8 @@ export interface ReporterConfig {
    */
   configErrors?: string[];
   systemNotices?: string[];
+  /** Whether JSONL error logging to `outputDir` is enabled. */
+  errorLog: boolean;
 }
 
 /**
@@ -151,6 +154,7 @@ const KNOWN_CONFIG_KEYS = new Set([
   'consoleProgress',
   'openAutomatically',
   'systemNotices',
+  'errorLog',
 ]);
 
 /**
@@ -912,5 +916,8 @@ export function resolveConfig(
     // run; a disabled enableHistory (e.g. minimalReport) makes them moot.
     configErrors: hasFatalErrors ? configErrors : undefined,
     systemNotices: systemNotices && systemNotices.length > 0 ? systemNotices : undefined,
+    errorLog: resolveErrorLogEnabled(
+      typeof rawConfig.errorLog === 'boolean' ? rawConfig.errorLog : undefined
+    ),
   };
 }

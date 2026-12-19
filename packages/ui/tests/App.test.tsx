@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ReportData } from '@zen-reports/zen-core';
 
 import App from '../src/App';
@@ -282,7 +282,9 @@ describe('App', () => {
     // '/' opens the full run switcher, which is where the project filter lives.
     fireEvent.keyDown(window, { key: '/' });
     fireEvent.click(await screen.findByRole('button', { name: 'Filter runs by project' }));
-    fireEvent.click(await screen.findByRole('option', { name: /Beta/i }));
+    await act(async () => {
+      fireEvent.click(await screen.findByRole('option', { name: /Beta/i }));
+    });
 
     await vi.waitFor(() => {
       const params = new URLSearchParams(window.location.search);
@@ -352,12 +354,14 @@ describe('App', () => {
     fireEvent.click(await screen.findByRole('option', { name: /Gamma/i }));
 
     // Gamma resolves first; the slower beta response arrives last and must be discarded.
-    pending['./api/runs?projectId=gamma']([
-      { run_id: 'g1', started_at: '2026-01-03T10:00:00.000Z' },
-    ]);
-    pending['./api/runs?projectId=beta']([
-      { run_id: 'b1', started_at: '2026-01-01T10:00:00.000Z' },
-    ]);
+    await act(async () => {
+      pending['./api/runs?projectId=gamma']([
+        { run_id: 'g1', started_at: '2026-01-03T10:00:00.000Z' },
+      ]);
+      pending['./api/runs?projectId=beta']([
+        { run_id: 'b1', started_at: '2026-01-01T10:00:00.000Z' },
+      ]);
+    });
 
     await vi.waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith('./api/runs/g1', expect.anything());
@@ -380,9 +384,11 @@ describe('App', () => {
     // The overlay only appears after the anti-flicker delay while the load is still pending.
     expect(await screen.findByText('Switching project…')).toBeInTheDocument();
 
-    pending['./api/runs?projectId=beta']([
-      { run_id: 'b1', started_at: '2026-01-02T10:00:00.000Z' },
-    ]);
+    await act(async () => {
+      pending['./api/runs?projectId=beta']([
+        { run_id: 'b1', started_at: '2026-01-02T10:00:00.000Z' },
+      ]);
+    });
 
     await vi.waitFor(() => {
       expect(screen.queryByText('Switching project…')).not.toBeInTheDocument();
@@ -403,7 +409,9 @@ describe('App', () => {
 
     fireEvent.keyDown(window, { key: '/' });
     fireEvent.click(await screen.findByRole('button', { name: 'Filter runs by project' }));
-    fireEvent.click(await screen.findByRole('option', { name: /Beta/i }));
+    await act(async () => {
+      fireEvent.click(await screen.findByRole('option', { name: /Beta/i }));
+    });
 
     // The failed switch must not leave the URL pointing at a project whose data is not shown.
     await vi.waitFor(() => {

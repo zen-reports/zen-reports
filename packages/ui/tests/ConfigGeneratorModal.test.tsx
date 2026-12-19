@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ConfigGeneratorModal } from '../src/components/layout/ConfigGeneratorModal';
@@ -81,7 +81,9 @@ describe('ConfigGeneratorModal', () => {
 
     expect(screen.getByDisplayValue('staging')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Copy/i }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Copy/i }));
+    });
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
       expect.stringContaining("testEnvironment: 'staging'")
     );
@@ -109,7 +111,9 @@ describe('ConfigGeneratorModal', () => {
 
     expect(screen.getByLabelText('process.env.ZEN_SERVER_URL')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Copy/i }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Copy/i }));
+    });
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
       expect.stringContaining('serverUrl: process.env.ZEN_SERVER_URL')
     );

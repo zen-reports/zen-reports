@@ -34,7 +34,10 @@ import {
   generateTerminalSummaryTable,
   buildTerminalFooterHints,
   ProgressPrinter,
+  createReporterErrorLogger,
+  logSystemNotices,
 } from '@zen-reports/zen-core';
+import type { ErrorLogger } from '@zen-reports/zen-core';
 import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
@@ -285,6 +288,7 @@ export class ZenVitestReporter {
   private projectName: string | undefined;
   private reportConfig: ReturnType<typeof resolveConfig> | undefined;
   private progressPrinter = new ProgressPrinter();
+  private errorLogger?: ErrorLogger;
   private caseSeq = 0;
   private readonly suitesByModule = new Map<string, TestSuite>();
   private readonly logsByTaskId = new Map<string, { stdout: string[]; stderr: string[] }>();
@@ -322,6 +326,8 @@ export class ZenVitestReporter {
     const configFile = vitest?.viteConfig?.configFile;
     const configDir = configFile ? path.dirname(path.resolve(configFile)) : process.cwd();
     this.reportConfig = resolveConfig({ ...this.options }, process.cwd(), configDir);
+
+    this.errorLogger = createReporterErrorLogger(this.reportConfig, 'vitest');
 
     if (this.reportConfig.configWarnings?.length) {
       for (const warning of this.reportConfig.configWarnings) {
@@ -704,6 +710,12 @@ export class ZenVitestReporter {
           try {
             historyPayload = await store.getHistoryData();
           } catch (err) {
+            this.errorLogger?.log(
+              'ERROR',
+              'Remote Upload',
+              `Failed to fetch remote history: ${(err as Error).message}`,
+              err
+            );
             console.warn(
               `[zen-reporter] Failed to fetch remote history: ${(err as Error).message}`
             );
@@ -771,7 +783,20 @@ export class ZenVitestReporter {
         console.log('\n' + footerHints.join('\n') + '\n');
       }
     } catch (err) {
+      this.errorLogger?.log(
+        'ERROR',
+        'Report Generation',
+        'Report generation failed, keeping partial outputs',
+        err
+      );
       console.error('Zen Vitest Reporter: report generation failed, keeping partial outputs:', err);
+    }
+
+    logSystemNotices(this.errorLogger, this.reportConfig?.systemNotices);
+
+    const summaryLine = this.errorLogger?.getSummaryLine();
+    if (summaryLine) {
+      console.error(`\n${summaryLine}`);
     }
   }
 

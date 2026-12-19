@@ -11,6 +11,8 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 export default defineConfig({
   test: {
     environment: 'jsdom',
+    // Reuse jsdom per worker while keeping per-file module isolation (avoids 51x env creation).
+    pool: 'vmThreads',
     globals: true,
     include: ['tests/**/*.test.{ts,tsx}'],
     setupFiles: ['./tests/setup.ts'],

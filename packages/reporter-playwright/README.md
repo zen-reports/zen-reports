@@ -49,6 +49,7 @@ The reporter supports a wide range of configuration options. For a full referenc
 | `consoleProgress`   | `'auto' \| 'line' \| 'dot' \| boolean`     | `"auto"`                      | Terminal execution ticker style. `"auto"` chooses `line` in interactive TTY and `dot` in non-interactive CI.                                     |
 | `openAutomatically` | `'always' \| 'never' \| 'on-failure-only'` | `"never"`                     | Controls whether to automatically open the report in a web browser upon test completion.                                                         |
 | `systemNotices`     | `string[]`                                 | _unset_                       | Custom environment notices or operational alerts displayed in the report's Notification Center.                                                  |
+| `errorLog`          | `boolean`                                  | `true`                        | Writes `<outputDir>/zen-reports-errors.jsonl` when warnings or errors occur (overwritten per run; overridable via `ZEN_REPORTS_ERROR_LOG`).      |
 
 ## CLI Integration
 
