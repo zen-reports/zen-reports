@@ -5,14 +5,9 @@ import FilesSection from '@/components/files/FilesSection';
 import HistorySection from '@/components/history/HistorySection';
 import Sidebar, { type TabKey } from '@/components/layout/Sidebar';
 import Header from '@/components/layout/Header';
-import {
-  ConfigGeneratorModal,
-  type ConfigGeneratorModalProps,
-} from '@/components/layout/ConfigGeneratorModal';
-import NotificationCenterModal from '@/components/layout/NotificationCenterModal';
-import { ShortcutsModal } from '@/components/shared/ShortcutsModal';
+import { AppModals } from '@/components/layout/AppModals';
+import type { ConfigGeneratorModalProps } from '@/components/layout/ConfigGeneratorModal';
 import BackToTopButton from '@/components/shared/BackToTopButton';
-import RunSwitcherModal from '@/components/shared/RunSwitcherModal';
 import { SwitchOverlay } from '@/components/shared/SwitchOverlay';
 import Toast, { type ToastNotification } from '@/components/shared/Toast';
 import SuitesSection from '@/components/suites/SuitesSection';
@@ -1647,42 +1642,26 @@ export default function App() {
         onDismiss={() => setToastNotification(null)}
       />
 
-      {(historyData?.runs || historyError) && (
-        <RunSwitcherModal
-          isOpen={isRunSwitcherOpen}
-          onClose={() => setIsRunSwitcherOpen(false)}
-          runs={historyData?.runs ?? []}
-          currentRunId={effectiveRunId || ''}
-          onSelectRun={(runId) => {
-            handleSelectRun(runId);
-            setIsRunSwitcherOpen(false);
-          }}
-          onActiveRunSelected={handleActiveRunSelected}
-          projects={projects}
-          selectedProjectId={selectedProjectId}
-          onSelectProject={(projectId) => {
-            handleSelectProject(projectId);
-          }}
-          historyError={historyError}
-        />
-      )}
-
-      <ConfigGeneratorModal
-        isOpen={isConfigGeneratorOpen}
-        onClose={() => setIsConfigGeneratorOpen(false)}
+      <AppModals
+        historyData={historyData}
+        historyError={historyError}
+        effectiveRunId={effectiveRunId || ''}
+        projects={projects}
+        selectedProjectId={selectedProjectId}
         runner={reportData?.testRun?.runner}
         activeConfig={activeConfig}
         configSource={reportData?.testRun ? 'run' : zenConfig ? 'zen-config-file' : undefined}
-      />
-
-      <ShortcutsModal
-        isOpen={isShortcutsModalOpen}
-        onClose={() => setIsShortcutsModalOpen(false)}
-      />
-
-      <NotificationCenterModal
-        isOpen={isNotificationCenterOpen}
-        onClose={() => setIsNotificationCenterOpen(false)}
+        isRunSwitcherOpen={isRunSwitcherOpen}
+        setIsRunSwitcherOpen={setIsRunSwitcherOpen}
+        isConfigGeneratorOpen={isConfigGeneratorOpen}
+        setIsConfigGeneratorOpen={setIsConfigGeneratorOpen}
+        isShortcutsModalOpen={isShortcutsModalOpen}
+        setIsShortcutsModalOpen={setIsShortcutsModalOpen}
+        isNotificationCenterOpen={isNotificationCenterOpen}
+        setIsNotificationCenterOpen={setIsNotificationCenterOpen}
+        onSelectRun={handleSelectRun}
+        onActiveRunSelected={handleActiveRunSelected}
+        onSelectProject={handleSelectProject}
         notifications={notifications}
         unreadCount={unreadCount}
         onToggleRead={toggleRead}
