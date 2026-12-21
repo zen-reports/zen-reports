@@ -1,1 +1,6 @@
 npx lint-staged
+
+if git diff --cached --name-only --diff-filter=ACMR | grep -q '^packages/ui/'; then
+  echo "Running UI Playwright e2e tests (packages/ui changed)..."
+  npm run test:ui:e2e
+fi
