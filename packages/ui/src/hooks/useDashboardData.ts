@@ -53,6 +53,12 @@ export interface UseDashboardDataResult {
  */
 export function useDashboardData(options: UseDashboardDataOptions): UseDashboardDataResult {
   const { notify, onReportLoaded } = options;
+  const notifyRef = useRef(notify);
+  const onReportLoadedRef = useRef(onReportLoaded);
+  useEffect(() => {
+    notifyRef.current = notify;
+    onReportLoadedRef.current = onReportLoaded;
+  }, [notify, onReportLoaded]);
 
   const [reportData, setReportData] = useState<ReportData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -103,7 +109,7 @@ export function useDashboardData(options: UseDashboardDataOptions): UseDashboard
           setReportData(data);
           setSelectedRunId(runId);
           setLoadError(null);
-          onReportLoaded(data);
+          onReportLoadedRef.current(data);
 
           if (shouldPushState) {
             const url = new URL(window.location.href);
@@ -115,7 +121,7 @@ export function useDashboardData(options: UseDashboardDataOptions): UseDashboard
             data.testRun?.testRunName ||
             historyData?.runs?.find((r) => r.run_id === runId)?.run_name ||
             'Selected Run';
-          notify({
+          notifyRef.current({
             type: 'success',
             title: 'Execution Run Switched',
             message: `Now viewing ${targetRunName}. All report data and dashboards are updated.`,
@@ -130,7 +136,7 @@ export function useDashboardData(options: UseDashboardDataOptions): UseDashboard
             url.searchParams.set('runId', runId);
             window.history.pushState({ runId }, '', url.toString());
           }
-          notify({
+          notifyRef.current({
             type: 'error',
             title: 'Failed to Switch Run',
             message: errorMsg,
@@ -141,7 +147,7 @@ export function useDashboardData(options: UseDashboardDataOptions): UseDashboard
         const errorMsg = e instanceof Error ? e.message : 'Network error loading report data';
         setLoadError({ runId, message: errorMsg });
         setSelectedRunId(runId);
-        notify({
+        notifyRef.current({
           type: 'error',
           title: 'Failed to Switch Run',
           message: errorMsg,
@@ -150,7 +156,7 @@ export function useDashboardData(options: UseDashboardDataOptions): UseDashboard
         setIsLoading(false);
       }
     },
-    [historyData, notify, onReportLoaded]
+    [historyData]
   );
 
   /**
@@ -160,21 +166,18 @@ export function useDashboardData(options: UseDashboardDataOptions): UseDashboard
    * @param data - Parsed report data payload of the latest execution run.
    * @returns {void} No return value; updates dashboard state, loading state, and toast notification.
    */
-  const applyLatestReport = useCallback(
-    (data: ReportData) => {
-      setReportData(data);
-      onReportLoaded(data);
-      setSelectedRunId(null);
-      setIsLoading(false);
-      notify({
-        type: 'success',
-        title: 'Switched to Latest Execution Run',
-        message: `Now viewing the latest run: ${data.testRun?.testRunName || 'Latest Run'}. All report data and dashboards are updated.`,
-        duration: 5000,
-      });
-    },
-    [notify, onReportLoaded]
-  );
+  const applyLatestReport = useCallback((data: ReportData) => {
+    setReportData(data);
+    onReportLoadedRef.current(data);
+    setSelectedRunId(null);
+    setIsLoading(false);
+    notifyRef.current({
+      type: 'success',
+      title: 'Switched to Latest Execution Run',
+      message: `Now viewing the latest run: ${data.testRun?.testRunName || 'Latest Run'}. All report data and dashboards are updated.`,
+      duration: 5000,
+    });
+  }, []);
 
   /**
    * Loads the latest run from inline report data or `./report.json`, optionally recording the
@@ -288,7 +291,7 @@ export function useDashboardData(options: UseDashboardDataOptions): UseDashboard
   const failProjectSwitch = useCallback(
     (projectId: string, message: string, generation: number) => {
       if (generation !== projectLoadGenerationRef.current) return;
-      notify({
+      notifyRef.current({
         type: 'error',
         title: 'Failed to Switch Project',
         message,
@@ -301,7 +304,7 @@ export function useDashboardData(options: UseDashboardDataOptions): UseDashboard
         syncProjectParam(lastGoodProjectIdRef.current, true);
       }
     },
-    [notify, syncProjectParam]
+    [syncProjectParam]
   );
 
   /**
@@ -357,7 +360,7 @@ export function useDashboardData(options: UseDashboardDataOptions): UseDashboard
         const report = (await reportResp.json()) as ReportData;
         if (generation !== projectLoadGenerationRef.current) return true;
         setReportData(report);
-        onReportLoaded(report);
+        onReportLoadedRef.current(report);
         setLoadError(null);
         return true;
       } catch (err) {
@@ -379,7 +382,7 @@ export function useDashboardData(options: UseDashboardDataOptions): UseDashboard
         }
       }
     },
-    [failProjectSwitch, onReportLoaded]
+    [failProjectSwitch]
   );
 
   // Anti-flicker: surface the overlay only if a load is still pending after a beat.
@@ -392,6 +395,12 @@ export function useDashboardData(options: UseDashboardDataOptions): UseDashboard
     };
   }, [isLoading, isProjectSwitching]);
 
+  // Tracks the current project id for the popstate listener without re-subscribing on change.
+  const selectedProjectIdRef = useRef(selectedProjectId);
+  useEffect(() => {
+    selectedProjectIdRef.current = selectedProjectId;
+  }, [selectedProjectId]);
+
   // Restores the project and run filters from the URL on back/forward navigation.
   useEffect(() => {
     const handlePopState = () => {
@@ -403,7 +412,7 @@ export function useDashboardData(options: UseDashboardDataOptions): UseDashboard
       const targetRunId = params.get('runId');
       if (targetRunId) {
         void loadRunById(targetRunId, false);
-      } else if (nextProjectId === selectedProjectId) {
+      } else if (nextProjectId === selectedProjectIdRef.current) {
         // Same project: the filter-change effect will not refire, so load the latest run here.
         void loadLatestRun(false);
       }
@@ -414,7 +423,7 @@ export function useDashboardData(options: UseDashboardDataOptions): UseDashboard
 
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [loadRunById, loadLatestRun, selectedProjectId]);
+  }, [loadRunById, loadLatestRun]);
 
   // Initial load on mount: report data (deep-linked run, inline snapshot, or ./report.json)
   // and history (scoped deep link, inline snapshot, or ./history.json).
@@ -437,7 +446,7 @@ export function useDashboardData(options: UseDashboardDataOptions): UseDashboard
               if (resp.ok) {
                 const data = (await resp.json()) as ReportData;
                 setReportData(data);
-                onReportLoaded(data);
+                onReportLoadedRef.current(data);
                 setSelectedRunId(targetRunId);
                 setLoadError(null);
                 return;
@@ -469,7 +478,7 @@ export function useDashboardData(options: UseDashboardDataOptions): UseDashboard
             try {
               const data = JSON.parse(text);
               setReportData(data);
-              onReportLoaded(data);
+              onReportLoadedRef.current(data);
 
               return;
             } catch {
@@ -485,7 +494,7 @@ export function useDashboardData(options: UseDashboardDataOptions): UseDashboard
           if (resp.ok) {
             const data = await resp.json();
             setReportData(data);
-            onReportLoaded(data);
+            onReportLoadedRef.current(data);
             return;
           }
         }
@@ -563,7 +572,7 @@ export function useDashboardData(options: UseDashboardDataOptions): UseDashboard
         setIsLoading(false);
       }
     })();
-  }, [loadProjectScope, onReportLoaded]);
+  }, [loadProjectScope]);
 
   // Discovers projects for the run switcher's project filter. Server-mode only: the offline
   // single-file report has no API to enumerate projects, so the filter row stays hidden.
