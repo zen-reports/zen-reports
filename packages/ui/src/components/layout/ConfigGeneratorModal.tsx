@@ -1,6 +1,8 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
 import BaseModal from '../shared/BaseModal';
 import InfoTooltip from '../shared/InfoTooltip';
+import DropdownSelect from '../shared/DropdownSelect';
+import type { DropdownSelectOption } from '../shared/DropdownSelect';
 import { copyToClipboard } from '@/utils/clipboard';
 import { parseDarkMode } from '@zen-reports/zen-core/browser';
 import {
@@ -14,6 +16,35 @@ import { ConfigGeneratorPreview } from './ConfigGeneratorPreview';
 import type { ConfigGeneratorModalProps, ConfigLine, ConfigState } from './configGeneratorHelpers';
 
 export type { ConfigGeneratorModalProps, ConfigLine };
+
+// Theme dropdown options
+const THEME_OPTIONS: DropdownSelectOption<'Bamboo' | 'Lotus' | 'Oasis'>[] = [
+  { value: 'Bamboo', label: 'Bamboo (Green / Classic)' },
+  { value: 'Lotus', label: 'Lotus (Indigo / Lime)' },
+  { value: 'Oasis', label: 'Oasis (Electric Blue / Navy)' },
+];
+
+// Dark mode state dropdown options
+const DARK_MODE_OPTIONS: DropdownSelectOption<'system' | 'true' | 'false'>[] = [
+  { value: 'system', label: 'Follow OS (system)' },
+  { value: 'true', label: 'Dark Mode Always' },
+  { value: 'false', label: 'Light Mode Always' },
+];
+
+// Console progress dropdown options
+const CONSOLE_PROGRESS_OPTIONS: DropdownSelectOption<'auto' | 'line' | 'dot' | 'false'>[] = [
+  { value: 'auto', label: 'Auto (detect TTY)' },
+  { value: 'line', label: 'Single Line Ticker' },
+  { value: 'dot', label: 'Multi-Line Dot Mode' },
+  { value: 'false', label: 'Disabled (Silent)' },
+];
+
+// Auto-open report dropdown options
+const AUTO_OPEN_OPTIONS: DropdownSelectOption<'never' | 'always' | 'on-failure-only'>[] = [
+  { value: 'never', label: 'Never' },
+  { value: 'on-failure-only', label: 'On Failure Only' },
+  { value: 'always', label: 'Always' },
+];
 
 /**
  * Interactive modal that allows users to configure Zen Reports options and copy ready-to-use Playwright or Vitest configuration code. Remote history mode renders the connection fields as read-only `process.env.*` references and emits them into the generated snippet.
@@ -743,19 +774,14 @@ export function ConfigGeneratorModal({
                   )}
                   {isThemeChanged && <ModifiedDot />}
                 </label>
-                <select
+                <DropdownSelect
                   value={theme}
-                  onChange={(e) => setTheme(e.target.value as 'Bamboo' | 'Lotus' | 'Oasis')}
-                  className={`w-full cursor-pointer rounded-md border bg-canvas px-2.5 py-1 text-xs text-text-ink transition-colors focus:border-accent-blue focus:outline-hidden dark:text-text-on-primary ${
-                    isThemeChanged
-                      ? 'border-accent-blue ring-1 ring-accent-blue/30'
-                      : 'border-border-default'
-                  }`}
-                >
-                  <option value="Bamboo">Bamboo (Green / Classic)</option>
-                  <option value="Lotus">Lotus (Indigo / Lime)</option>
-                  <option value="Oasis">Oasis (Electric Blue / Navy)</option>
-                </select>
+                  onChange={setTheme}
+                  options={THEME_OPTIONS}
+                  isChanged={isThemeChanged}
+                  ariaLabel="Theme"
+                  menuClassName="min-w-full w-max"
+                />
               </div>
 
               {/* Dark Mode */}
@@ -771,19 +797,14 @@ export function ConfigGeneratorModal({
                     )}
                   {isDarkModeChanged && <ModifiedDot />}
                 </label>
-                <select
+                <DropdownSelect
                   value={darkMode}
-                  onChange={(e) => setDarkMode(e.target.value as 'system' | 'true' | 'false')}
-                  className={`w-full cursor-pointer rounded-md border bg-canvas px-2.5 py-1 text-xs text-text-ink transition-colors focus:border-accent-blue focus:outline-hidden dark:text-text-on-primary ${
-                    isDarkModeChanged
-                      ? 'border-accent-blue ring-1 ring-accent-blue/30'
-                      : 'border-border-default'
-                  }`}
-                >
-                  <option value="system">Follow OS (system)</option>
-                  <option value="true">Dark Mode Always</option>
-                  <option value="false">Light Mode Always</option>
-                </select>
+                  onChange={setDarkMode}
+                  options={DARK_MODE_OPTIONS}
+                  isChanged={isDarkModeChanged}
+                  ariaLabel="Dark mode state"
+                  menuClassName="min-w-full w-max"
+                />
               </div>
             </div>
 
@@ -852,22 +873,14 @@ export function ConfigGeneratorModal({
                   )}
                   {isConsoleProgressChanged && <ModifiedDot />}
                 </label>
-                <select
+                <DropdownSelect
                   value={consoleProgress}
-                  onChange={(e) =>
-                    setConsoleProgress(e.target.value as 'auto' | 'line' | 'dot' | 'false')
-                  }
-                  className={`w-full cursor-pointer rounded-md border bg-canvas px-2.5 py-1 text-xs text-text-ink transition-colors focus:border-accent-blue focus:outline-hidden dark:text-text-on-primary ${
-                    isConsoleProgressChanged
-                      ? 'border-accent-blue ring-1 ring-accent-blue/30'
-                      : 'border-border-default'
-                  }`}
-                >
-                  <option value="auto">Auto (detect TTY)</option>
-                  <option value="line">Single Line Ticker</option>
-                  <option value="dot">Multi-Line Dot Mode</option>
-                  <option value="false">Disabled (Silent)</option>
-                </select>
+                  onChange={setConsoleProgress}
+                  options={CONSOLE_PROGRESS_OPTIONS}
+                  isChanged={isConsoleProgressChanged}
+                  ariaLabel="Console progress"
+                  menuClassName="min-w-full w-max"
+                />
               </div>
 
               {/* Open Automatically */}
@@ -879,21 +892,14 @@ export function ConfigGeneratorModal({
                   )}
                   {isOpenAutomaticallyChanged && <ModifiedDot />}
                 </label>
-                <select
+                <DropdownSelect
                   value={openAutomatically}
-                  onChange={(e) =>
-                    setOpenAutomatically(e.target.value as 'never' | 'always' | 'on-failure-only')
-                  }
-                  className={`w-full cursor-pointer rounded-md border bg-canvas px-2.5 py-1 text-xs text-text-ink transition-colors focus:border-accent-blue focus:outline-hidden dark:text-text-on-primary ${
-                    isOpenAutomaticallyChanged
-                      ? 'border-accent-blue ring-1 ring-accent-blue/30'
-                      : 'border-border-default'
-                  }`}
-                >
-                  <option value="never">Never</option>
-                  <option value="on-failure-only">On Failure Only</option>
-                  <option value="always">Always</option>
-                </select>
+                  onChange={setOpenAutomatically}
+                  options={AUTO_OPEN_OPTIONS}
+                  isChanged={isOpenAutomaticallyChanged}
+                  ariaLabel="Auto-open report"
+                  menuClassName="min-w-full w-max"
+                />
               </div>
             </div>
           </div>

@@ -1,9 +1,19 @@
 import InfoTooltip from '../shared/InfoTooltip';
+import DropdownSelect from '../shared/DropdownSelect';
+import type { DropdownSelectOption } from '../shared/DropdownSelect';
 import { EnvVarField, ModifiedDot, REMOTE_ENV } from './configGeneratorHelpers';
 import type { ConfigState } from './configGeneratorHelpers';
 
 /** History recording mode supported by the config generator. */
 export type HistoryMode = 'auto' | 'enabled' | 'disabled' | 'remote';
+
+// History recording mode dropdown options
+const HISTORY_MODE_OPTIONS: DropdownSelectOption<HistoryMode>[] = [
+  { value: 'auto', label: 'Auto (SQLite / DuckDB if installed)' },
+  { value: 'enabled', label: 'Explicitly Enabled (requires @duckdb/node-api)' },
+  { value: 'disabled', label: 'Disabled (Single-run only)' },
+  { value: 'remote', label: 'Remote Zen Server / Team Hosting' },
+];
 
 /** Props for the History configuration section of the Config Generator modal. */
 export interface ConfigGeneratorHistorySectionProps {
@@ -70,30 +80,23 @@ export function ConfigGeneratorHistorySection({
           )}
           {isHistoryModeChanged && <ModifiedDot />}
         </label>
-        <select
+        <DropdownSelect
           value={historyMode}
-          onChange={(e) => {
-            const newMode = e.target.value as HistoryMode;
-            setHistoryMode(newMode);
-            if (newMode === 'remote') {
+          onChange={(nextMode) => {
+            setHistoryMode(nextMode);
+            if (nextMode === 'remote') {
               if (!timeoutMs) setTimeoutMs('5000');
-            } else if (newMode !== 'disabled') {
+            } else if (nextMode !== 'disabled') {
               if (!dbFilename) setDbFilename('history.db');
               if (!windowSize) setWindowSize('50');
               if (!maxRuns) setMaxRuns('1000');
             }
           }}
-          className={`w-full cursor-pointer rounded-md border bg-canvas px-2.5 py-1 text-xs text-text-ink transition-colors focus:border-accent-blue focus:outline-hidden dark:text-text-on-primary ${
-            isHistoryModeChanged
-              ? 'border-accent-blue ring-1 ring-accent-blue/30'
-              : 'border-border-default'
-          }`}
-        >
-          <option value="auto">Auto (SQLite / DuckDB if installed)</option>
-          <option value="enabled">Explicitly Enabled (requires @duckdb/node-api)</option>
-          <option value="disabled">Disabled (Single-run only)</option>
-          <option value="remote">Remote Zen Server / Team Hosting</option>
-        </select>
+          options={HISTORY_MODE_OPTIONS}
+          isChanged={isHistoryModeChanged}
+          ariaLabel="History recording mode"
+          menuClassName="min-w-full w-max"
+        />
       </div>
 
       {historyMode === 'remote' && (

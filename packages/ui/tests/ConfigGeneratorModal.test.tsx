@@ -105,9 +105,8 @@ describe('ConfigGeneratorModal', () => {
       />
     );
 
-    fireEvent.change(screen.getByDisplayValue('Auto (SQLite / DuckDB if installed)'), {
-      target: { value: 'remote' },
-    });
+    fireEvent.click(screen.getByRole('button', { name: 'History recording mode' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remote Zen Server / Team Hosting' }));
 
     expect(screen.getByLabelText('process.env.ZEN_SERVER_URL')).toBeInTheDocument();
 
@@ -153,5 +152,30 @@ describe('ConfigGeneratorModal', () => {
     );
 
     expect(screen.queryByText('(Not configured)')).not.toBeInTheDocument();
+  });
+
+  it('closes the open dropdown on the first Escape and the modal on the second', () => {
+    const onClose = vi.fn();
+    render(
+      <ConfigGeneratorModal
+        isOpen
+        onClose={onClose}
+        runner="playwright"
+        activeConfig={{
+          outputDir: './zen-report',
+          projectName: 'My App',
+        }}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Theme' }));
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

@@ -195,4 +195,51 @@ describe('RunSwitcherModal', () => {
     expect(screen.getByText('unknown-project')).toBeInTheDocument();
     expect(screen.queryByText(/12 runs/i)).not.toBeInTheDocument();
   });
+
+  it('closes the open ProjectFilterDropdown on the first Escape and the modal on the second', () => {
+    const onClose = vi.fn();
+    const projects: RemoteProjectSummary[] = [
+      {
+        projectId: 'frontend-e2e',
+        projectName: 'Frontend',
+        runCount: 4,
+        lastRunAt: '',
+        lastRunStatus: 'passed',
+      },
+      {
+        projectId: 'backend-api',
+        projectName: 'Backend',
+        runCount: 2,
+        lastRunAt: '',
+        lastRunStatus: 'failed',
+      },
+    ];
+
+    render(
+      <RunSwitcherModal
+        isOpen
+        onClose={onClose}
+        runs={mockRuns}
+        currentRunId="run-1"
+        onSelectRun={() => {}}
+        projects={projects}
+        selectedProjectId="frontend-e2e"
+      />
+    );
+
+    const trigger = screen.getByRole('button', { name: /filter runs by project/i });
+    fireEvent.click(trigger);
+
+    const searchInput = screen.getByRole('textbox', { name: /filter projects/i });
+    expect(searchInput).toHaveFocus();
+    expect(screen.getByRole('listbox', { name: /projects/i })).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('listbox', { name: /projects/i })).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });

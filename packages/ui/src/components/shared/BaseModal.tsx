@@ -71,6 +71,13 @@ export default function BaseModal({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        // Yield to any open dropdown menu or listbox rendered inside this modal so the first
+        // Escape closes the popover instead of blurring its search input or closing the modal,
+        // regardless of listener registration order.
+        if (modalBoxRef.current?.querySelector('[role="menu"], [role="listbox"]')) {
+          return;
+        }
+
         const activeEl = document.activeElement;
         // If an active text-editing control, textarea, select dropdown, or contenteditable element inside this modal
         // is focused, blur it and focus the modal container first instead of closing the modal.

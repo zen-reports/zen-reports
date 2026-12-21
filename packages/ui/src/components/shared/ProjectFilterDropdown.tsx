@@ -36,6 +36,7 @@ export default function ProjectFilterDropdown({
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const menuRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -48,8 +49,21 @@ export default function ProjectFilterDropdown({
       }
     };
 
+    /** Closes the dropdown on Escape before BaseModal can blur the input or close the modal. */
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopImmediatePropagation();
+        setIsOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleKeyDown, true);
+    };
   }, [isOpen]);
 
   const selectedProject = useMemo(
@@ -82,6 +96,7 @@ export default function ProjectFilterDropdown({
   return (
     <div ref={menuRef} className="relative min-w-0 shrink-0">
       <button
+        ref={triggerRef}
         type="button"
         aria-haspopup="listbox"
         aria-expanded={isOpen}
@@ -126,12 +141,6 @@ export default function ProjectFilterDropdown({
           className={`absolute top-full ${
             align === 'left' ? 'left-0' : 'right-0'
           } z-40 mt-1.5 w-80 overflow-hidden rounded-lg border border-border-default bg-surface-100 shadow-lg dark:bg-surface-200`}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              e.stopPropagation();
-              setIsOpen(false);
-            }
-          }}
         >
           <div className="border-b border-border-default p-2">
             <input

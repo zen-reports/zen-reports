@@ -36,10 +36,52 @@ npm run test  -w @zen-reports/zen-ui   # run the UI Vitest unit tests (root: `np
 npm run test:e2e -w @zen-reports/zen-ui # run the UI Playwright e2e suite (root: `npm run test:ui:e2e`)
 ```
 
-- **Dev server**: during `npm run dev`, middleware serves live data from the directory named by `ZEN_REPORT_DIR` (default `packages/reporter-playwright/zen-report`; root scripts set it per reporter, e.g. `dev:vitest` points at `packages/reporter-vitest/zen-report`): `report.json`, `history.json`, `zen-config.json`, `attachments/`, plus `/api/runs` and `/api/tests/:testId` for historical run and test detail lookups. The `zen-config.json` endpoint (served from the project directory, the parent of `ZEN_REPORT_DIR`) backs the Config Generator's fallback so it can reflect the project's `zen.config.ts`/`.js` values even when no report has been generated yet.
-- **Template build**: `npm run build` emits the data-free single-file bundle (single-file inlining via `vite-plugin-singlefile`, with bundled third-party licenses written to `dist/THIRD_PARTY_LICENSES.txt`). The **reporter** packages copy this template into their own `dist/` (`build:template`) and inline `report.json` / `history.json` into a `<script id="report-data">` tag when generating a report.
-- **Unit tests**: `tests/` holds Vitest unit tests (jsdom + Testing Library) covering the root `App` component; the `useDashboardData`, `usePagination`, `useKeyboardShortcuts`, and `useNotifications` hooks; the tab section components (`Overview`, `FailuresSection`, `FilesSection`, `HistorySection`, `InsightsSection`, `ProjectsSection`, `SuitesSection`, and `TrendsSection`); the trend charts (`DurationTrend`, `PassRateTrend`, `StepCategoryChart`, and `TrendTick`); the modals and header controls (`BaseModal`, `ConfigGeneratorModal`, `HeaderRunSwitcher`, `RunSwitcherModal`, and `NotificationCenterModal`); the Test Case Detail components (`TestCaseCard`, `TestCaseDetail`, `TestErrorAlert`, `TestStdOutput`, `TestAttachments`, `StepItem`, `AttemptTabSelector`, and `UniversalPreviewModal`); the suite tree components (`SuiteView` and `TestSuiteNode`); the shared UI components (`Kbd`, `InfoTooltip`, `SearchInput`, `MultiSelectFilter`, `DateFilterControl`, `DatePicker`, `DataTable`/`ExportCsvButton`, `StatusPill`, `StatusCountBadge`, `PassRateBadge`, `StatCard`, `Toast`, and `CurrentRunMissingNotice`); the visual-regression `VisualDiffViewer`; and the `clipboard` utility, which uses only the async Clipboard API (`navigator.clipboard.writeText`) and resolves `false` when that API is unavailable or rejects. `vitest.config.ts` maps the `@` alias to `src/` so tests import components exactly as app code does.
-- **E2e tests**: `e2e/` holds the Playwright browser e2e suite, split into two specs driven by two committed fixture reports. `dashboard.spec.ts` runs against the offline fixture in `e2e/fixtures/fixture-report` (a single `report.json` with no history data) and covers overview rendering, the result breakdown stats (including the execution-environment pill and test environment label), failure deep-dive details (error message, stack trace, code snippet, stdout/stderr), the notification banner and notification center (unread badge, mark-all-read), keyboard shortcuts (tab selection, sidebar toggle, search focus, expand-all, notification center), dark-mode and theme persistence across reloads, file-search filtering, attachment previews (image, text, and missing-file fallback), responsive sidebar behavior (collapsed on viewports narrower than 1024px), and the offline History/Insights notices. `server-mode.spec.ts` runs against `e2e/fixtures/fixture-report-server`, which carries a matching `report.json` (identical to the offline fixture apart from the failing test's attachment bodies) plus a `history.json` and `history.db` produced by `generate-history-db.mjs` (two deterministic fixture runs, one older than the fixture's latest run); regenerate with `node packages/ui/e2e/fixtures/fixture-report-server/generate-history-db.mjs` — when editing that fixture's `report.json`, keep the script's older-run literal in sync with it; the script throws if the case list (file + title) has drifted. It covers the run history table, run switching from the header quick switcher (click and `Q`/`1`/`L` keyboard shortcuts), deep-linking to a historical run on first paint, the not-found state and recovery, the full run switcher modal (`/` and `Escape`), and the Insights tab (`Flaky Tests`, `Regressions`, and `Slowest Tests` sections). `playwright.config.ts` starts one vite dev server per fixture — port 4499 for the offline fixture and port 4500 for the server fixture, whose `ZEN_REPORT_DIR` points at a temp copy of the committed fixture at `packages/ui/.tmp-e2e-server-fixture`, re-copied from the committed directory when the config loads — and maps the two specs to dedicated `chromium` / `chromium-server` projects, so the specs drive the real dashboard over HTTP against fixture data. Locators prefer roles, accessible names, and visible text; stable `data-testid` attributes (such as `test-run-info`, `status-value-*`, `sidebar-collapse`, and `execution-environment`) are exposed on components without a stable accessible name.
+### Dev Server
+
+During `npm run dev`, Vite middleware serves live report data from `ZEN_REPORT_DIR` (default: `packages/reporter-playwright/zen-report`). Root scripts override this per reporter (for example, `dev:vitest` points at `packages/reporter-vitest/zen-report`).
+
+| Endpoint             | Purpose                                                                                                                        |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `report.json`        | Current test run report data                                                                                                   |
+| `history.json`       | Historical run summaries                                                                                                       |
+| `attachments/`       | Test attachments (images, text, traces)                                                                                        |
+| `zen-config.json`    | Served from the parent project directory so the Config Generator can fall back to `zen.config.ts`/`.js` before a report exists |
+| `/api/runs`          | Historical run lookups                                                                                                         |
+| `/api/tests/:testId` | Historical test detail lookups                                                                                                 |
+
+### Template Build
+
+`npm run build` outputs a data-free single-file HTML bundle using `vite-plugin-singlefile`, along with bundled third-party licenses in `dist/THIRD_PARTY_LICENSES.txt`.
+
+During their own `build:template` step, reporter packages copy this bundle into their `dist/` directory and inject `report.json` and `history.json` into a `<script id="report-data">` tag when generating a report.
+
+### Unit Tests
+
+`tests/` holds Vitest unit tests (jsdom + Testing Library). `vitest.config.ts` maps the `@` alias to `src/` so tests import components exactly as app code does.
+
+| Area                | Covered Components / Modules                                                                                                                                                                                                  |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Root**            | `App`                                                                                                                                                                                                                         |
+| **Hooks**           | `useDashboardData`, `usePagination`, `useKeyboardShortcuts`, `useNotifications`                                                                                                                                               |
+| **Tab Sections**    | `Overview`, `FailuresSection`, `FilesSection`, `HistorySection`, `InsightsSection`, `ProjectsSection`, `SuitesSection`, `TrendsSection`                                                                                       |
+| **Trend Charts**    | `DurationTrend`, `PassRateTrend`, `StepCategoryChart`, `TrendTick`                                                                                                                                                            |
+| **Modals & Header** | `BaseModal`, `ConfigGeneratorModal`, `HeaderRunSwitcher`, `RunSwitcherModal`, `NotificationCenterModal`                                                                                                                       |
+| **Test Detail**     | `TestCaseCard`, `TestCaseDetail`, `TestErrorAlert`, `TestStdOutput`, `TestAttachments`, `StepItem`, `AttemptTabSelector`, `UniversalPreviewModal`                                                                             |
+| **Suite Tree**      | `SuiteView`, `TestSuiteNode`                                                                                                                                                                                                  |
+| **Shared UI**       | `Kbd`, `InfoTooltip`, `SearchInput`, `MultiSelectFilter`, `DateFilterControl`, `DatePicker`, `DataTable`/`ExportCsvButton`, `StatusPill`, `StatusCountBadge`, `PassRateBadge`, `StatCard`, `Toast`, `CurrentRunMissingNotice` |
+| **Visual Diff**     | `VisualDiffViewer`                                                                                                                                                                                                            |
+| **Utilities**       | `clipboard` (uses only `navigator.clipboard.writeText`; resolves `false` when unavailable or rejected)                                                                                                                        |
+
+### E2E Tests
+
+`e2e/` holds the Playwright browser e2e suite. `playwright.config.ts` starts one Vite dev server per fixture and maps the two specs to dedicated `chromium` / `chromium-server` projects. Locators prefer roles, accessible names, and visible text; stable `data-testid` attributes (e.g. `test-run-info`, `status-value-*`, `sidebar-collapse`, `execution-environment`) are exposed only where an element has no stable accessible name.
+
+| Spec                  | Project           | Port | Fixture                                                                                   | Coverage                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| --------------------- | ----------------- | ---- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dashboard.spec.ts`   | `chromium`        | 4499 | `e2e/fixtures/fixture-report`                                                             | Single `report.json` (no history): overview rendering, result breakdown stats (execution-environment pill, test environment label), failure deep-dive (error message, stack trace, code snippet, stdout/stderr), notification banner & center (unread badge, mark-all-read), keyboard shortcuts (tabs, sidebar, search, expand-all, notifications), dark-mode & theme persistence, file-search filtering, attachment previews (image, text, missing-file fallback), responsive sidebar (<1024px), offline History/Insights notices. |
+| `server-mode.spec.ts` | `chromium-server` | 4500 | `e2e/fixtures/fixture-report-server` (temp copy at `packages/ui/.tmp-e2e-server-fixture`) | Matching `report.json` + `history.json` + `history.db` (two deterministic runs): run history table, header quick switcher (click, `Q`/`1`/`L`), deep-linking to a historical run on first paint, not-found state & recovery, run switcher modal (`/` and `Escape`), Insights tab (`Flaky Tests`, `Regressions`, `Slowest Tests`).                                                                                                                                                                                                   |
+
+> Regenerate the server fixture database with `node packages/ui/e2e/fixtures/fixture-report-server/generate-history-db.mjs`. When editing its `report.json`, keep the script's older-run literal in sync (the script throws if the file + title case list drifts).
 
 ---
 
@@ -47,91 +89,20 @@ npm run test:e2e -w @zen-reports/zen-ui # run the UI Playwright e2e suite (root:
 
 ```text
 src/components/
-├── dashboard/             # Overview tab
-│   ├── Overview.tsx                    # Main Overview layout
-│   ├── TestResultsHero.tsx             # Header summary metrics, test environment & run metadata strip
-│   ├── PassRateRing.tsx                # Radial pass rate chart (dual-tone clean/flaky arcs)
-│   ├── TestSpeedConsistencyCard.tsx    # Test execution speed & outlier consistency
-│   ├── ParallelSpeedupCard.tsx         # Parallel execution acceleration & time saved
-│   └── WorkerUtilizationCard.tsx       # Worker active execution vs idle bottleneck wait
-├── failures/              # Failures tab
-│   ├── FailuresSection.tsx             # Failure view with search & grouping
-│   └── FailureList.tsx                # Failure lists with trace & error details
-├── files/                 # Spec Files tab
-│   ├── FilesSection.tsx
-│   ├── FileSummary.tsx
-│   └── FileMetricsSection.tsx
-├── history/               # History tab
-│   ├── HistorySection.tsx              # Main History tab container
-│   ├── HistoryRunsTableSection.tsx     # Test runs audit log table
-│   ├── HistoryFileSection.tsx          # Spec files execution history breakdown
-│   ├── HistoryTestSection.tsx          # Individual test case history breakdown
-│   └── HistoryGuides.tsx               # Interactive guide modals
-├── insights/              # Insights tab
-│   ├── InsightsSection.tsx
-│   ├── FlakyTestsTableSection.tsx      # Paginated flaky tests table + CSV export
-│   ├── RegressionsTableSection.tsx     # Paginated regressions table + CSV export
-│   ├── SlowestTestsTableSection.tsx    # Paginated slowest tests table + CSV export
-│   └── InsightsGuides.tsx
-├── layout/                # Navigation & app chrome
-│   ├── Sidebar.tsx
-│   ├── Header.tsx                      # Top bar: breadcrumb, run metadata, executor & execution-environment chips, theme controls
-│   ├── HeaderRunSwitcher.tsx           # Header run switcher dropdown
-│   ├── ThemeControls.tsx               # Theme selector & dark mode toggle
-│   ├── ConfigGeneratorModal.tsx        # Interactive runner-aware config generator (Playwright or Vitest)
-│   ├── ConfigGeneratorHistorySection.tsx # Extracted History settings section for ConfigGeneratorModal
-│   ├── ConfigGeneratorPreview.tsx      # Extracted TS/JS syntax-highlighted preview for ConfigGeneratorModal
-│   ├── configGeneratorHelpers.tsx      # Extracted config generator types, env constants & small UI helpers
-│   ├── AppModals.tsx                   # Top-level modal dialogs mounted by App.tsx
-│   └── NotificationCenterModal.tsx     # Centralized notification & alert center modal
-├── pagination/            # Centralized pagination
-│   ├── PaginationFooter.tsx
-│   ├── PageSizeControl.tsx
-│   └── usePagination.ts
-├── projects/              # Projects tab
-│   ├── ProjectsSection.tsx
-│   ├── ProjectsOverviewCards.tsx
-│   ├── ProjectDetailCards.tsx
-│   ├── ProjectBarCharts.tsx
-│   ├── ProjectVolumeCoverageChart.tsx
-│   ├── ProjectLatencySpreadChart.tsx
-│   ├── ProjectFlakyRateChart.tsx
-│   └── ProjectsGuides.tsx
-├── suites/                # Suites tab (tree view)
-│   ├── SuitesSection.tsx
-│   ├── SuiteView.tsx
-│   └── TestSuiteNode.tsx
-├── trends/                # Quality & duration trends tab
-│   ├── TrendsSection.tsx
-│   ├── PassRateTrend.tsx               # Pass rate trend chart & historical data table
-│   ├── DurationTrend.tsx               # Sequential effort duration chart & data table
-│   ├── StepCategoryTrend.tsx           # Step category composition & data table
-│   ├── TrendTick.tsx                   # SVG trend tick renderer & timestamp parser
-│   ├── TrendsGuides.tsx                # Contextual modal guides for all 3 trend charts
-│   └── step-category/
-│       └── StepCategoryChart.tsx       # Recharts stacked bar chart (normalized & count views)
-├── visual-regression/     # Visual regression diff viewer
-│   ├── VisualDiffViewer.tsx            # Main diff modal / container
-│   ├── SideBySideViewer.tsx
-│   ├── ImageSliderViewer.tsx
-│   ├── DiffHighlightViewer.tsx
-│   └── ViewModeSelector.tsx
-└── shared/                # Cross-tab shared components
-    ├── test-case-detail/               # Decomposed Test Case Detail modal
-    │   ├── TestErrorAlert.tsx
-    │   ├── StepItem.tsx
-    │   ├── TestStdOutput.tsx
-    │   ├── TestAttachments.tsx
-    │   ├── UniversalPreviewModal.tsx
-    │   ├── previewItems.ts             # Attachment classification & preview item builder helpers
-    │   ├── AttemptTabSelector.tsx
-    │   └── AttemptView.ts              # Attempt normalization & attachment helpers
-    ├── BaseModal.tsx, CurrentRunMissingNotice.tsx, DataTable.tsx, DateFilterControl.tsx, DatePicker.tsx, Kbd.tsx
-    ├── GuideModal.tsx, LearnMoreButton.tsx, ShortcutsModal.tsx, InfoTooltip.tsx, StatusPill.tsx
-    ├── SearchInput.tsx, MultiSelectFilter.tsx, TagCloudModal.tsx
-    ├── StatCard.tsx, PassRateBadge.tsx, StatusCountBadge.tsx, TestCaseCard.tsx
-    ├── TestCaseDetail.tsx, RunSwitcherModal.tsx, ProjectFilterDropdown.tsx, Toast.tsx
-    ├── BackToTopButton.tsx, HistoryDisabledBanner.tsx, OfflineHistoryNotice.tsx, NotificationsBanner.tsx
+├── dashboard/         # Overview tab (hero summary, pass-rate ring, speed/parallelism/worker cards)
+├── failures/          # Failures tab (searchable, grouped failure lists with trace & error details)
+├── files/             # Spec Files tab (per-file summaries and metrics)
+├── history/           # History tab (runs audit log, file/test history breakdowns, guides)
+├── insights/          # Insights tab (flaky, regression, and slowest tests tables + CSV export, guides)
+├── layout/            # Navigation & app chrome (sidebar, header, theme controls, config generator, app modals, notifications)
+├── pagination/        # Centralized pagination controls and `usePagination` hook
+├── projects/          # Projects tab (overview/detail cards, bar/coverage/latency/flaky charts, guides)
+├── suites/            # Suites tab (expandable suite tree view)
+├── trends/            # Quality & duration trends tab (pass rate, duration, step-category charts & guides)
+│   └── step-category/ # Recharts stacked bar chart (normalized & count views)
+├── visual-regression/ # Visual regression diff viewer (side-by-side, slider, highlight modes)
+└── shared/            # Cross-tab shared UI primitives (modals, dropdowns, filters, tables, badges, banners, toast)
+    └── test-case-detail/ # Decomposed Test Case Detail modal (errors, steps, stdout/stderr, attachments, previews)
 ```
 
 ---

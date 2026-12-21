@@ -1,9 +1,10 @@
-import { useState, useMemo, useRef, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import type { ProjectStats } from '@zen-reports/zen-core/browser';
 import { formatDuration } from '@zen-reports/zen-core/browser';
 import LearnMoreButton from '@/components/shared/LearnMoreButton';
 import TestCaseCard from '@/components/shared/TestCaseCard';
 import SearchInput from '@/components/shared/SearchInput';
+import DropdownSelect from '@/components/shared/DropdownSelect';
 
 export interface ProjectDetailCardsProps {
   projectStats: ProjectStats[];
@@ -23,29 +24,7 @@ const SORT_OPTIONS: { value: SortOption; label: string }[] = [
 export default function ProjectDetailCards({ projectStats, onOpenGuide }: ProjectDetailCardsProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [sortBy, setSortBy] = useState<SortOption>('passRate');
-  const [isSortOpen, setIsSortOpen] = useState(false);
-  const sortContainerRef = useRef<HTMLDivElement>(null);
   const [expandedProjects, setExpandedProjects] = useState<Record<string, boolean>>({});
-
-  useEffect(() => {
-    if (!isSortOpen) return;
-    function handleClickOutside(event: MouseEvent) {
-      if (sortContainerRef.current && !sortContainerRef.current.contains(event.target as Node)) {
-        setIsSortOpen(false);
-      }
-    }
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        setIsSortOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isSortOpen]);
 
   const toggleExpand = (name: string) => {
     setExpandedProjects((prev) => ({
@@ -117,81 +96,17 @@ export default function ProjectDetailCards({ projectStats, onOpenGuide }: Projec
               <span className="shrink-0 text-xs font-medium text-text-body-mid dark:text-text-muted">
                 Sort by:
               </span>
-              <div ref={sortContainerRef} className="relative inline-flex shrink-0 items-center">
-                <button
-                  type="button"
-                  id="project-sort-button"
-                  onClick={() => setIsSortOpen((prev) => !prev)}
-                  aria-haspopup="true"
-                  aria-expanded={isSortOpen}
-                  aria-label="Sort projects"
-                  className={`group inline-flex h-7.5 min-w-37.5 cursor-pointer items-center justify-between gap-2 rounded-lg border px-2.5 text-xs leading-none font-medium shadow-2xs transition-all select-none focus-visible:ring-2 focus-visible:ring-accent-blue focus-visible:outline-none ${
-                    isSortOpen
-                      ? 'border-accent-blue bg-accent-blue/15 text-accent-blue'
-                      : 'border-border-default bg-surface-100 text-text-ink hover:border-border-default hover:bg-surface-200/80 dark:bg-surface-200 dark:text-text-on-primary'
-                  }`}
-                >
-                  <span className="truncate">
-                    {SORT_OPTIONS.find((opt) => opt.value === sortBy)?.label ?? 'Sort'}
-                  </span>
-                  <svg
-                    className={`size-3 shrink-0 text-text-body-mid transition-transform duration-150 dark:text-text-muted ${
-                      isSortOpen ? 'rotate-180 text-accent-blue' : ''
-                    }`}
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    strokeWidth={2}
-                  >
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                  </svg>
-                </button>
-
-                {isSortOpen && (
-                  <div
-                    role="menu"
-                    aria-label="Project sort options"
-                    className="absolute top-full right-0 z-50 mt-1.5 w-48 animate-in rounded-lg border border-border-default bg-surface-50 py-1 text-xs shadow-xl duration-100 fade-in zoom-in-95 dark:bg-surface-100"
-                  >
-                    {SORT_OPTIONS.map((opt) => {
-                      const isSelected = sortBy === opt.value;
-                      return (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setSortBy(opt.value);
-                            setIsSortOpen(false);
-                          }}
-                          className={`flex w-full cursor-pointer items-center justify-between px-3 py-2 text-left transition-colors ${
-                            isSelected
-                              ? 'bg-accent-blue/10 font-semibold text-accent-blue'
-                              : 'font-medium text-text-ink hover:bg-surface-100 dark:text-text-on-primary dark:hover:bg-surface-200'
-                          }`}
-                        >
-                          <span>{opt.label}</span>
-                          {isSelected && (
-                            <svg
-                              className="size-3.5 shrink-0 text-accent-blue"
-                              fill="none"
-                              viewBox="0 0 24 24"
-                              stroke="currentColor"
-                              strokeWidth={2.5}
-                            >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                d="M4.5 12.75l6 6 9-13.5"
-                              />
-                            </svg>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
+              <DropdownSelect
+                value={sortBy}
+                onChange={setSortBy}
+                options={SORT_OPTIONS}
+                align="right"
+                ariaLabel="Sort projects"
+                menuAriaLabel="Project sort options"
+                id="project-sort-button"
+                className="inline-flex min-w-37.5 shrink-0 items-center"
+                menuClassName="w-48"
+              />
             </div>
           </div>
         )}
