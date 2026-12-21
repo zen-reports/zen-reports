@@ -514,6 +514,47 @@ test.describe('SqliteHistoryStore Tests', () => {
     await store.close();
   });
 
+  test('deduplicates runIds spanning multiple 500-ID chunks in cleanHistory', async () => {
+    const tempDir = makeTempDir('clean-deduplicate-test-');
+    const attDir = path.join(tempDir, 'attachments');
+    fs.mkdirSync(attDir, { recursive: true });
+    fs.writeFileSync(path.join(attDir, 'shot.txt'), 'attachment');
+
+    const dbPath = path.join(tempDir, 'history.db');
+    const store = new SqliteHistoryStore({ dbPath });
+    await store.init();
+
+    const runId = await store.saveRun({
+      startTime: '2026-11-01T10:00:00.000Z',
+      testRunName: 'Chunked Run',
+      projectId: 'suite',
+      projectName: 'Suite',
+      outputDir: tempDir,
+      summary: createSummary({ startTime: '2026-11-01T10:00:00.000Z' }),
+      endedAt: '2026-11-01T10:01:00.000Z',
+      testCases: [
+        createTestCase({
+          attachments: [
+            { name: 'shot', path: './attachments/shot.txt', contentType: 'text/plain' },
+          ],
+        }),
+      ],
+    });
+
+    const fillerIds = Array.from({ length: 500 }, (_, i) => `non-existent-${i}`);
+    const result = await store.cleanHistory({
+      runIds: [runId, ...fillerIds, runId],
+      dryRun: true,
+      outputDir: tempDir,
+    });
+
+    expect(result.deletedRunIds).toEqual([runId]);
+    expect(result.deletedTestCases).toBe(1);
+    expect(result.deletedAttachments).toBe(1);
+
+    await store.close();
+  });
+
   test('computes last_flaky_at and last_seen_at correctly for flaky tests in getHistoryData', async () => {
     const dbPath = path.join(makeTempDir('sqlite-history-'), 'history.db');
     const store = new SqliteHistoryStore({ dbPath });

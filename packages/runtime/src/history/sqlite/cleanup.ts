@@ -123,9 +123,12 @@ function selectTargetRunIds(db: SqliteDatabase, options: CleanHistoryOptions): s
     }[];
   } else if (Array.isArray(runIds) && runIds.length > 0) {
     const matched: { run_id: string; started_at: string }[] = [];
+    // Deduplicate first so identical IDs spanning multiple chunks cannot appear
+    // twice in matched or inflate deletedTestCases / deletedAttachments counts.
+    const uniqueRunIds = [...new Set(runIds)];
     // Chunk the IN list so thousands of caller-supplied IDs cannot exceed
     // SQLite's bound-parameter limit.
-    for (const runIdChunk of chunk(runIds, IN_CHUNK_SIZE)) {
+    for (const runIdChunk of chunk(uniqueRunIds, IN_CHUNK_SIZE)) {
       const placeholders = runIdChunk.map(() => '?').join(',');
       matched.push(
         ...(db
