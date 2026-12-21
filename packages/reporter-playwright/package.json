@@ -36,15 +36,11 @@
     "@zen-reports/zen-runtime": "^1.0.0-beta.0"
   },
   "peerDependencies": {
-    "@duckdb/node-api": ">=2.0.1-r.1",
     "@playwright/test": ">=1.63.0",
     "@zen-reports/zen-cli": "^1.0.0-beta.0"
   },
   "peerDependenciesMeta": {
     "@playwright/test": {
-      "optional": true
-    },
-    "@duckdb/node-api": {
       "optional": true
     },
     "@zen-reports/zen-cli": {

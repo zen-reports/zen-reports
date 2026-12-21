@@ -20,7 +20,6 @@ export default defineConfig({
         'crypto',
         'url',
         'vitest',
-        '@duckdb/node-api',
         '@zen-reports/zen-core',
         '@zen-reports/zen-runtime',
       ],
