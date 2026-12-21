@@ -17,7 +17,15 @@ import { SwitchOverlay } from '@/components/shared/SwitchOverlay';
 import Toast, { type ToastNotification } from '@/components/shared/Toast';
 import SuitesSection from '@/components/suites/SuitesSection';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
+import { useModals } from '@/hooks/useModals';
 import { useNotifications } from '@/hooks/useNotifications';
+import {
+  formatRunFetchError,
+  pickLatestRun,
+  readUrlFilters,
+  shouldStartCollapsed,
+  SWITCH_OVERLAY_DELAY_MS,
+} from '@/utils/appHelpers';
 import { copyToClipboard } from '@/utils/clipboard';
 import {
   buildProjectColorMap,
@@ -43,60 +51,6 @@ const InsightsSection = lazy(() => import('@/components/insights/InsightsSection
 
 const faviconUri = `data:image/svg+xml;utf8,${encodeURIComponent(faviconRaw)}`;
 
-/** Anti-flicker delay: the busy overlay only appears if a load is still pending after this. */
-const SWITCH_OVERLAY_DELAY_MS = 200;
-
-/**
- * Formats an HTTP error response when loading a specific historical run into a user-friendly message.
- *
- * @param resp - Failed HTTP fetch response.
- * @param runId - Identifier of the requested run.
- * @returns Human-readable error message.
- */
-async function formatRunFetchError(resp: Response, runId: string): Promise<string> {
-  if (resp.status === 404) {
-    return `Execution run "${runId}" not found in history.`;
-  }
-  const errBody = (await resp.json().catch(() => null)) as { error?: string } | null;
-  if (resp.status === 403) {
-    return (
-      errBody?.error ||
-      `Access denied (403): Run "${runId}" belongs to a different project than the configured API key.`
-    );
-  }
-  if (resp.status === 400) {
-    return errBody?.error || `Invalid request (400) for run "${runId}".`;
-  }
-  return `Server returned status ${resp.status} for run ${runId}`;
-}
-
-/**
- * Reads the dashboard's project and run filters from the address bar.
- *
- * Offline single-file reports have no API to scope by, so both filters read as empty there.
- *
- * @returns The `projectId` and `runId` query parameters, or empty strings when absent.
- */
-function readUrlFilters(): { projectId: string; runId: string } {
-  if (typeof window === 'undefined' || window.location.protocol === 'file:') {
-    return { projectId: '', runId: '' };
-  }
-  const params = new URLSearchParams(window.location.search);
-  return { projectId: params.get('projectId') ?? '', runId: params.get('runId') ?? '' };
-}
-
-/**
- * Picks the newest run from a history dataset without relying on the array's ordering.
- *
- * @param runs - History runs in whatever order the API returned them.
- * @returns The run with the latest `started_at`, or undefined when the dataset is empty.
- */
-function pickLatestRun(runs: HistoryRun[] | undefined): HistoryRun | undefined {
-  if (!runs || runs.length === 0) return undefined;
-  return runs.reduce((newest, run) =>
-    String(run.started_at ?? '') > String(newest.started_at ?? '') ? run : newest
-  );
-}
 declare global {
   interface WindowEventMap {
     'zen:expand-all': CustomEvent<void>;
@@ -104,19 +58,6 @@ declare global {
     'zen:open-quick-switcher': CustomEvent<void>;
     'zen:close-quick-switcher': CustomEvent<void>;
   }
-}
-
-/** Tailwind's `lg` breakpoint — viewports narrower than this start with the sidebar collapsed. */
-const LG_BREAKPOINT = 1024;
-
-/**
- * Decides the initial sidebar state: start collapsed when the viewport is
- * narrower than the lg breakpoint so small screens get full content width.
- *
- * @returns True when the sidebar should start collapsed.
- */
-function shouldStartCollapsed(): boolean {
-  return typeof window !== 'undefined' && window.innerWidth < LG_BREAKPOINT;
 }
 
 /**
@@ -146,10 +87,16 @@ export default function App() {
   );
   const [zenConfig, setZenConfig] = useState<Record<string, unknown> | null>(null);
   const [isCollapsed, setIsCollapsed] = useState(shouldStartCollapsed);
-  const [isRunSwitcherOpen, setIsRunSwitcherOpen] = useState(false);
-  const [isConfigGeneratorOpen, setIsConfigGeneratorOpen] = useState(false);
-  const [isShortcutsModalOpen, setIsShortcutsModalOpen] = useState(false);
-  const [isNotificationCenterOpen, setIsNotificationCenterOpen] = useState(false);
+  const {
+    isRunSwitcherOpen,
+    setIsRunSwitcherOpen,
+    isConfigGeneratorOpen,
+    setIsConfigGeneratorOpen,
+    isShortcutsModalOpen,
+    setIsShortcutsModalOpen,
+    isNotificationCenterOpen,
+    setIsNotificationCenterOpen,
+  } = useModals();
   const initialReportData = useMemo(() => {
     if (typeof document === 'undefined') return null;
 
