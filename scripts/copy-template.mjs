@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 /**
  * Copies the built zen-ui report template (index.html, hashed favicon
- * assets, and THIRD_PARTY_LICENSES.txt) into the reporter's dist/ folder so the published bundle stays
- * self-contained. Resolves the template from the @zen-reports/zen-ui workspace
- * dependency instead of a hard-coded relative path or hashed asset name.
+ * assets, and THIRD_PARTY_LICENSES.txt) into the target reporter's dist/ folder
+ * so each published reporter bundle stays self-contained.
+ *
+ * Usage: node scripts/copy-template.mjs [targetDistDir]
+ * Defaults targetDistDir to `<cwd>/dist`.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,8 +26,8 @@ function resolveUiDistDir(specifier) {
 /**
  * Copies the UI template assets into the reporter dist directory.
  * @param {string} uiDistDir - Absolute path to packages/ui/dist.
- * @param {string} reporterDistDir - Absolute path to packages/reporter/dist.
- * @returns {void} Copies index.html, THIRD_PARTY_LICENSES.txt (if present), and all favicon-*.svg assets.
+ * @param {string} reporterDistDir - Absolute path to the reporter's dist directory.
+ * @returns {void}
  */
 function copyTemplate(uiDistDir, reporterDistDir) {
   fs.mkdirSync(reporterDistDir, { recursive: true });
@@ -51,5 +53,5 @@ function copyTemplate(uiDistDir, reporterDistDir) {
   }
 }
 
-const scriptsDir = path.dirname(new URL(import.meta.url).pathname);
-copyTemplate(resolveUiDistDir('@zen-reports/zen-ui'), path.resolve(scriptsDir, '..', 'dist'));
+const targetDistDir = path.resolve(process.cwd(), process.argv[2] ?? 'dist');
+copyTemplate(resolveUiDistDir('@zen-reports/zen-ui'), targetDistDir);

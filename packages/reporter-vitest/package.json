@@ -27,7 +27,7 @@
   },
   "scripts": {
     "build:reporter": "vite build --config vite.reporter.config.ts && tsc -p tsconfig.lib.json",
-    "build:template": "node scripts/copy-template.mjs",
+    "build:template": "node ../../scripts/copy-template.mjs dist",
     "build": "mkdir -p dist && npm run build:template && npm run build:reporter"
   },
   "dependencies": {
