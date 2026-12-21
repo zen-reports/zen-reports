@@ -79,6 +79,8 @@ src/components/
 │   ├── HeaderRunSwitcher.tsx           # Header run switcher dropdown
 │   ├── ThemeControls.tsx               # Theme selector & dark mode toggle
 │   ├── ConfigGeneratorModal.tsx        # Interactive runner-aware config generator (Playwright or Vitest)
+│   ├── configGeneratorHelpers.tsx      # Extracted config generator types, env constants & small UI helpers
+│   ├── AppModals.tsx                   # Top-level modal dialogs mounted by App.tsx
 │   └── NotificationCenterModal.tsx     # Centralized notification & alert center modal
 ├── pagination/            # Centralized pagination
 │   ├── PaginationFooter.tsx
@@ -119,6 +121,7 @@ src/components/
     │   ├── TestStdOutput.tsx
     │   ├── TestAttachments.tsx
     │   ├── UniversalPreviewModal.tsx
+    │   ├── previewItems.ts             # Attachment classification & preview item builder helpers
     │   ├── AttemptTabSelector.tsx
     │   └── AttemptView.ts              # Attempt normalization & attachment helpers
     ├── BaseModal.tsx, CurrentRunMissingNotice.tsx, DataTable.tsx, DateFilterControl.tsx, DatePicker.tsx, Kbd.tsx
