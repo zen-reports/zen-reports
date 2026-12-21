@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeEach, expect, test } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { SqliteHistoryStore } from '../src/history/SqliteHistoryStore';
+import { SqliteHistoryStore } from '../src/history/sqlite/SqliteHistoryStore.js';
 import { writeRunHistory, PENDING_RUNS_DIRNAME } from '../src/runHistoryWriter';
 import { buildRunId } from '../src/runHistory';
 import type { ResultSummary, TestCase } from '@zen-reports/zen-core';

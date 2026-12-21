@@ -1,9 +1,9 @@
 # `@zen-reports/zen-reporter-playwright` — Playwright Reporter Adapter
 
-> Package: `packages/reporter-playwright` · Runtime deps: `@zen-reports/zen-core`, `@zen-reports/zen-cli` · Dev dep: `@zen-reports/zen-ui` (build-time template only) · Entry: `dist/reporter.cjs`
+> Package: `packages/reporter-playwright` · Runtime deps: `@zen-reports/zen-core`, `@zen-reports/zen-runtime` · Dev dep: `@zen-reports/zen-ui` (build-time template only) · Entry: `dist/reporter.cjs`
 
 The official Playwright reporter adapter for Zen Reports. It plugs into Playwright as a custom reporter,
-processes test execution data, persists run history via `@zen-reports/zen-cli`, and generates the
+processes test execution data, persists run history via `@zen-reports/zen-runtime`, and generates the
 self-contained HTML report bundle.
 
 ---
@@ -16,7 +16,7 @@ packages/reporter-playwright/
 │   └── lib/
 │       ├── reporter.ts          # Playwright reporter lifecycle orchestrator (onBegin, onTestEnd, onEnd)
 │       ├── progressPrinter.ts   # Re-export adapter for the shared ProgressPrinter from `zen-core` ('line' | 'dot' | 'none')
-│       ├── attachmentManager.ts # Thin Playwright adapter over the shared zen-cli attachment manager (normalizes string bodies to utf-8)
+│       ├── attachmentManager.ts # Thin Playwright adapter over the shared zen-runtime attachment manager (normalizes string bodies to utf-8)
 │       └── htmlReportGenerator.ts # Loads the UI template, injects JSON datasets, emits report
 ├── vite.reporter.config.ts    # Vite build for the reporter bundle
 └── tsconfig.lib.json
@@ -31,7 +31,7 @@ flowchart TD
     A["Playwright Test Execution"] -->|onBegin / onTestEnd / onEnd| B["ZenReporter (src/lib/reporter.ts)"]
     B -->|TTY progress| B1["ProgressPrinter ➔ console (line / dot / none)"]
     B -->|git metadata| B2["gitUtils (commit & branch)"]
-    B -->|attachments| B3["attachmentManager (adapter) ➔ shared attachmentManager (zen-cli) ➔ <outputDir>/attachments/"]
+    B -->|attachments| B3["attachmentManager (adapter) ➔ shared attachmentManager (zen-runtime) ➔ <outputDir>/attachments/"]
     B -->|history persistence| B4["SqliteHistoryStore ➔ <outputDir>/history.db"]
     B -->|run result| C["<outputDir>/report.json"]
     C & B4 -->|injects datasets| G["htmlReportGenerator (UI template from zen-ui)"]
@@ -42,7 +42,7 @@ flowchart TD
 Playwright Test Execution
   hooks: onBegin ➔ onTestBegin ➔ onTestEnd ➔ onEnd
     ├── TTY Progress  ➜ ProgressPrinter
-    ├── Attachments   ➜ attachmentManager ➜ shared manager (zen-cli)
+    ├── Attachments   ➜ attachmentManager ➜ shared manager (zen-runtime)
     ├── Git Metadata  ➜ gitUtils
     └── History       ➜ HistoryStore (SQLite local / RemoteHistoryStore Zen Server)
             │

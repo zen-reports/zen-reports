@@ -2,13 +2,11 @@ import { afterAll, expect, test, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { SqliteHistoryStore } from '../src/history/SqliteHistoryStore';
-import {
-  deriveProjectName,
-  loadZenConfig,
-  resolveConfig,
-  resolveRunNumber,
-} from '../src/configResolver';
+import { SqliteHistoryStore } from '../src/history/sqlite/SqliteHistoryStore.js';
+import { loadZenConfig } from '../src/config/loadZenConfig.js';
+import { deriveProjectName } from '../src/config/projectName.js';
+import { resolveConfig } from '../src/config/resolveConfig.js';
+import { resolveRunNumber } from '../src/config/runNumber.js';
 import type { ResultSummary, TestCase } from '@zen-reports/zen-core';
 
 const tempDirs: string[] = [];

@@ -1,5 +1,5 @@
 /**
- * Unit tests for the shared attachment manager in zen-cli.
+ * Unit tests for the shared attachment manager in zen-runtime.
  *
  * Covers the runner-agnostic normalization used by the Playwright and
  * Vitest reporters: file copying into `./attachments`, extension

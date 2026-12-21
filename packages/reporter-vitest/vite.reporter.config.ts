@@ -22,8 +22,7 @@ export default defineConfig({
         'vitest',
         '@duckdb/node-api',
         '@zen-reports/zen-core',
-        '@zen-reports/zen-cli',
-        'picocolors',
+        '@zen-reports/zen-runtime',
       ],
       output: {
         exports: 'named',

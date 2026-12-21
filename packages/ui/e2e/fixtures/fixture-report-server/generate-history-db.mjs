@@ -7,7 +7,7 @@
  *
  * Run from anywhere with: `node packages/ui/e2e/fixtures/fixture-report-server/generate-history-db.mjs`
  *
- * Requires a built `@zen-reports/zen-cli` (run `npm run build` from the repo
+ * Requires a built `@zen-reports/zen-runtime` (run `npm run build` from the repo
  * root first, since the script imports the package's `dist/` output).
  * @returns {Promise<void>} No return value; rewrites the fixture files in place.
  */
@@ -15,7 +15,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const { SqliteHistoryStore } = await import('@zen-reports/zen-cli');
+const { SqliteHistoryStore } = await import('@zen-reports/zen-runtime');
 
 const fixtureDir = dirname(fileURLToPath(import.meta.url));
 const dbPath = resolve(fixtureDir, 'history.db');

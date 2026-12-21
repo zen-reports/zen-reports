@@ -9,8 +9,8 @@ import type {
   ResultSummary,
   TestCase,
 } from '@zen-reports/zen-core';
-import { RemoteHistoryStore } from '../src/history/RemoteHistoryStore.js';
-import { SqliteHistoryStore } from '../src/history/SqliteHistoryStore.js';
+import { RemoteHistoryStore } from '@zen-reports/zen-runtime';
+import { SqliteHistoryStore } from '@zen-reports/zen-runtime';
 import {
   buildFilesSummarySql,
   buildTestsSummarySql,

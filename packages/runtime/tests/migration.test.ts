@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { migrateJsonlToSqlite } from '../src/history/migration';
-import { SqliteHistoryStore } from '../src/history/SqliteHistoryStore';
+import { SqliteHistoryStore } from '../src/history/sqlite/SqliteHistoryStore.js';
 
 const tempDirs: string[] = [];
 

@@ -2,7 +2,7 @@ import { afterAll, expect, test } from 'vitest';
 import * as os from 'node:os';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { SqliteHistoryStore } from '../src/history/SqliteHistoryStore';
+import { SqliteHistoryStore } from '../src/history/sqlite/SqliteHistoryStore.js';
 import type { ResultSummary, TestCase } from '@zen-reports/zen-core';
 
 const tempDirs: string[] = [];

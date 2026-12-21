@@ -15,7 +15,7 @@ const mockRemoteStore = {
   close: vi.fn(),
 };
 
-vi.mock('../src/history/SqliteHistoryStore.js', () => ({
+vi.mock('../src/history/sqlite/SqliteHistoryStore.js', () => ({
   SqliteHistoryStore: vi.fn(function () {
     return mockSqliteStore;
   }),

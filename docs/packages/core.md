@@ -1,6 +1,6 @@
 # `@zen-reports/zen-core` — Shared Types & Utilities
 
-> Package: `packages/core` · Deps: none · Consumed by: `zen-ui`, `zen-cli`, `zen-reporter-playwright`, `zen-reporter-vitest` (and standalone `zen-server`)
+> Package: `packages/core` · Deps: none · Consumed by: `zen-runtime`, `zen-ui`, `zen-cli`, `zen-reporter-playwright`, `zen-reporter-vitest` (and standalone `zen-server`)
 
 The foundation package of the monorepo. It contains **no runtime framework
 code** — only shared domain types, schemas, and pure utility functions that
@@ -72,5 +72,5 @@ npm run build -w @zen-reports/zen-core   # tsc (ESM + .d.ts) + vite (CJS bundle)
 
 All other packages import it as `@zen-reports/zen-core` (workspace-resolved).
 Because it is the single source of truth for report and history schemas, any
-schema change starts here and ripples to `zen-ui`, `zen-cli`, `zen-reporter-playwright`,
+schema change starts here and ripples to `zen-runtime`, `zen-ui`, `zen-cli`, `zen-reporter-playwright`,
 `zen-reporter-vitest`, and the standalone `zen-server` repository.

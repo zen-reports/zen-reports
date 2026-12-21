@@ -7,6 +7,7 @@ This document describes the test coverage setup and commands for running coverag
 | Package                                     | Runner              | Coverage Provider                | Output Directory                         |
 | :------------------------------------------ | :------------------ | :------------------------------- | :--------------------------------------- |
 | `@zen-reports/zen-core`                     | Vitest              | `@vitest/coverage-v8`            | `packages/core/coverage/`                |
+| `@zen-reports/zen-runtime`                  | Vitest              | `@vitest/coverage-v8`            | `packages/runtime/coverage/`             |
 | `@zen-reports/zen-cli`                      | Vitest              | `@vitest/coverage-v8`            | `packages/cli/coverage/`                 |
 | `@zen-reports/zen-ui` (unit)                | Vitest (`jsdom`)    | `@vitest/coverage-v8`            | `packages/ui/coverage/`                  |
 | `@zen-reports/zen-ui` (E2E)                 | Playwright          | `monocart-coverage-reports` (V8) | `packages/ui/coverage-e2e/`              |
@@ -26,7 +27,7 @@ All coverage scripts are defined in the root `package.json`:
 npm run test:coverage
 ```
 
-Runs `test:core:coverage`, `test:cli:coverage`, and `test:ui:coverage` in parallel, followed by `test:vt:coverage`.
+Runs `test:core:coverage`, `test:runtime:coverage`, `test:cli:coverage`, and `test:ui:coverage` in parallel, followed by `test:vt:coverage`.
 
 ### Per-Package Commands
 
@@ -37,6 +38,14 @@ Runs `test:core:coverage`, `test:cli:coverage`, and `test:ui:coverage` in parall
   ```
 
   Outputs to `packages/core/coverage/`.
+
+- **`@zen-reports/zen-runtime`**
+
+  ```bash
+  npm run test:runtime:coverage
+  ```
+
+  Outputs to `packages/runtime/coverage/`.
 
 - **`@zen-reports/zen-cli`**
 
@@ -90,6 +99,6 @@ Runs `test:core:coverage`, `test:cli:coverage`, and `test:ui:coverage` in parall
 
 ## Configuration Files
 
-- **Vitest**: `packages/core/vitest.config.ts`, `packages/cli/vitest.config.ts`, `packages/ui/vitest.config.ts`, `packages/reporter-vitest/vitest.config.ts`
+- **Vitest**: `packages/core/vitest.config.ts`, `packages/runtime/vitest.config.ts`, `packages/cli/vitest.config.ts`, `packages/ui/vitest.config.ts`, `packages/reporter-vitest/vitest.config.ts`
 - **UI E2E & Merge**: `packages/ui/e2e/coverage-config.ts`, `packages/ui/e2e/coverage-fixture.ts`, `packages/ui/e2e/global-teardown.ts`, `packages/ui/scripts/merge-coverage.mjs`
 - **ESLint Ignores**: `**/coverage/**`, `**/coverage-e2e/**`, and `**/coverage-combined/**` are ignored in `eslint.config.mjs`.

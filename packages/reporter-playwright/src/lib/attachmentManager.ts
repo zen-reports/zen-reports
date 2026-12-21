@@ -1,7 +1,7 @@
 import {
   processAttachments as processSharedAttachments,
   type RawAttachment,
-} from '@zen-reports/zen-cli';
+} from '@zen-reports/zen-runtime';
 import type { TestCase as TestCaseModel } from '@zen-reports/zen-core';
 
 /**

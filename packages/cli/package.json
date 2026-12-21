@@ -2,7 +2,7 @@
   "name": "@zen-reports/zen-cli",
   "version": "1.0.0-beta.0",
   "type": "module",
-  "description": "Interactive terminal dashboard, CLI utilities, and history engine for Zen Reports",
+  "description": "Interactive terminal dashboard and CLI commands (zr, zen-reporter) for Zen Reports",
   "bin": {
     "zen-reporter": "bin/zen-reporter.js",
     "zr": "bin/zen-reporter.js"
@@ -33,13 +33,12 @@
   "scripts": {
     "build:cli": "vite build --config vite.cli.config.ts && tsc -p tsconfig.lib.json",
     "build": "mkdir -p dist && npm run build:cli",
-    "prepare": "npm run build:cli",
     "test": "vitest run"
   },
   "dependencies": {
     "@clack/prompts": "^1.9.0",
     "@zen-reports/zen-core": "^1.0.0-beta.0",
-    "jiti": "^2.7.0",
+    "@zen-reports/zen-runtime": "^1.0.0-beta.0",
     "picocolors": "^1.1.1"
   },
   "peerDependencies": {

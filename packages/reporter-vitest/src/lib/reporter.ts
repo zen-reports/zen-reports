@@ -15,7 +15,7 @@ import {
   updateReportHtmlFiles,
   writeRunHistory,
   type RawAttachment,
-} from '@zen-reports/zen-cli';
+} from '@zen-reports/zen-runtime';
 import type {
   Annotation,
   HistoryConfig,

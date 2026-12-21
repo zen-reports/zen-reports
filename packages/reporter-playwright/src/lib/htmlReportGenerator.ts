@@ -7,11 +7,9 @@ import {
   getShowReportCommand as sharedGetShowReportCommand,
   maybeOpenReport as sharedMaybeOpenReport,
   pruneReportDataForSummary,
-} from '@zen-reports/zen-cli';
+} from '@zen-reports/zen-runtime';
 import { buildTerminalFooterHints } from '@zen-reports/zen-core';
 import type { ReportData, ResultSummary } from '@zen-reports/zen-core';
-
-export { updateReportHtmlFiles } from '@zen-reports/zen-cli';
 
 /**
  * Configuration options needed for HTML report generation.

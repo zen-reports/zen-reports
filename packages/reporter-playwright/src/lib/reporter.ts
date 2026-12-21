@@ -18,7 +18,7 @@ import {
   resolveConfig,
   writeRunHistory,
   type ReporterConfig,
-} from '@zen-reports/zen-cli';
+} from '@zen-reports/zen-runtime';
 import { processAttachments } from './attachmentManager';
 import {
   convertPlaywrightSteps,
@@ -700,14 +700,6 @@ export function formatFatalConfigOutput(configWarnings: string[], configErrors: 
   return lines.join('\n');
 }
 
-export { getShowReportCommand, updateReportHtmlFiles } from './htmlReportGenerator';
-export { SqliteHistoryStore, RemoteHistoryStore, migrateJsonlToSqlite } from '@zen-reports/zen-cli';
-export type {
-  CleanHistoryOptions,
-  CleanHistoryResult,
-  ConflictingRunDetail,
-  MigrationOptions,
-  MigrationResult,
-} from '@zen-reports/zen-cli';
+export { getShowReportCommand } from './htmlReportGenerator';
 export type { DisabledHistoryConfig, HistoryConfig, LocalHistoryConfig, RemoteHistoryConfig };
 export default ZenReporter;

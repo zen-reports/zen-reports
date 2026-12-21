@@ -1,10 +1,11 @@
 import react from '@vitejs/plugin-react';
-import { existsSync, readFileSync } from 'fs';
-import { dirname, resolve } from 'path';
+import { existsSync, readFileSync, statSync } from 'fs';
+import { dirname, resolve, sep } from 'path';
 import { fileURLToPath } from 'url';
 import { defineConfig, type Plugin } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 import license from 'rollup-plugin-license';
+import { isPathContained } from '@zen-reports/zen-core';
 import type { TestCase, TestSuite } from '@zen-reports/zen-core';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -29,8 +30,12 @@ const serveReportAssets: Plugin = {
     server.middlewares.use('/api/runs', async (req, res, next) => {
       if (!req.url || req.method !== 'GET') return next();
 
+      // Parse once so query strings (e.g. /?projectId=foo) are honored on the
+      // collection route instead of being mistaken for a run id.
+      const url = new URL(req.url, 'http://localhost');
+
       try {
-        const { SqliteHistoryStore } = await import('@zen-reports/zen-cli');
+        const { SqliteHistoryStore } = await import('@zen-reports/zen-runtime');
         const dbPath = resolve(REPORT_DIR, 'history.db');
         if (!existsSync(dbPath)) {
           res.statusCode = 404;
@@ -40,43 +45,45 @@ const serveReportAssets: Plugin = {
         }
 
         const store = new SqliteHistoryStore({ dbPath, autoMigrate: false });
+        try {
+          // Route: /api/runs (empty or "/")
+          if (url.pathname === '' || url.pathname === '/') {
+            const searchParams = url.searchParams;
+            const parsedWindowSize = Number.parseInt(searchParams.get('windowSize') || '', 10);
+            const windowSize =
+              Number.isFinite(parsedWindowSize) && parsedWindowSize > 0
+                ? parsedWindowSize
+                : undefined;
+            const history = await store.getHistoryData(windowSize, {
+              projectId: searchParams.get('projectId') || undefined,
+              executionEnvironment: searchParams.get('executionEnvironment') || undefined,
+              testEnvironment: searchParams.get('testEnvironment') || undefined,
+            });
+            res.statusCode = 200;
+            res.setHeader('content-type', 'application/json; charset=utf-8');
+            // Full filtered HistoryData; `runs` stays a top-level field for existing callers.
+            res.end(JSON.stringify(history));
+            return;
+          }
 
-        // Route: /api/runs (empty or "/")
-        if (req.url === '' || req.url === '/') {
-          const searchParams = new URL(req.url, 'http://localhost').searchParams;
-          const parsedWindowSize = Number.parseInt(searchParams.get('windowSize') || '', 10);
-          const windowSize =
-            Number.isFinite(parsedWindowSize) && parsedWindowSize > 0
-              ? parsedWindowSize
-              : undefined;
-          const history = await store.getHistoryData(windowSize, {
-            projectId: searchParams.get('projectId') || undefined,
-            executionEnvironment: searchParams.get('executionEnvironment') || undefined,
-            testEnvironment: searchParams.get('testEnvironment') || undefined,
-          });
+          // Route: /api/runs/:runId
+          const runId = decodeURIComponent(url.pathname.replace(/^\//, ''));
+          const runReport = await store.getRunReport(runId);
+
+          if (!runReport) {
+            res.statusCode = 404;
+            res.setHeader('content-type', 'application/json; charset=utf-8');
+            res.end(JSON.stringify({ error: `Run "${runId}" not found` }));
+            return;
+          }
+
           res.statusCode = 200;
           res.setHeader('content-type', 'application/json; charset=utf-8');
-          // Full filtered HistoryData; `runs` stays a top-level field for existing callers.
-          res.end(JSON.stringify(history));
+          res.end(JSON.stringify(runReport));
+        } finally {
+          // Always release the SQLite handle, even when a query throws.
           await store.close();
-          return;
         }
-
-        // Route: /api/runs/:runId
-        const runId = decodeURIComponent(req.url.replace(/^\//, ''));
-        const runReport = await store.getRunReport(runId);
-        await store.close();
-
-        if (!runReport) {
-          res.statusCode = 404;
-          res.setHeader('content-type', 'application/json; charset=utf-8');
-          res.end(JSON.stringify({ error: `Run "${runId}" not found` }));
-          return;
-        }
-
-        res.statusCode = 200;
-        res.setHeader('content-type', 'application/json; charset=utf-8');
-        res.end(JSON.stringify(runReport));
       } catch (err) {
         res.statusCode = 500;
         res.setHeader('content-type', 'application/json; charset=utf-8');
@@ -88,7 +95,7 @@ const serveReportAssets: Plugin = {
       if (!req.url || req.method !== 'GET') return next();
 
       try {
-        const { SqliteHistoryStore } = await import('@zen-reports/zen-cli');
+        const { SqliteHistoryStore } = await import('@zen-reports/zen-runtime');
         const dbPath = resolve(REPORT_DIR, 'history.db');
         if (!existsSync(dbPath)) {
           res.statusCode = 404;
@@ -102,8 +109,13 @@ const serveReportAssets: Plugin = {
         const runId = decodeURIComponent(parts[0] || '');
         const testId = decodeURIComponent(parts.slice(1).join('/'));
 
-        const runReport = await store.getRunReport(runId);
-        await store.close();
+        let runReport: Awaited<ReturnType<typeof store.getRunReport>>;
+        try {
+          runReport = await store.getRunReport(runId);
+        } finally {
+          // Always release the SQLite handle, even when the query throws.
+          await store.close();
+        }
 
         if (!runReport) {
           res.statusCode = 404;
@@ -160,7 +172,7 @@ const serveReportAssets: Plugin = {
     // lives in the project directory (parent of REPORT_DIR).
     server.middlewares.use('/zen-config.json', async (_req, res, next) => {
       try {
-        const { loadZenConfig } = await import('@zen-reports/zen-cli');
+        const { loadZenConfig } = await import('@zen-reports/zen-runtime');
         const projectDir = dirname(REPORT_DIR);
         const config = loadZenConfig(projectDir, projectDir);
         if (!config) return next();
@@ -192,9 +204,28 @@ const serveReportAssets: Plugin = {
 
     server.middlewares.use('/attachments', (req, res, next) => {
       if (!req.url) return next();
-      const filename = req.url.replace(/^\//, '');
-      const file = resolve(REPORT_DIR, 'attachments', filename);
-      if (!existsSync(file)) return next();
+      const attachmentsDir = resolve(REPORT_DIR, 'attachments');
+      // Strip the query string and decode percent-escapes (e.g. %20 in file names).
+      const rawFilename = req.url.replace(/^\//, '').split('?')[0];
+      let filename: string;
+      try {
+        filename = decodeURIComponent(rawFilename);
+      } catch {
+        res.statusCode = 400;
+        res.end('Bad request');
+        return;
+      }
+      const file = resolve(attachmentsDir, filename);
+      // Reject traversal or absolute paths that escape the attachments directory
+      // (req.url is attacker-controlled on a shared dev server).
+      if (!isPathContained(file, attachmentsDir, sep)) {
+        res.statusCode = 404;
+        res.end('Not found');
+        return;
+      }
+      // Serve regular files only: directories and missing paths fall through.
+      const stats = statSync(file, { throwIfNoEntry: false });
+      if (!stats?.isFile()) return next();
       res.statusCode = 200;
       res.end(readFileSync(file));
     });

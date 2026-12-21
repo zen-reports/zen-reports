@@ -1,0 +1,43 @@
+{
+  "name": "@zen-reports/zen-runtime",
+  "version": "1.0.0-beta.0",
+  "type": "module",
+  "description": "Runner-agnostic Node runtime for Zen Reports: config resolution, run history persistence, and report launching",
+  "main": "dist/index.cjs",
+  "module": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "author": {
+    "name": "Arpan Patelia",
+    "email": "arpan.is@gmail.com"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": "^24.0.0 || ^26.0.0"
+  },
+  "scripts": {
+    "build:runtime": "vite build --config vite.runtime.config.ts && tsc -p tsconfig.lib.json",
+    "build": "mkdir -p dist && npm run build:runtime",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@zen-reports/zen-core": "^1.0.0-beta.0",
+    "jiti": "^2.7.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

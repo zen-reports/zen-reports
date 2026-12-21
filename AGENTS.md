@@ -22,11 +22,12 @@
 
 ## Test Execution Invariants
 
-1. **Framework Standard**: Playwright tests live in `@zen-reports/zen-reporter-playwright` (`npm run test:pw` / `npx playwright test`), in the UI dashboard browser e2e suite `packages/ui/e2e` (`npm run test:ui:e2e` / `npx playwright test`), and Vitest unit tests live in per-package `tests/` directories: `@zen-reports/zen-core` (`npm run test:core`), `@zen-reports/zen-cli` (`npm run test:cli`), `@zen-reports/zen-ui` (`npm run test:ui`), and `@zen-reports/zen-reporter-vitest` (`npm run test:vt`). Do not invoke or attempt to configure other test runners such as `jest`.
+1. **Framework Standard**: Playwright tests live in `@zen-reports/zen-reporter-playwright` (`npm run test:pw` / `npx playwright test`), in the UI dashboard browser e2e suite `packages/ui/e2e` (`npm run test:ui:e2e` / `npx playwright test`), and Vitest unit tests live in per-package `tests/` directories: `@zen-reports/zen-core` (`npm run test:core`), `@zen-reports/zen-runtime` (`npm run test:runtime`), `@zen-reports/zen-cli` (`npm run test:cli`), `@zen-reports/zen-ui` (`npm run test:ui`), and `@zen-reports/zen-reporter-vitest` (`npm run test:vt`). Do not invoke or attempt to configure other test runners such as `jest`.
 2. **Targeted Test Execution Only When Relevant**: When authoring or modifying code/tests, execute only the directly relevant spec or targeted test cases rather than the entire test suite. Run:
    - Playwright spec file: `npx playwright test <path/to/spec-file.spec.ts>`
    - Playwright targeted tests: `npx playwright test -g "<pattern-or-tag>"`
    - Core Vitest test file: `npm exec -w @zen-reports/zen-core -- vitest run <path/to/test-file.test.ts>`
+   - Runtime Vitest test file: `npm exec -w @zen-reports/zen-runtime -- vitest run <path/to/test-file.test.ts>`
    - CLI Vitest test file: `npm exec -w @zen-reports/zen-cli -- vitest run <path/to/test-file.test.ts>`
    - Reporter Vitest test file: `npm exec -w @zen-reports/zen-reporter-vitest -- vitest run <path/to/test-file.test.ts>`
    - UI Vitest test file: `npm exec -w @zen-reports/zen-ui -- vitest run <path/to/test-file.test.tsx>`

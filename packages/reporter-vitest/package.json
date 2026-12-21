@@ -31,19 +31,22 @@
     "build": "mkdir -p dist && npm run build:template && npm run build:reporter"
   },
   "dependencies": {
-    "@zen-reports/zen-cli": "^1.0.0-beta.0",
     "@zen-reports/zen-core": "^1.0.0-beta.0",
-    "picocolors": "^1.1.1"
+    "@zen-reports/zen-runtime": "^1.0.0-beta.0"
   },
   "peerDependencies": {
     "@duckdb/node-api": ">=2.0.1-r.1",
-    "vitest": ">=3.0.0"
+    "vitest": ">=3.0.0",
+    "@zen-reports/zen-cli": "^1.0.0-beta.0"
   },
   "peerDependenciesMeta": {
     "vitest": {
       "optional": true
     },
     "@duckdb/node-api": {
+      "optional": true
+    },
+    "@zen-reports/zen-cli": {
       "optional": true
     }
   },

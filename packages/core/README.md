@@ -6,7 +6,8 @@ The foundation package of the Zen Reports monorepo. It provides the single sourc
 
 `@zen-reports/zen-core` contains **no runtime framework code**. It is designed as a lightweight, high-performance library that provides the data models and logic common to:
 
-- `@zen-reports/zen-cli` (CLI dashboard and history engine)
+- `@zen-reports/zen-runtime` (config resolution and history engine)
+- `@zen-reports/zen-cli` (CLI dashboard and viewer)
 - `@zen-reports/zen-ui` (React report dashboard)
 - `@zen-reports/zen-reporter-playwright` (Playwright reporter adapter)
 - `@zen-reports/zen-reporter-vitest` (Vitest reporter adapter)

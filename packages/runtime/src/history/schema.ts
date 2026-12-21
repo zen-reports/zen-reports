@@ -89,15 +89,21 @@ CREATE TABLE IF NOT EXISTS history_attachments (
 );
 `;
 
-export const CREATE_INDEXES_SQL = `
-CREATE INDEX IF NOT EXISTS idx_history_runs_started ON history_runs(started_at DESC);
-CREATE INDEX IF NOT EXISTS idx_history_tests_run_id ON history_test_cases(run_id);
-CREATE INDEX IF NOT EXISTS idx_history_tests_title_status ON history_test_cases(title, status);
-CREATE INDEX IF NOT EXISTS idx_history_tests_file ON history_test_cases(file);
-CREATE INDEX IF NOT EXISTS idx_hist_att_run_id ON history_attachments(run_id);
-CREATE INDEX IF NOT EXISTS idx_hist_att_file_title ON history_attachments(test_file, test_title);
-CREATE INDEX IF NOT EXISTS idx_hist_att_test_project ON history_attachments(test_file, test_title, project);
-`;
+/**
+ * Individual analytics index statements. Each is executed independently during
+ * schema migration so one failing index cannot silently abort the remaining creations.
+ */
+export const CREATE_INDEXES_STATEMENTS = [
+  'CREATE INDEX IF NOT EXISTS idx_history_runs_started ON history_runs(started_at DESC);',
+  'CREATE INDEX IF NOT EXISTS idx_history_tests_run_id ON history_test_cases(run_id);',
+  'CREATE INDEX IF NOT EXISTS idx_history_tests_title_status ON history_test_cases(title, status);',
+  'CREATE INDEX IF NOT EXISTS idx_history_tests_file ON history_test_cases(file);',
+  'CREATE INDEX IF NOT EXISTS idx_hist_att_run_id ON history_attachments(run_id);',
+  'CREATE INDEX IF NOT EXISTS idx_hist_att_file_title ON history_attachments(test_file, test_title);',
+  'CREATE INDEX IF NOT EXISTS idx_hist_att_test_project ON history_attachments(test_file, test_title, project);',
+];
+
+export const CREATE_INDEXES_SQL = `${CREATE_INDEXES_STATEMENTS.join('\n')}`;
 
 export const CREATE_HISTORY_VIEW_SQL = `
 CREATE VIEW IF NOT EXISTS history_view AS

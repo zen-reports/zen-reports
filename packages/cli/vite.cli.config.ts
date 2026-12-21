@@ -23,10 +23,9 @@ export default defineConfig({
         'os',
         'stream',
         'util',
-        'jiti',
-        'http',
         '@duckdb/node-api',
         '@zen-reports/zen-core',
+        '@zen-reports/zen-runtime',
       ],
       output: {
         exports: 'named',

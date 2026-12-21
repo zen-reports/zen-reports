@@ -26,7 +26,7 @@ export default defineConfig({
         '@playwright/test',
         '@playwright/test/reporter',
         '@zen-reports/zen-core',
-        '@zen-reports/zen-cli',
+        '@zen-reports/zen-runtime',
       ],
       output: {
         exports: 'named',

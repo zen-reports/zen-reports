@@ -1321,7 +1321,7 @@ test.describe('Local DuckDB --project Scoping', () => {
   test('scopes RUNS_SQL and buildFilesSummarySql by project_id in SQLite mode', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'zen-duckdb-project-'));
     try {
-      const { SqliteHistoryStore } = await import('../src/history/SqliteHistoryStore.js');
+      const { SqliteHistoryStore } = await import('@zen-reports/zen-runtime');
       const dbPath = join(dir, 'history.db');
       const store = new SqliteHistoryStore({ dbPath, autoMigrate: false });
       await store.init();

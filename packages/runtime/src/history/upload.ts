@@ -1,7 +1,7 @@
 import type { RemoteHistoryConfig, TestCase } from '@zen-reports/zen-core';
 import { normalizeRunner } from '../runHistory.js';
 import { RemoteHistoryStore } from './RemoteHistoryStore.js';
-import { SqliteHistoryStore } from './SqliteHistoryStore.js';
+import { SqliteHistoryStore } from './sqlite/SqliteHistoryStore.js';
 
 export interface UploadLocalRunsOptions {
   dbPath: string;

@@ -2,11 +2,11 @@
  * Unit tests for ZenVitestReporter configuration resolution.
  *
  * These are passing unit tests (no failing fixtures): they verify that the
- * Vitest reporter resolves options with the shared `zen-cli` config engine,
+ * Vitest reporter resolves options with the shared `zen-runtime` config engine,
  * honoring inline options over a discovered `zen.config.ts` and probing
  * monotonic run numbers.
  */
-import { resolveConfig } from '@zen-reports/zen-cli';
+import { resolveConfig } from '@zen-reports/zen-runtime';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { DatabaseSync } from 'node:sqlite';
 import * as path from 'path';

@@ -74,6 +74,7 @@ export default defineConfig([
     files: [
       'packages/core/tests/**/*.{js,ts,tsx}',
       'packages/cli/tests/**/*.{js,ts,tsx}',
+      'packages/runtime/tests/**/*.{js,ts,tsx}',
       'packages/ui/tests/**/*.{js,ts,tsx}',
       'packages/reporter-vitest/tests/**/*.{js,ts,tsx}',
     ],

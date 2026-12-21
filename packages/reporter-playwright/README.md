@@ -1,6 +1,6 @@
 # @zen-reports/zen-reporter-playwright
 
-The official Playwright reporter adapter for Zen Reports. It integrates into Playwright as a custom reporter, processes test execution data, persists run history via `@zen-reports/zen-cli`, and generates self-contained HTML report bundles.
+The official Playwright reporter adapter for Zen Reports. It integrates into Playwright as a custom reporter, processes test execution data, persists run history via `@zen-reports/zen-runtime`, and generates self-contained HTML report bundles.
 
 ## Installation
 

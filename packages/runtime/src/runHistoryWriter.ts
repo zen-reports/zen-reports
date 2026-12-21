@@ -1,8 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { SqliteHistoryStore } from './history/SqliteHistoryStore';
-import { RemoteHistoryStore } from './history/RemoteHistoryStore';
-import { buildRunId, deriveProjectId } from './runHistory';
+import { SqliteHistoryStore } from './history/sqlite/SqliteHistoryStore.js';
+import { RemoteHistoryStore } from './history/RemoteHistoryStore.js';
+import { buildRunId, deriveProjectId } from './runHistory.js';
 import { formatZenMessage } from '@zen-reports/zen-core';
 import type { HistoryConfig, ResultSummary, TestCase } from '@zen-reports/zen-core';
 

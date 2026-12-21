@@ -6,9 +6,15 @@ import { fileURLToPath } from 'url';
 import { detectPackageManager } from './packageManager.js';
 
 /**
- * Finds the absolute path to `bin/zen-reporter.js` by checking @zen-reports/zen-cli and parent directories.
+ * Finds the absolute path to `bin/zen-reporter.js` by resolving the
+ * `@zen-reports/zen-cli` package.
  *
- * @returns Absolute path to `bin/zen-reporter.js`, or `null` if not found.
+ * `@zen-reports/zen-cli` is an optional peer dependency of the reporter packages:
+ * report auto-open (`zr show`) and history refresh require it. When the CLI is
+ * not installed, resolution fails and callers degrade gracefully (e.g.
+ * `maybeOpenReport` returns false) instead of walking the directory tree.
+ *
+ * @returns Absolute path to `bin/zen-reporter.js`, or `null` when the CLI is not installed.
  */
 export function findBinPath(): string | null {
   // In CJS eval contexts (`node -e`), `__filename` is the placeholder
@@ -19,7 +25,7 @@ export function findBinPath(): string | null {
       : undefined;
   const moduleFile = cjsFileName ?? fileURLToPath(import.meta.url);
 
-  // 1. Resolve through @zen-reports/zen-cli package resolution
+  // Resolve the bin through @zen-reports/zen-cli package resolution.
   try {
     const req = createRequire(moduleFile);
     const cliPkgJson = req.resolve('@zen-reports/zen-cli/package.json');
@@ -28,21 +34,7 @@ export function findBinPath(): string | null {
       return binPath;
     }
   } catch {
-    /* fallback to directory walking */
-  }
-
-  // 2. Fallback: check current and parent directories
-  let dir = path.dirname(moduleFile);
-  for (let i = 0; i < 4; i++) {
-    const candidate = path.join(dir, 'bin', 'zen-reporter.js');
-    if (fs.existsSync(candidate)) {
-      return candidate;
-    }
-
-    const parent = path.dirname(dir);
-    if (parent === dir) break;
-
-    dir = parent;
+    /* CLI not installed — auto-open and history refresh are unavailable */
   }
 
   return null;

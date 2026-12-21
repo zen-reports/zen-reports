@@ -1,4 +1,4 @@
-import { SqliteHistoryStore } from './SqliteHistoryStore';
+import { SqliteHistoryStore } from './sqlite/SqliteHistoryStore.js';
 
 export interface MigrationOptions {
   /** Directory containing existing .jsonl run files (e.g. `<outputDir>/runs`) */
@@ -32,7 +32,8 @@ export async function migrateJsonlToSqlite(options: MigrationOptions): Promise<M
   await store.init();
 
   try {
-    return await store.migrateFromRunsDir(options.runsDir, Boolean(options.deleteSourceFiles));
+    // migrateFromRunsDir is synchronous; no await needed.
+    return store.migrateFromRunsDir(options.runsDir, Boolean(options.deleteSourceFiles));
   } finally {
     await store.close();
   }

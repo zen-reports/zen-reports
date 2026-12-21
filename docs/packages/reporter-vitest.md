@@ -63,7 +63,7 @@ Terminal output matches the Playwright reporter: a live progress ticker (`consol
 
 ## Test Artifacts & Attachments
 
-Tests can attach files or inline data (e.g. screenshots, error-context documents) via Vitest's test-artifact API (`recordArtifact` and `context.attach`). The reporter reads recorded artifacts through the reporter hook's `artifacts()` getter, normalizes their attachments with the shared attachment manager from `@zen-reports/zen-cli`, and attaches them to the failed (or passing) test case:
+Tests can attach files or inline data (e.g. screenshots, error-context documents) via Vitest's test-artifact API (`recordArtifact` and `context.attach`). The reporter reads recorded artifacts through the reporter hook's `artifacts()` getter, normalizes their attachments with the shared attachment manager from `@zen-reports/zen-runtime`, and attaches them to the failed (or passing) test case:
 
 - **Local files** are copied into `<outputDir>/attachments/` under sanitized, test-scoped file names, so archived reports stay self-contained.
 

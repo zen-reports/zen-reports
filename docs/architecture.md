@@ -8,6 +8,7 @@ zen-reports/
 ├── package.json               # Monorepo root (npm workspaces: packages/*)
 ├── packages/
 │   ├── core/                  # @zen-reports/zen-core                 → see [core](packages/core.md)
+│   ├── runtime/               # @zen-reports/zen-runtime              → see [runtime](packages/runtime.md)
 │   ├── cli/                   # @zen-reports/zen-cli                  → see [cli](packages/cli.md)
 │   ├── ui/                    # @zen-reports/zen-ui                   → see [ui](packages/ui.md)
 │   ├── reporter-playwright/   # @zen-reports/zen-reporter-playwright  → see [reporter](packages/reporter-playwright.md)
@@ -22,21 +23,26 @@ zen-reports/
 ```mermaid
 flowchart TD
     CORE["@zen-reports/zen-core<br/>types, schemas & shared utilities"]
-    CLI["@zen-reports/zen-cli<br/>CLI (zr), history engine & viewer"]
+    RUNTIME["@zen-reports/zen-runtime<br/>config resolution, history engine & report launching"]
+    CLI["@zen-reports/zen-cli<br/>CLI (zr) interactive commands & viewer"]
     UI["@zen-reports/zen-ui<br/>React dashboard (report viewer)"]
     REP["@zen-reports/zen-reporter-playwright<br/>Playwright reporter adapter"]
     RVP["@zen-reports/zen-reporter-vitest<br/>Vitest reporter adapter"]
     SRV["@zen-reports/zen-server<br/>Hono ingestion API for team hosting"]
 
-    CLI -->|depends on| CORE
+    RUNTIME -->|depends on| CORE
+    CLI -->|depends on| RUNTIME
     UI -->|depends on| CORE
+    UI -. devDependency (dev-server history API) .-> RUNTIME
     REP -->|depends on| CORE
-    REP -->|depends on| CLI
+    REP -->|depends on| RUNTIME
     RVP -->|depends on| CORE
-    RVP -->|depends on| CLI
+    RVP -->|depends on| RUNTIME
     SRV -->|depends on| CORE
     REP -. devDependency (build-time template) .-> UI
     RVP -. devDependency (build-time template) .-> UI
+    REP -. optional peer (report auto-open) .-> CLI
+    RVP -. optional peer (report auto-open) .-> CLI
 ```
 
 ### About zen-server
@@ -44,24 +50,28 @@ flowchart TD
 [`zen-server`](https://github.com/zen-reports/zen-server) is maintained as a separate standalone repository at [GitHub](https://github.com/zen-reports/zen-server).
 
 > **Important — License Distinction**:
-> While `zen-reports` (including `@zen-reports/zen-core`, `@zen-reports/zen-cli`, `@zen-reports/zen-ui`, and `@zen-reports/zen-reporter-playwright`) is licensed under the permissive **MIT License**, `zen-server` is licensed under the restrictive **Functional Source License, Version 1.1, MIT Future License ([FSL-1.1-MIT](https://github.com/zen-reports/zen-server/blob/main/LICENSE))**.
+> While `zen-reports` (including `@zen-reports/zen-core`, `@zen-reports/zen-runtime`, `@zen-reports/zen-cli`, `@zen-reports/zen-ui`, and `@zen-reports/zen-reporter-playwright`) is licensed under the permissive **MIT License**, `zen-server` is licensed under the restrictive **Functional Source License, Version 1.1, MIT Future License ([FSL-1.1-MIT](https://github.com/zen-reports/zen-server/blob/main/LICENSE))**.
 > Under FSL-1.1-MIT, use of `zen-server` for competing commercial products or services is prohibited until the change date (2 years after publication), after which it converts to MIT. Internal use, non-commercial education, and non-commercial research are permitted.
 
 ### Package Overview
 
-| Package                                | Role                                                                                                                                | Depends on                                                      | Built with     |
-| :------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------- | :------------- |
-| `@zen-reports/zen-core`                | Shared domain types, report/history schemas, and pure utility functions (CSV export, formatting, stats, theming, highlighting)      | —                                                               | `tsc` + `vite` |
-| `@zen-reports/zen-cli`                 | CLI commands (`zr`, `zen-reporter`), history querying & persistence (SQLite/DuckDB), report serving, and system diagnostics         | `zen-core`                                                      | `vite` + `tsc` |
-| `@zen-reports/zen-ui`                  | Interactive HTML report dashboard; single-file Vite/React bundle with all UI tabs                                                   | `zen-core`                                                      | `vite`         |
-| `@zen-reports/zen-reporter-playwright` | Playwright reporter lifecycle, report bundle generation, and test execution data processing                                         | `zen-core`, `zen-cli` (runtime); `zen-ui` (build-time template) | `vite` + `tsc` |
-| `@zen-reports/zen-reporter-vitest`     | Vitest reporter lifecycle, report bundle generation, and test execution data processing (full parity with the shared config engine) | `zen-core`, `zen-cli` (runtime); `zen-ui` (build-time template) | `vite` + `tsc` |
+| Package                                | Role                                                                                                                                          | Depends on                                                          | Built with     |
+| :------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------ | :------------- |
+| `@zen-reports/zen-core`                | Shared domain types, report/history schemas, and pure utility functions (CSV export, formatting, stats, theming, highlighting)                | —                                                                   | `tsc` + `vite` |
+| `@zen-reports/zen-runtime`             | Runner-agnostic Node runtime: config resolution, run-history persistence & querying (SQLite/remote), report launching, and system diagnostics | `zen-core`                                                          | `vite` + `tsc` |
+| `@zen-reports/zen-cli`                 | Interactive CLI commands (`zr`, `zen-reporter`), terminal menu dispatch, DuckDB history querying, and report serving                          | `zen-core`, `zen-runtime`                                           | `vite` + `tsc` |
+| `@zen-reports/zen-ui`                  | Interactive HTML report dashboard; single-file Vite/React bundle with all UI tabs                                                             | `zen-core`; `zen-runtime` (devDependency, dev-server API)           | `vite`         |
+| `@zen-reports/zen-reporter-playwright` | Playwright reporter lifecycle, report bundle generation, and test execution data processing                                                   | `zen-core`, `zen-runtime` (runtime); `zen-ui` (build-time template) | `vite` + `tsc` |
+| `@zen-reports/zen-reporter-vitest`     | Vitest reporter lifecycle, report bundle generation, and test execution data processing (full parity with the shared config engine)           | `zen-core`, `zen-runtime` (runtime); `zen-ui` (build-time template) | `vite` + `tsc` |
 
 > **Note:** Both reporter packages consume the built UI bundle as a build-time asset:
 > `zen-ui` is declared as a devDependency, and `build:template`
 > (`scripts/copy-template.mjs`) copies `index.html` + `favicon-*.svg` from the
 > resolved `zen-ui` package into the reporter's `dist/`.
-> Build order: `core → cli → ui → reporter:playwright → reporter:vitest`
+> Both reporter packages also declare `@zen-reports/zen-cli` as an _optional_ peer dependency:
+> report auto-open (`zr show`) resolves the CLI binary through it and degrades gracefully when
+> the CLI is not installed.
+> Build order: `core → runtime → cli → ui → reporter:playwright → reporter:vitest`
 > (root script: `npm run build`).
 
 ---
@@ -94,7 +104,7 @@ flowchart TD
 ## Detailed Package Documentation
 
 - [`packages/core.md`](packages/core.md) — shared types, schemas & utilities
-- [`packages/cli.md`](packages/cli.md) — CLI terminal interface, history engine & report viewer
+- [`packages/cli.md`](packages/cli.md) — CLI terminal interface & report viewer
 - [`packages/ui.md`](packages/ui.md) — dashboard architecture, tabs & components
 - [`packages/reporter-playwright.md`](packages/reporter-playwright.md) — reporter lifecycle, bundle generation & data flow
 - [`packages/reporter-vitest.md`](packages/reporter-vitest.md) — Vitest reporter lifecycle, config parity & artifacts
