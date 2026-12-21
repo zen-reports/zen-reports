@@ -7,7 +7,6 @@ import type {
   TestResult,
 } from '@playwright/test/reporter';
 import * as fs from 'fs';
-import { createRequire } from 'module';
 import * as path from 'path';
 import {
   getExecutionEnvironment,
@@ -331,17 +330,6 @@ class ZenReporter implements Reporter {
     // console.warn buffering drains on its own.
     for (const warning of configWarnings) {
       console.warn(formatZenMessage('warning', warning));
-    }
-
-    if (this.reportConfig.enableHistory === true) {
-      try {
-        const req = typeof require !== 'undefined' ? require : createRequire(import.meta.url);
-        req.resolve('@duckdb/node-api');
-      } catch {
-        throw new Error(
-          'Zen Reports: history is explicitly enabled (enableHistory: true), but "@duckdb/node-api" is not installed. Please install "@duckdb/node-api" or set enableHistory to "auto" or false.'
-        );
-      }
     }
 
     this.startTime = new Date().toISOString();
