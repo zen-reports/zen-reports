@@ -838,12 +838,14 @@ export default function App() {
   // changes — user selection, a deep link, or back/forward navigation. Clearing the selected run
   // is what puts the dashboard back on the latest run, since the latest run carries no `runId`.
   // The first render is skipped so the mount effect keeps serving the inline/history.json dataset.
-  const initialProjectSelectionHandledRef = useRef(true);
+  // Track the previous projectId instead of a boolean ref so React StrictMode's
+  // mount -> unmount -> remount cycle does not fire a spurious reload on initial mount.
+  const prevSelectedProjectIdRef = useRef(selectedProjectId);
   useEffect(() => {
-    if (initialProjectSelectionHandledRef.current) {
-      initialProjectSelectionHandledRef.current = false;
+    if (prevSelectedProjectIdRef.current === selectedProjectId) {
       return;
     }
+    prevSelectedProjectIdRef.current = selectedProjectId;
     // A failed switch reverts the filter to the last known good project; its data is already on
     // screen, so skip the redundant reload. The target is cleared on every run, so a stale value
     // can never swallow a later legitimate load.
