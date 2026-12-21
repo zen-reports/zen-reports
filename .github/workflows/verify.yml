@@ -58,5 +58,5 @@ jobs:
       - name: Test ui
         run: npm run test:ui
 
-      - name: Test reporter-vitest
-        run: npm run test:vt
+      - name: Test reporter-vitest (unit only; fixture projects intentionally fail)
+        run: npm run test:vt -- --project unit
