@@ -6,7 +6,7 @@ Types stay in [`@zen-reports/zen-core`](../core/README.md); this package adds no
 
 ## Overview
 
-`@zen-reports/zen-runtime` is the engine layer beneath [`@zen-reports/zen-cli`](../cli/README.md) and the reporter packages. It contains no interactive UI code: `@clack/prompts` and `picocolors` are exclusive to the CLI, while `@duckdb/node-api` is an optional peer dependency shared with the reporter adapters that powers the history engine.
+`@zen-reports/zen-runtime` is the engine layer beneath [`@zen-reports/zen-cli`](../cli/README.md) and the reporter packages. It contains no interactive UI code and uses Node's built-in `node:sqlite` for local run-history persistence and analytics; `@clack/prompts`, `picocolors`, and optional `@duckdb/node-api` (terminal analytics & MCP SQL queries) are exclusive to the CLI.
 
 ### Key Features
 

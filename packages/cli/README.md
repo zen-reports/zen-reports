@@ -2,7 +2,7 @@
 
 `@zen-reports/zen-cli` provides the standalone terminal dashboard, command-line interface (`zr` and `zen-reporter`), DuckDB/SQLite local history querying engine, and static HTTP viewer for Zen Reports.
 
-It is a thin interactive layer over [`@zen-reports/zen-runtime`](../runtime/README.md), which owns the runner-agnostic logic (config resolution, history persistence, report launching). `@clack/prompts` and `picocolors` are exclusive to this package, while `@duckdb/node-api` is an optional peer dependency also used by the reporter adapters' history engine.
+It is a thin interactive layer over [`@zen-reports/zen-runtime`](../runtime/README.md), which owns the runner-agnostic logic (config resolution, `node:sqlite` history persistence, report launching). `@clack/prompts`, `picocolors`, and the optional `@duckdb/node-api` peer dependency (used for terminal analytics and MCP SQL queries) are exclusive to this package.
 
 ## Overview
 

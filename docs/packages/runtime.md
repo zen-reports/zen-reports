@@ -8,9 +8,10 @@ report launching — so the CLI, both reporters, and the UI dev server can share
 instead of each re-deriving it. Types stay in [`@zen-reports/zen-core`](core.md); this package adds
 no new domain types.
 
-It contains **no interactive UI code**: `@clack/prompts` and `picocolors` are exclusively concerns of
-[`@zen-reports/zen-cli`](cli.md), while `@duckdb/node-api` is an optional peer dependency shared by the
-CLI and both reporter adapters (it powers the local history engine).
+It contains **no interactive UI code** and uses Node's built-in `node:sqlite` for local run-history
+persistence and analytics: `@clack/prompts`, `picocolors`, and the optional `@duckdb/node-api` peer
+dependency (terminal analytics and MCP SQL queries) are exclusively concerns of
+[`@zen-reports/zen-cli`](cli.md).
 
 ---
 

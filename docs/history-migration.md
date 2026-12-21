@@ -12,7 +12,7 @@ In earlier versions of Zen Reports, historical test runs were stored as individu
 - Lack of indexed queries for analytical metrics (flakiness detection, regression tracking, duration percentiles).
 - Inefficient artifact archival in CI/CD pipelines.
 
-Zen Reports transitioned to an embedded SQLite database (`history.db`) utilizing Node's built-in `node:sqlite` module (Node.js >= 22.5.0) with WAL (Write-Ahead Logging) mode. To ensure a seamless upgrade path, Zen Reports provides both **automatic** and **manual** migration mechanisms.
+Zen Reports transitioned to an embedded SQLite database (`history.db`) utilizing Node's built-in `node:sqlite` module (Node.js >= 24.0.0) with WAL (Write-Ahead Logging) mode. To ensure a seamless upgrade path, Zen Reports provides both **automatic** and **manual** migration mechanisms.
 
 ```mermaid
 flowchart TD
