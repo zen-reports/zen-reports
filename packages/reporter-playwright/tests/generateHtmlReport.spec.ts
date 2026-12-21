@@ -49,11 +49,11 @@ function makeReportData(): ReportData {
 }
 
 test.describe('generateHtmlReport', () => {
-  test('writes index.html with the injected report data script', () => {
+  test('writes index.html with the injected report data script', async () => {
     const dir = mktemp();
     try {
       const reportData = makeReportData();
-      generateHtmlReport(dir, reportData, reportData.testRun.summary, {
+      await generateHtmlReport(dir, reportData, reportData.testRun.summary, {
         outputDir: dir,
         packageManager: 'npm',
         enableHistory: false,
@@ -72,11 +72,11 @@ test.describe('generateHtmlReport', () => {
     }
   });
 
-  test('writes summary.json and summary.html when singleSummaryFile is enabled', () => {
+  test('writes summary.json and summary.html when singleSummaryFile is enabled', async () => {
     const dir = mktemp();
     try {
       const reportData = makeReportData();
-      generateHtmlReport(dir, reportData, reportData.testRun.summary, {
+      await generateHtmlReport(dir, reportData, reportData.testRun.summary, {
         outputDir: dir,
         packageManager: 'npm',
         enableHistory: false,
@@ -98,11 +98,11 @@ test.describe('generateHtmlReport', () => {
     }
   });
 
-  test('does not write summary artifacts when singleSummaryFile is disabled', () => {
+  test('does not write summary artifacts when singleSummaryFile is disabled', async () => {
     const dir = mktemp();
     try {
       const reportData = makeReportData();
-      generateHtmlReport(dir, reportData, reportData.testRun.summary, {
+      await generateHtmlReport(dir, reportData, reportData.testRun.summary, {
         outputDir: dir,
         packageManager: 'npm',
         enableHistory: false,

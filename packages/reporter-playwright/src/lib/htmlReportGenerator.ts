@@ -1,15 +1,16 @@
-import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
 import {
-  findBinPath,
   getShowReportCommand as sharedGetShowReportCommand,
   maybeOpenReport as sharedMaybeOpenReport,
   pruneReportDataForSummary,
+  RemoteHistoryStore,
+  resolveHistoryDbPath,
+  SqliteHistoryStore,
 } from '@zen-reports/zen-runtime';
 import { buildTerminalFooterHints } from '@zen-reports/zen-core';
-import type { ReportData, ResultSummary } from '@zen-reports/zen-core';
+import type { HistoryConfig, ReportData, ResultSummary } from '@zen-reports/zen-core';
 
 /**
  * Configuration options needed for HTML report generation.
@@ -20,27 +21,57 @@ export interface HtmlReportOptions {
   enableHistory: 'auto' | boolean;
   singleSummaryFile?: boolean;
   openAutomatically: 'always' | 'never' | 'on-failure-only';
-  history?: boolean | { mode?: string };
+  history?: HistoryConfig;
   /** Target environment under test; treated as unset when omitted. */
   testEnvironment?: string;
 }
 
 /**
- * Executes history CLI subcommand to update history data files and HTML embeddings.
+ * Generates `history.json` directly in-process via `@zen-reports/zen-runtime`
+ * (SQLite or remote history store), avoiding a subprocess dependency on `@zen-reports/zen-cli`.
  *
  * @param outputDir - Report output directory path.
- * @returns Void.
+ * @param history - Optional history configuration for local windowSize or remote mode.
+ * @returns Promise resolving once `history.json` has been updated or skipped.
  */
-export function refreshHistory(outputDir: string): void {
+export async function refreshHistory(outputDir: string, history?: HistoryConfig): Promise<void> {
   try {
-    const binPath = findBinPath();
-    if (!binPath) return;
+    let historyPayload: unknown = null;
 
-    execFileSync(process.execPath, [binPath, 'history', 'report'], {
-      cwd: process.cwd(),
-      stdio: 'inherit',
-      env: { ...process.env, ZEN_REPORT_OUTPUT: outputDir },
-    });
+    if (typeof history === 'object' && history !== null && history.mode === 'remote') {
+      const store = new RemoteHistoryStore({ ...history, outputDir });
+      try {
+        historyPayload = await store.getHistoryData();
+      } finally {
+        await store.close();
+      }
+    } else {
+      const resolvedOutDir = path.resolve(process.cwd(), outputDir);
+      const dbPath = resolveHistoryDbPath(process.cwd(), resolvedOutDir, history);
+      if (!fs.existsSync(dbPath)) {
+        return;
+      }
+
+      const localHistoryOpts =
+        typeof history === 'object' && history !== null && history.mode === 'local'
+          ? history
+          : undefined;
+      const store = new SqliteHistoryStore({ dbPath, autoMigrate: false });
+      try {
+        historyPayload = await store.getHistoryData(localHistoryOpts?.windowSize);
+      } finally {
+        await store.close();
+      }
+    }
+
+    if (historyPayload) {
+      const resolvedOutDir = path.resolve(process.cwd(), outputDir);
+      fs.writeFileSync(
+        path.join(resolvedOutDir, 'history.json'),
+        JSON.stringify(historyPayload),
+        'utf8'
+      );
+    }
   } catch {
     console.warn('History refresh skipped (keeping existing history data).');
   }
@@ -83,14 +114,14 @@ export function getShowReportCommand(
  * @param reportData - Complete report data model payload.
  * @param summary - Result summary containing passed/failed/timedOut/interrupted counts.
  * @param options - HTML report options.
- * @returns Void.
+ * @returns Promise resolving once report generation completes.
  */
-export function generateHtmlReport(
+export async function generateHtmlReport(
   outputDir: string,
   reportData: ReportData,
   summary: ResultSummary,
   options: HtmlReportOptions
-): void {
+): Promise<void> {
   try {
     const pm = options.packageManager;
     const moduleFile =
@@ -134,7 +165,7 @@ export function generateHtmlReport(
     console.log(`\n✓ Report generated: ${destHtml}`);
 
     if (options.enableHistory !== false) {
-      refreshHistory(options.outputDir);
+      await refreshHistory(outputDir, options.history);
 
       const dbPath = path.join(outputDir, 'history.db');
       const runsDir = path.join(outputDir, 'runs');

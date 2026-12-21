@@ -651,7 +651,7 @@ class ZenReporter implements Reporter {
     );
     console.log('\n' + summaryTable);
 
-    generateHtmlReport(outputDir, reportData, summary, {
+    await generateHtmlReport(outputDir, reportData, summary, {
       outputDir: this.reportConfig.outputDir,
       packageManager: this.reportConfig.packageManager,
       enableHistory: this.reportConfig.enableHistory,
