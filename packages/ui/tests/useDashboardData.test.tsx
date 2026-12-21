@@ -247,4 +247,138 @@ describe('useDashboardData', () => {
       expect(callsAfter).toBe(callsBefore + 1);
     });
   });
+
+  it('reverts selectedProjectId, updates URL, and skips redundant reload when a project switch fails', async () => {
+    window.history.replaceState({}, '', '/?projectId=proj-a');
+    const projAHistory = makeHistory([
+      { run_id: 'a1', run_name: 'A1', started_at: '2026-01-01T00:00:00.000Z' },
+    ]);
+    const projAReport = makeReport('A1', '2026-01-01T00:00:00.000Z');
+
+    const fetchSpy = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('./api/runs?projectId=proj-a')) {
+        return new Response(JSON.stringify(projAHistory));
+      }
+      if (url.includes('./api/runs/a1')) {
+        return new Response(JSON.stringify(projAReport));
+      }
+      if (url.includes('./api/runs?projectId=proj-b')) {
+        return new Response('server error', { status: 500 });
+      }
+      if (url.includes('./api/projects')) {
+        return new Response(
+          JSON.stringify({
+            data: [
+              { projectId: 'proj-a', runCount: 1 },
+              { projectId: 'proj-b', runCount: 1 },
+            ],
+          })
+        );
+      }
+      return new Response('not found', { status: 404 });
+    });
+    globalThis.fetch = fetchSpy as typeof fetch;
+
+    const notify = vi.fn<(feedback: DashboardFeedback) => void>();
+    const { result } = renderHook(() => useDashboardData({ notify, onReportLoaded: vi.fn() }));
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.selectedProjectId).toBe('proj-a');
+
+    const projACallsBefore = fetchSpy.mock.calls.filter((c) =>
+      String(c[0]).includes('./api/runs?projectId=proj-a')
+    ).length;
+
+    act(() => {
+      result.current.handleSelectProject('proj-b');
+    });
+
+    await waitFor(() =>
+      expect(notify).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'error', title: 'Failed to Switch Project' })
+      )
+    );
+    await waitFor(() => expect(result.current.selectedProjectId).toBe('proj-a'));
+    expect(window.location.search).toContain('projectId=proj-a');
+
+    const projACallsAfter = fetchSpy.mock.calls.filter((c) =>
+      String(c[0]).includes('./api/runs?projectId=proj-a')
+    ).length;
+    expect(projACallsAfter).toBe(projACallsBefore);
+  });
+
+  it('aborts the superseded project load and discards its stale response', async () => {
+    window.history.replaceState({}, '', '/?projectId=proj-a');
+    let slowSignal: AbortSignal | undefined;
+    let resolveSlow: ((value: Response) => void) | undefined;
+
+    const projAHistory = makeHistory([
+      { run_id: 'a1', run_name: 'A1', started_at: '2026-01-01T00:00:00.000Z' },
+    ]);
+    const projBHistory = makeHistory([
+      { run_id: 'b1', run_name: 'B1', started_at: '2026-01-02T00:00:00.000Z' },
+    ]);
+    const projCHistory = makeHistory([
+      { run_id: 'c1', run_name: 'C1', started_at: '2026-01-03T00:00:00.000Z' },
+    ]);
+
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('./api/runs?projectId=proj-a')) {
+        return new Response(JSON.stringify(projAHistory));
+      }
+      if (url.includes('./api/runs/a1')) {
+        return new Response(JSON.stringify(makeReport('A1', '2026-01-01T00:00:00.000Z')));
+      }
+      if (url.includes('./api/runs?projectId=proj-b')) {
+        slowSignal = init?.signal ?? undefined;
+        return new Promise<Response>((resolve) => {
+          resolveSlow = resolve;
+        });
+      }
+      if (url.includes('./api/runs?projectId=proj-c')) {
+        return new Response(JSON.stringify(projCHistory));
+      }
+      if (url.includes('./api/runs/c1')) {
+        return new Response(JSON.stringify(makeReport('C1', '2026-01-03T00:00:00.000Z')));
+      }
+      if (url.includes('./api/projects')) {
+        return new Response(
+          JSON.stringify({
+            data: [
+              { projectId: 'proj-a', runCount: 1 },
+              { projectId: 'proj-b', runCount: 1 },
+              { projectId: 'proj-c', runCount: 1 },
+            ],
+          })
+        );
+      }
+      return new Response('not found', { status: 404 });
+    }) as typeof fetch;
+
+    const { result } = renderHook(() =>
+      useDashboardData({ notify: vi.fn(), onReportLoaded: vi.fn() })
+    );
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    act(() => {
+      result.current.handleSelectProject('proj-b');
+    });
+    await waitFor(() => expect(slowSignal).toBeDefined());
+
+    act(() => {
+      result.current.handleSelectProject('proj-c');
+    });
+    await waitFor(() => expect(result.current.reportData?.testRun?.testRunName).toBe('C1'));
+    expect(slowSignal?.aborted).toBe(true);
+
+    // Resolving the stale response afterwards must not overwrite proj-c's data.
+    await act(async () => {
+      resolveSlow?.(new Response(JSON.stringify(projBHistory)));
+    });
+    expect(result.current.reportData?.testRun?.testRunName).toBe('C1');
+    expect(result.current.selectedProjectId).toBe('proj-c');
+  });
 });
