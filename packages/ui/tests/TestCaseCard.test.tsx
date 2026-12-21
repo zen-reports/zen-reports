@@ -38,20 +38,44 @@ describe('TestCaseCard', () => {
     expect(screen.getByText('Fill shipping address')).toBeInTheDocument();
   });
 
-  it('renders failed, skipped, and timedOut status variants', () => {
+  it('renders failed, skipped, timedOut, and interrupted status variants with retry badge', () => {
     const failedCase: TestCase = {
       ...mockTestCase,
       title: 'fails payment',
       status: 'failed',
+      attempts: 3,
       tags: [],
     };
     const { rerender } = render(<TestCaseCard testCase={failedCase} />);
     expect(screen.getByText('Failed')).toBeInTheDocument();
+    expect(screen.getByText('2 Retries')).toBeInTheDocument();
 
     rerender(<TestCaseCard testCase={{ ...failedCase, title: 'skips test', status: 'skipped' }} />);
     expect(screen.getByText('Skipped')).toBeInTheDocument();
 
     rerender(<TestCaseCard testCase={{ ...failedCase, title: 'times out', status: 'timedOut' }} />);
     expect(screen.getByText('Timed Out')).toBeInTheDocument();
+
+    rerender(
+      <TestCaseCard testCase={{ ...failedCase, title: 'stopped', status: 'interrupted' }} />
+    );
+    expect(screen.getByText('Interrupted')).toBeInTheDocument();
+
+    rerender(
+      <TestCaseCard
+        testCase={{ ...failedCase, title: 'big duration', steps: [], duration: 2500 }}
+      />
+    );
+    expect(screen.getByText('2.5s')).toBeInTheDocument();
+  });
+
+  it('toggles details via the chevron button', () => {
+    render(<TestCaseCard testCase={mockTestCase} />);
+
+    fireEvent.click(screen.getByTitle('Show details'));
+    expect(screen.getByText('Fill shipping address')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTitle('Hide details'));
+    expect(screen.getByTitle('Show details')).toBeInTheDocument();
   });
 });
