@@ -137,6 +137,23 @@ describe('ConfigGeneratorModal', () => {
     expect(screen.getByText('(Not configured)')).toBeInTheDocument();
   });
 
+  it('defaults singleSummaryFile to false when omitted from activeConfig', () => {
+    render(
+      <ConfigGeneratorModal
+        isOpen
+        onClose={() => {}}
+        runner="playwright"
+        activeConfig={{
+          outputDir: './zen-report',
+          projectName: 'My App',
+        }}
+      />
+    );
+
+    const checkbox = screen.getByRole('checkbox', { name: /Standalone summary\.html/i });
+    expect(checkbox).not.toBeChecked();
+  });
+
   it('hides the (Not configured) hint when testEnvironment is set', () => {
     render(
       <ConfigGeneratorModal

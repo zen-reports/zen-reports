@@ -124,7 +124,7 @@ export function ConfigGeneratorModal({
       testEnvironment: activeConfig?.testEnvironment || '',
       theme: (activeConfig?.theme as 'Bamboo' | 'Lotus' | 'Oasis') || 'Bamboo',
       darkMode: darkVal,
-      singleSummaryFile: activeConfig?.singleSummaryFile ?? true,
+      singleSummaryFile: activeConfig?.singleSummaryFile ?? false,
       minimalReport: activeConfig?.minimalReport ?? false,
       historyMode: historyVal,
       consoleProgress: 'auto',
