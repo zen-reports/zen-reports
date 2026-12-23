@@ -110,3 +110,7 @@ flowchart TD
 - [`packages/reporter-playwright.md`](packages/reporter-playwright.md) — reporter lifecycle, bundle generation & data flow
 - [`packages/reporter-vitest.md`](packages/reporter-vitest.md) — Vitest reporter lifecycle, config parity & artifacts
 - [`zen-server`](https://github.com/zen-reports/zen-server) — backend API, storage & REST reference (standalone repository)
+
+## Dashboard Component Guides
+
+User-facing guides for each dashboard tab, modal, and interactive widget live in [`components/`](components/), starting with [Overview](components/Overview.md), [Header](components/Header.md), [Sidebar](components/Sidebar.md), [Run Switcher](components/RunSwitcher.md), [Project Filter Dropdown](components/ProjectFilterDropdown.md), and [Config Generator](components/ConfigGenerator.md).
