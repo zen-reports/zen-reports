@@ -104,6 +104,7 @@ flowchart TD
 ## Detailed Package Documentation
 
 - [`packages/core.md`](packages/core.md) — shared types, schemas & utilities
+- [`packages/runtime.md`](packages/runtime.md) — config resolution, history engine & report launching
 - [`packages/cli.md`](packages/cli.md) — CLI terminal interface & report viewer
 - [`packages/ui.md`](packages/ui.md) — dashboard architecture, tabs & components
 - [`packages/reporter-playwright.md`](packages/reporter-playwright.md) — reporter lifecycle, bundle generation & data flow

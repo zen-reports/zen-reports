@@ -80,7 +80,7 @@ npm run build -w @zen-reports/zen-reporter-playwright
 2. **`build:reporter`** — Vite-bundles the reporter entry (`dist/reporter.js`/`.cjs`)
    and emits type declarations via `tsc -p tsconfig.lib.json`.
 
-Build order from the monorepo root: `core → cli → ui → reporter:playwright` (`npm run build`).
+Build order from the monorepo root: `core → runtime → cli → ui → reporter:playwright` (`npm run build`).
 
 ---
 
