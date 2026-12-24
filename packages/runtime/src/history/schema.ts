@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS history_runs (
   test_environment TEXT,
   config_warnings TEXT,
   system_notices TEXT,
+  attachment_notices TEXT,
   created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 `;

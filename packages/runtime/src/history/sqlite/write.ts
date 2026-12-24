@@ -75,7 +75,7 @@ export function insertRun(
       step_network, step_hooks, step_waits, step_others,
       git_branch, git_commit, git_commit_full,
       runner_version, runner, os_name, execution_environment, test_environment,
-      config_warnings, system_notices
+      config_warnings, system_notices, attachment_notices
     ) VALUES (
       ?, ?, ?, ?, ?, ?, ?, ?, ?,
       ?, ?, ?,
@@ -84,7 +84,7 @@ export function insertRun(
       ?, ?, ?, ?,
       ?, ?, ?,
       ?, ?, ?, ?, ?,
-      ?, ?
+      ?, ?, ?
     )
   `);
 
@@ -124,7 +124,10 @@ export function insertRun(
     options.executionEnvironment ?? getExecutionEnvironment(),
     options.testEnvironment ?? process.env.ZEN_REPORT_ENV?.trim() ?? DEFAULT_TEST_ENVIRONMENT,
     options.configWarnings ? JSON.stringify(options.configWarnings) : null,
-    options.systemNotices ? JSON.stringify(options.systemNotices) : null
+    options.systemNotices ? JSON.stringify(options.systemNotices) : null,
+    options.attachmentNotices && options.attachmentNotices.length > 0
+      ? JSON.stringify(options.attachmentNotices)
+      : null
   );
 }
 

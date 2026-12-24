@@ -5,6 +5,7 @@ const mockSqliteStore = {
   init: vi.fn(),
   listRuns: vi.fn(),
   getRunReport: vi.fn(),
+  getRawSystemNotices: vi.fn(),
   cleanHistory: vi.fn(),
   close: vi.fn(),
 };
@@ -33,6 +34,7 @@ describe('uploadLocalRunsToRemote', () => {
     mockSqliteStore.init.mockResolvedValue(undefined);
     mockSqliteStore.close.mockResolvedValue(undefined);
     mockSqliteStore.cleanHistory.mockResolvedValue(undefined);
+    mockSqliteStore.getRawSystemNotices.mockResolvedValue(undefined);
     mockRemoteStore.init.mockResolvedValue(undefined);
     mockRemoteStore.close.mockResolvedValue(undefined);
     mockRemoteStore.saveRun.mockResolvedValue(undefined);
@@ -144,5 +146,36 @@ describe('uploadLocalRunsToRemote', () => {
       { runId: 'run-error', error: 'network error' },
     ]);
     expect(mockSqliteStore.cleanHistory).not.toHaveBeenCalled();
+  });
+
+  it('forwards raw system_notices rather than derived testRun.systemNotices', async () => {
+    mockSqliteStore.listRuns.mockResolvedValue([
+      { run_id: 'run-1', started_at: '2026-01-01T00:00:00.000Z' },
+    ]);
+    mockSqliteStore.getRunReport.mockResolvedValue({
+      testRun: {
+        testRunName: 'Run 1',
+        projectName: 'Zen',
+        summary: createSummary(1),
+        suites: [],
+        configWarnings: ['config warn'],
+        systemNotices: [
+          'raw notice',
+          'warning:Skipped 1 attachment during remote upload: a.png (file not found on disk).',
+        ],
+      },
+    });
+    mockSqliteStore.getRawSystemNotices.mockResolvedValue(['raw notice']);
+
+    await uploadLocalRunsToRemote({
+      dbPath: '/tmp/history.db',
+      outputDir: '/tmp/out',
+      remoteConfig: { mode: 'remote', serverUrl: 'http://localhost:4000' },
+      runIds: ['run-1'],
+    });
+
+    expect(mockSqliteStore.getRawSystemNotices).toHaveBeenCalledWith('run-1');
+    expect(mockRemoteStore.saveRun.mock.calls[0][0].configWarnings).toEqual(['config warn']);
+    expect(mockRemoteStore.saveRun.mock.calls[0][0].systemNotices).toEqual(['raw notice']);
   });
 });

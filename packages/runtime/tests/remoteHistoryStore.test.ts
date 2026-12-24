@@ -1058,15 +1058,34 @@ test.describe('RemoteHistoryStore fetch and parse error handling', () => {
       store as unknown as {
         uploadAttachmentFile: (
           runId: string,
-          filePath: string,
-          name: string,
-          contentType: string
-        ) => Promise<{ s3Key: string } | null>;
+          item: {
+            file: string;
+            title: string;
+            project?: string;
+            name: string;
+            contentType?: string;
+            absPath: string;
+            size: number;
+          }
+        ) => Promise<{ ok: true; s3Key: string } | { ok: false; notice: Record<string, unknown> }>;
       }
     ).uploadAttachmentFile.bind(store);
 
-    const result = await upload('run-1', filePath, 'trace.zip', 'application/zip');
-    expect(result).toBeNull();
+    const result = await upload('run-1', {
+      file: 'a.spec.ts',
+      title: 'uploads trace',
+      name: 'trace.zip',
+      contentType: 'application/zip',
+      absPath: filePath,
+      size: 5,
+    });
+    expect(result).toMatchObject({
+      ok: false,
+      notice: {
+        severity: 'error',
+        category: 'network-error',
+      },
+    });
     expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('Attachment upload "trace.zip"'));
   });
 
@@ -1164,16 +1183,42 @@ test.describe('RemoteHistoryStore attachment upload bounds', () => {
       store as unknown as {
         uploadAttachmentFile: (
           runId: string,
-          filePath: string,
-          name: string,
-          contentType: string
-        ) => Promise<{ s3Key: string } | null>;
+          item: {
+            file: string;
+            title: string;
+            project?: string;
+            name: string;
+            contentType?: string;
+            absPath: string;
+            size: number;
+          }
+        ) => Promise<{ ok: true; s3Key: string } | { ok: false; notice: Record<string, unknown> }>;
       }
     ).uploadAttachmentFile.bind(store);
 
-    const result = await upload('run-1', filePath, 'big-trace.zip', 'application/zip');
+    const result = await upload('run-1', {
+      file: 'a.spec.ts',
+      title: 'captures trace',
+      name: 'big-trace.zip',
+      contentType: 'application/zip',
+      absPath: filePath,
+      size: 3 * 1024 * 1024,
+    });
 
-    expect(result).toBeNull();
+    expect(result).toMatchObject({
+      ok: false,
+      notice: {
+        severity: 'warning',
+        category: 'size-limit',
+        attachment: {
+          name: 'big-trace.zip',
+          sizeBytes: 3 * 1024 * 1024,
+          testFile: 'a.spec.ts',
+          testTitle: 'captures trace',
+          testId: 'run-1::default::a.spec.ts::captures trace',
+        },
+      },
+    });
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('big-trace.zip'));
     expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('3.00 MiB'));
@@ -1223,16 +1268,29 @@ test.describe('RemoteHistoryStore attachment upload bounds', () => {
       store as unknown as {
         uploadAttachmentFile: (
           runId: string,
-          filePath: string,
-          name: string,
-          contentType: string
-        ) => Promise<{ s3Key: string } | null>;
+          item: {
+            file: string;
+            title: string;
+            project?: string;
+            name: string;
+            contentType?: string;
+            absPath: string;
+            size: number;
+          }
+        ) => Promise<{ ok: true; s3Key: string } | { ok: false; notice: Record<string, unknown> }>;
       }
     ).uploadAttachmentFile.bind(store);
 
-    const result = await upload('run-1', filePath, 'trace.zip', 'application/zip');
+    const result = await upload('run-1', {
+      file: 'a.spec.ts',
+      title: 'streams trace',
+      name: 'trace.zip',
+      contentType: 'application/zip',
+      absPath: filePath,
+      size: content.byteLength,
+    });
 
-    expect(result).toEqual({ s3Key: 'k1' });
+    expect(result).toEqual({ ok: true, s3Key: 'k1' });
     expect(putInit).toMatchObject({ method: 'PUT', duplex: 'half' });
     expect((putInit?.headers as Record<string, string>)['Content-Length']).toBe(
       String(content.byteLength)
@@ -1283,16 +1341,292 @@ test.describe('RemoteHistoryStore attachment upload bounds', () => {
       store as unknown as {
         uploadAttachmentFile: (
           runId: string,
-          filePath: string,
-          name: string,
-          contentType: string
-        ) => Promise<{ s3Key: string } | null>;
+          item: {
+            file: string;
+            title: string;
+            project?: string;
+            name: string;
+            contentType?: string;
+            absPath: string;
+            size: number;
+          }
+        ) => Promise<{ ok: true; s3Key: string } | { ok: false; notice: Record<string, unknown> }>;
       }
     ).uploadAttachmentFile.bind(store);
 
-    const result = await upload('run-1', filePath, 'trace.zip', 'application/zip');
+    const result = await upload('run-1', {
+      file: 'a.spec.ts',
+      title: 'times out',
+      name: 'trace.zip',
+      contentType: 'application/zip',
+      absPath: filePath,
+      size: 5,
+    });
 
-    expect(result).toBeNull();
+    expect(result).toMatchObject({
+      ok: false,
+      notice: {
+        severity: 'error',
+        category: 'upload-timeout',
+        reason: 'upload timed out after 100ms',
+      },
+    });
     expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('timed out after 100ms'));
+  });
+
+  test('maps ENOENT, presign rejection/malformed JSON/timeout, and PUT failure to distinct notice categories', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const tmpDir = makeTempDir('zen-upload-cats-');
+    const filePath = path.join(tmpDir, 'trace.zip');
+    fs.writeFileSync(filePath, 'dummy');
+
+    const store = new RemoteHistoryStore({
+      mode: 'remote',
+      serverUrl: 'https://api.example.test',
+      timeoutMs: 100,
+      uploadTimeoutMs: 2_000,
+    });
+    const upload = (
+      store as unknown as {
+        uploadAttachmentFile: (
+          runId: string,
+          item: {
+            file: string;
+            title: string;
+            project?: string;
+            name: string;
+            contentType?: string;
+            absPath: string;
+            size: number;
+          }
+        ) => Promise<{ ok: true; s3Key: string } | { ok: false; notice: Record<string, unknown> }>;
+      }
+    ).uploadAttachmentFile.bind(store);
+    const baseItem = {
+      file: 'a.spec.ts',
+      title: 'checks errors',
+      project: 'chromium',
+      name: 'trace.zip',
+      contentType: 'application/zip',
+      absPath: filePath,
+      size: 5,
+    };
+
+    // ENOENT during stat
+    expect(
+      await upload('run-1', { ...baseItem, absPath: path.join(tmpDir, 'gone.zip') })
+    ).toMatchObject({
+      ok: false,
+      notice: { severity: 'warning', category: 'missing-file' },
+    });
+
+    // presign 500 with huge non-JSON error body is truncated
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(`<html>${'x'.repeat(500)}</html>`, {
+        status: 502,
+        headers: { 'Content-Type': 'text/html' },
+      })
+    );
+    const htmlRejection = await upload('run-1', baseItem);
+    expect(htmlRejection).toMatchObject({
+      ok: false,
+      notice: { severity: 'error', category: 'presign-rejected' },
+    });
+    const htmlReason = (htmlRejection as { ok: false; notice: { reason: string } }).notice.reason;
+    expect(htmlReason.length).toBeLessThan(260);
+    expect(htmlReason).toContain('...');
+
+    // presign 500
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: 'storage down' }), { status: 500 })
+    );
+    expect(await upload('run-1', baseItem)).toMatchObject({
+      ok: false,
+      notice: {
+        severity: 'error',
+        category: 'presign-rejected',
+        reason: expect.stringContaining('storage down'),
+      },
+    });
+
+    // presign invalid JSON
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response('not json', { status: 200, headers: { 'Content-Type': 'application/json' } })
+    );
+    expect(await upload('run-1', baseItem)).toMatchObject({
+      ok: false,
+      notice: { severity: 'error', category: 'presign-malformed' },
+    });
+
+    // presign missing uploadUrl/key
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({}), { status: 200 })
+    );
+    expect(await upload('run-1', baseItem)).toMatchObject({
+      ok: false,
+      notice: { severity: 'error', category: 'presign-malformed' },
+    });
+
+    // presign timeout -> network-error
+    vi.spyOn(globalThis, 'fetch').mockImplementationOnce(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            const err = new Error('aborted');
+            err.name = 'AbortError';
+            reject(err);
+          });
+        })
+    );
+    expect(await upload('run-1', baseItem)).toMatchObject({
+      ok: false,
+      notice: { severity: 'error', category: 'network-error' },
+    });
+
+    // PUT non-OK -> upload-failed
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ uploadUrl: 'https://s3.example.test/put', s3Key: 'k1' }), {
+          status: 200,
+        })
+      )
+      .mockResolvedValueOnce(new Response('forbidden', { status: 403 }));
+    expect(await upload('run-1', baseItem)).toMatchObject({
+      ok: false,
+      notice: {
+        severity: 'error',
+        category: 'upload-failed',
+        reason: 'upload returned HTTP 403',
+      },
+    });
+  });
+
+  test('saveRun sends notices/configWarnings/systemNotices, resets between calls, and getRunReport derives them', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const tmpDir = makeTempDir('zen-upload-payload-');
+    const capturedPayloads: Array<Record<string, unknown>> = [];
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/api/v1/runs') && init?.method === 'POST') {
+        capturedPayloads.push(JSON.parse(String(init.body)));
+        return new Response(JSON.stringify({ success: true, runName: 'Run #1' }), { status: 201 });
+      }
+      if (url.includes('/api/v1/runs/run-with-notices')) {
+        return new Response(
+          JSON.stringify({
+            run: {
+              id: 'run-with-notices',
+              runName: 'Run #1',
+              projectName: 'Zen',
+              startedAt: '2026-12-01T10:00:00.000Z',
+              endedAt: '2026-12-01T10:01:00.000Z',
+              runDurationMs: 1000,
+              runSequentialDurationMs: null,
+              runTotal: 1,
+              runPassed: 1,
+              runFailed: 0,
+              runSkipped: 0,
+              runTimedOut: 0,
+              runInterrupted: 0,
+              runWorkers: 1,
+              runProjects: 1,
+              gitBranch: null,
+              gitCommit: null,
+              gitCommitFull: null,
+              configWarnings: ['Unknown config key "foo"'],
+              systemNotices: ['Custom system notice'],
+              notices: [
+                {
+                  severity: 'warning',
+                  category: 'missing-file',
+                  reason: 'file not found on disk',
+                  attachment: { name: 'missing.png', testTitle: 'has missing file' },
+                },
+              ],
+            },
+            testCases: [],
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response('{}', { status: 404 });
+    });
+
+    const store = new RemoteHistoryStore({
+      mode: 'remote',
+      serverUrl: 'https://api.example.test',
+      projectId: 'proj-1',
+    });
+
+    const baseOpts: WriteRunHistoryOptions = {
+      startTime: '2026-12-01T10:00:00.000Z',
+      endedAt: '2026-12-01T10:01:00.000Z',
+      testRunName: 'Run #1',
+      projectName: 'Zen',
+      outputDir: tmpDir,
+      summary: {
+        total: 1,
+        passed: 1,
+        failed: 0,
+        skipped: 0,
+        timedOut: 0,
+        startTime: '2026-12-01T10:00:00.000Z',
+        endTime: '2026-12-01T10:01:00.000Z',
+        duration: 1000,
+        numberOfProjects: 1,
+      },
+      testCases: [
+        {
+          title: 'has missing file',
+          parent: 'Suite',
+          project: 'chromium',
+          fileName: 'a.spec.ts',
+          status: 'passed',
+          duration: 10,
+          attachments: [
+            {
+              name: 'missing.png',
+              contentType: 'image/png',
+              path: path.join(tmpDir, 'does-not-exist.png'),
+            },
+          ],
+        },
+      ],
+      configWarnings: ['Unknown config key "foo"'],
+      systemNotices: ['Custom system notice'],
+    };
+
+    await store.saveRun(baseOpts);
+    expect(store.getLastSavedAttachmentNotices()).toHaveLength(1);
+    expect(capturedPayloads[0]).toMatchObject({
+      configWarnings: ['Unknown config key "foo"'],
+      systemNotices: ['Custom system notice'],
+      notices: [
+        {
+          severity: 'warning',
+          category: 'missing-file',
+          attachment: { name: 'missing.png', project: 'chromium' },
+        },
+      ],
+    });
+
+    // Reusing the same store instance must reset lastSaveNotices.
+    await store.saveRun({
+      ...baseOpts,
+      testCases: [],
+      configWarnings: undefined,
+      systemNotices: undefined,
+    });
+    expect(store.getLastSavedAttachmentNotices()).toEqual([]);
+    expect(capturedPayloads[1].notices).toEqual([]);
+
+    const report = await store.getRunReport('run-with-notices');
+    expect(report?.testRun.configWarnings).toEqual(['Unknown config key "foo"']);
+    expect(report?.testRun.attachmentNotices).toHaveLength(1);
+    expect(report?.testRun.systemNotices).toEqual([
+      'Custom system notice',
+      'warning:Skipped 1 attachment during remote upload: missing.png (file not found on disk, test "has missing file").',
+    ]);
   });
 });

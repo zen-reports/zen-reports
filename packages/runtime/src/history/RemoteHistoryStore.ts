@@ -9,10 +9,14 @@ import {
   DEFAULT_TEST_ENVIRONMENT,
   normalizeHistoryFilters,
 } from '@zen-reports/zen-core';
+import { aggregateAttachmentNotices } from './attachmentNotices.js';
 import type { HistoryStore } from './HistoryStore.js';
 import type { WriteRunHistoryOptions } from '../runHistoryWriter.js';
 import type {
   Attachment,
+  AttachmentNotice,
+  AttachmentNoticeCategory,
+  AttachmentNoticeSeverity,
   FailedAttempt,
   HistoryData,
   HistoryFilterOptions,
@@ -51,7 +55,26 @@ interface RemoteRunDto {
   osName?: string | null;
   executionEnvironment?: string | null;
   testEnvironment?: string | null;
+  configWarnings?: string[] | null;
+  systemNotices?: string[] | null;
+  notices?: AttachmentNotice[] | null;
 }
+
+/** Local binary attachment queued for upload with test-case linkage metadata. */
+interface AttachmentToUpload {
+  file: string;
+  title: string;
+  project?: string;
+  status?: string;
+  name: string;
+  contentType?: string;
+  absPath: string;
+  size: number;
+}
+
+/** Result of attempting to upload one binary attachment to remote object storage. */
+type UploadAttachmentResult =
+  { ok: true; s3Key: string; s3Url?: string } | { ok: false; notice: AttachmentNotice };
 
 interface RemoteTestCaseDto {
   id: string;
@@ -123,6 +146,53 @@ const DEFAULT_MAX_ATTACHMENT_SIZE_BYTES = 200 * 1024 * 1024;
  * @returns The size expressed in MiB, e.g. `"3.00"` for 3_145_728 bytes.
  */
 const formatMiB = (bytes: number): string => (bytes / (1024 * 1024)).toFixed(2);
+
+/**
+ * Formats a timeout duration in milliseconds using exact seconds when evenly divisible by 1000.
+ *
+ * @param ms - Timeout duration in milliseconds.
+ * @returns Human-readable duration string, e.g. `"300s"` or `"1500ms"`.
+ */
+const formatDuration = (ms: number): string => (ms % 1000 === 0 ? `${ms / 1000}s` : `${ms}ms`);
+
+/**
+ * Builds a structured attachment upload notice with consistent test-case linkage metadata.
+ *
+ * @param runId - Unique identifier of the test run.
+ * @param item - Attachment metadata including test file, title, and optional project.
+ * @param category - Failure or skip category.
+ * @param severity - Notice severity (`'warning'` for skips, `'error'` for failures).
+ * @param reason - Human-readable description of why the attachment was skipped or failed.
+ * @returns Populated `AttachmentNotice` record.
+ */
+function buildAttachmentNotice(
+  runId: string,
+  item: {
+    name: string;
+    file: string;
+    title: string;
+    project?: string;
+    size?: number;
+  },
+  category: AttachmentNoticeCategory,
+  severity: AttachmentNoticeSeverity,
+  reason: string
+): AttachmentNotice {
+  const project = item.project || 'default';
+  return {
+    severity,
+    category,
+    reason,
+    attachment: {
+      name: item.name,
+      ...(item.size !== undefined ? { sizeBytes: item.size } : {}),
+      testFile: item.file,
+      testTitle: item.title,
+      ...(item.project ? { project: item.project } : {}),
+      testId: `${runId}::${project}::${item.file}::${item.title}`,
+    },
+  };
+}
 
 /**
  * Options for constructing a `RemoteHistoryStore`. Extends the shared `RemoteHistoryConfig`
@@ -215,6 +285,7 @@ export class RemoteHistoryStore implements HistoryStore {
   readonly maxAttachmentSizeBytes: number;
   readonly outputDir: string;
   private lastSavedRunName?: string;
+  private lastSaveNotices: AttachmentNotice[] = [];
 
   /**
    * Returns the server-assigned run name from the most recent `saveRun` call, if available.
@@ -223,6 +294,17 @@ export class RemoteHistoryStore implements HistoryStore {
    */
   getLastSavedRunName(): string | undefined {
     return this.lastSavedRunName;
+  }
+
+  /**
+   * Returns the structured attachment upload notices collected during the most recent `saveRun`
+   * call (including notices collected before a failed ingestion POST, so fallback paths can
+   * salvage them).
+   *
+   * @returns Array of structured attachment notices from the latest `saveRun` attempt.
+   */
+  getLastSavedAttachmentNotices(): AttachmentNotice[] {
+    return [...this.lastSaveNotices];
   }
 
   /**
@@ -454,53 +536,75 @@ export class RemoteHistoryStore implements HistoryStore {
    * `this.maxAttachmentSizeBytes` are skipped before the presign request is made.
    *
    * Failures (HTTP errors, timeouts, or malformed responses) are logged as warnings and
-   * reported as `null`, so the rest of the run still ingests cleanly.
+   * returned as a structured `AttachmentNotice`, so the rest of the run still ingests cleanly.
    *
    * @param runId - Unique identifier of the test run.
-   * @param filePath - Local filesystem path of the attachment to upload.
-   * @param name - Display name of the attachment.
-   * @param contentType - MIME type of the attachment.
+   * @param item - Attachment metadata, filesystem path, and test-case linkage.
    * @param projectId - Optional canonical project identifier for scope validation.
-   * @returns The storage key, or null if the attachment was skipped or the upload failed.
+   * @returns Upload outcome containing either the storage key or a structured notice.
    */
   private async uploadAttachmentFile(
     runId: string,
-    filePath: string,
-    name: string,
-    contentType: string,
+    item: AttachmentToUpload,
     projectId?: string
-  ): Promise<{ s3Key: string; s3Url?: string } | null> {
+  ): Promise<UploadAttachmentResult> {
+    const { absPath: filePath, name } = item;
+    const contentType = item.contentType || 'application/octet-stream';
+    let stage: 'stat' | 'presign' | 'upload' = 'stat';
+    let sizeBytes: number | undefined = item.size;
     try {
       // 1. Stat the file before contacting the server: enforce the configured size limit
       // so oversized attachments are skipped without spending a presign request.
       const stat = fs.statSync(filePath);
+      sizeBytes = stat.size;
       if (stat.size > this.maxAttachmentSizeBytes) {
-        console.warn(
-          `[RemoteHistoryStore] Skipping attachment "${name}" (${formatMiB(stat.size)} MiB): exceeds maxAttachmentSizeBytes limit of ${formatMiB(this.maxAttachmentSizeBytes)} MiB`
-        );
-        return null;
+        const reason = `${formatMiB(stat.size)} MiB exceeds the ${formatMiB(this.maxAttachmentSizeBytes)} MiB maxAttachmentSizeBytes limit`;
+        console.warn(`[RemoteHistoryStore] Skipping attachment "${name}" (${reason})`);
+        return {
+          ok: false,
+          notice: buildAttachmentNotice(
+            runId,
+            { ...item, size: stat.size },
+            'size-limit',
+            'warning',
+            reason
+          ),
+        };
       }
 
       // 2. Request presigned upload URL from server
+      stage = 'presign';
       const presignUrl = `${this.serverUrl}/api/v1/runs/${encodeURIComponent(runId)}/attachments/presign`;
       const presignRes = await this.fetchWithTimeout(presignUrl, {
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify({
           fileName: name,
-          contentType: contentType || 'application/octet-stream',
+          contentType,
           ...(projectId ? { projectId } : {}),
         }),
       });
 
       if (!presignRes.ok) {
-        if (presignRes.status === 400 || presignRes.status === 403) {
-          const detail = await this.readErrorMessage(presignRes);
-          console.warn(
-            `[RemoteHistoryStore] Attachment presign rejected (${presignRes.status}): ${detail}`
-          );
-        }
-        return null;
+        const rawDetail = await this.readErrorMessage(presignRes);
+        const collapsed = rawDetail.replace(/\s+/g, ' ').trim();
+        const detail = collapsed.length > 200 ? `${collapsed.slice(0, 197)}...` : collapsed;
+        const reason = detail
+          ? `presign rejected with HTTP ${presignRes.status}: ${detail}`
+          : `presign rejected with HTTP ${presignRes.status}`;
+        console.warn(
+          `[RemoteHistoryStore] Attachment presign rejected (${presignRes.status}): ${detail}`
+        );
+        return {
+          ok: false,
+          notice: buildAttachmentNotice(
+            runId,
+            { ...item, size: sizeBytes },
+            'presign-rejected',
+            'error',
+            reason
+          ),
+        };
       }
 
       const { uploadUrl, s3Key, storageKey, headers } = await this.parseJsonResponse<{
@@ -511,12 +615,24 @@ export class RemoteHistoryStore implements HistoryStore {
       }>(presignRes, presignUrl);
       const key = storageKey || s3Key;
       if (!uploadUrl || !key) {
-        return null;
+        const reason = 'presign response missing uploadUrl or storage key';
+        console.warn(`[RemoteHistoryStore] Attachment "${name}" failed: ${reason}`);
+        return {
+          ok: false,
+          notice: buildAttachmentNotice(
+            runId,
+            { ...item, size: sizeBytes },
+            'presign-malformed',
+            'error',
+            reason
+          ),
+        };
       }
 
       // 3. Stream the local file to the presigned URL with a bounded upload timeout.
       // Node's fetch requires `duplex: 'half'` for streaming request bodies; the RequestInit
       // typings do not model this, so the init object is cast.
+      stage = 'upload';
       const readStream = fs.createReadStream(filePath);
       try {
         const uploadRes = await this.fetchWithTimeout(
@@ -524,7 +640,7 @@ export class RemoteHistoryStore implements HistoryStore {
           {
             method: 'PUT',
             headers: {
-              'Content-Type': contentType || 'application/octet-stream',
+              'Content-Type': contentType,
               ...(headers || {}),
               'Content-Length': String(stat.size),
             },
@@ -535,21 +651,82 @@ export class RemoteHistoryStore implements HistoryStore {
         );
 
         if (!uploadRes.ok) {
+          const reason = `upload returned HTTP ${uploadRes.status}`;
           console.warn(
             `[RemoteHistoryStore] Attachment upload "${name}" failed with HTTP ${uploadRes.status}`
           );
-          return null;
+          return {
+            ok: false,
+            notice: buildAttachmentNotice(
+              runId,
+              { ...item, size: sizeBytes },
+              'upload-failed',
+              'error',
+              reason
+            ),
+          };
         }
 
-        return { s3Key: key };
+        return { ok: true, s3Key: key };
       } finally {
         // Release the file descriptor even when the upload fails or times out.
         readStream.destroy();
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
+      if (stage === 'stat' && (err as NodeJS.ErrnoException)?.code === 'ENOENT') {
+        const reason = 'file not found on disk';
+        console.warn(`[RemoteHistoryStore] Skipping attachment "${name}": ${reason}`);
+        return {
+          ok: false,
+          notice: buildAttachmentNotice(
+            runId,
+            { ...item, size: undefined },
+            'missing-file',
+            'warning',
+            reason
+          ),
+        };
+      }
+      if (stage === 'presign' && err instanceof RemoteNetworkError && err.kind === 'invalid-json') {
+        const reason = `malformed presign JSON response: ${message}`;
+        console.warn(`[RemoteHistoryStore] Attachment "${name}" failed: ${reason}`);
+        return {
+          ok: false,
+          notice: buildAttachmentNotice(
+            runId,
+            { ...item, size: sizeBytes },
+            'presign-malformed',
+            'error',
+            reason
+          ),
+        };
+      }
+      if (stage === 'upload' && err instanceof RemoteNetworkError && err.kind === 'timeout') {
+        const reason = `upload timed out after ${formatDuration(this.uploadTimeoutMs)}`;
+        console.warn(`[RemoteHistoryStore] Attachment upload "${name}" failed: ${message}`);
+        return {
+          ok: false,
+          notice: buildAttachmentNotice(
+            runId,
+            { ...item, size: sizeBytes },
+            'upload-timeout',
+            'error',
+            reason
+          ),
+        };
+      }
       console.warn(`[RemoteHistoryStore] Attachment upload "${name}" failed: ${message}`);
-      return null;
+      return {
+        ok: false,
+        notice: buildAttachmentNotice(
+          runId,
+          { ...item, size: sizeBytes },
+          'network-error',
+          'error',
+          message
+        ),
+      };
     }
   }
 
@@ -563,6 +740,16 @@ export class RemoteHistoryStore implements HistoryStore {
    * @returns The unique run ID assigned to this execution.
    */
   async saveRun(options: WriteRunHistoryOptions): Promise<string> {
+    this.lastSavedRunName = undefined;
+    this.lastSaveNotices = [];
+
+    if (!this.projectId) {
+      throw new RemoteHistoryError(
+        400,
+        'Remote history ingestion requires an explicit projectId (configure history.projectId or set ZEN_PROJECT_ID).'
+      );
+    }
+
     const runId = buildRunId(options.startTime, options.testRunName, options.shard, this.runId);
     const gitBranch = getGitBranch();
     const gitCommitInfo = getGitCommit();
@@ -583,18 +770,6 @@ export class RemoteHistoryStore implements HistoryStore {
     const cwd = process.cwd();
     const outputDir = path.resolve(cwd, options.outputDir || this.outputDir);
 
-    // Collect attachment tasks to upload with bounded concurrency
-    interface AttachmentToUpload {
-      file: string;
-      title: string;
-      project?: string;
-      status?: string;
-      name: string;
-      contentType?: string;
-      absPath: string;
-      size: number;
-    }
-
     const pendingUploads: AttachmentToUpload[] = [];
 
     for (const tc of options.testCases) {
@@ -614,7 +789,7 @@ export class RemoteHistoryStore implements HistoryStore {
         } else if (att.path) {
           // Binary attachment file on disk
           const absPath = path.isAbsolute(att.path) ? att.path : path.resolve(outputDir, att.path);
-          if (fs.existsSync(absPath)) {
+          try {
             const stats = fs.statSync(absPath);
             pendingUploads.push({
               file: tc.fileName,
@@ -626,16 +801,30 @@ export class RemoteHistoryStore implements HistoryStore {
               absPath,
               size: stats.size,
             });
+          } catch (err) {
+            if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') {
+              const reason = 'file not found on disk';
+              console.warn(`[RemoteHistoryStore] Skipping attachment "${att.name}": ${reason}`);
+              this.lastSaveNotices.push(
+                buildAttachmentNotice(
+                  runId,
+                  {
+                    name: att.name,
+                    file: tc.fileName,
+                    title: tc.title,
+                    project: tc.project,
+                  },
+                  'missing-file',
+                  'warning',
+                  reason
+                )
+              );
+            } else {
+              throw err;
+            }
           }
         }
       }
-    }
-
-    if (!this.projectId) {
-      throw new RemoteHistoryError(
-        400,
-        'Remote history ingestion requires an explicit projectId (configure history.projectId or set ZEN_PROJECT_ID).'
-      );
     }
 
     const resolvedProjectId = this.projectId;
@@ -647,30 +836,31 @@ export class RemoteHistoryStore implements HistoryStore {
       const chunk = pendingUploads.slice(i, i + CONCURRENCY);
       const results = await Promise.all(
         chunk.map(async (item) => {
-          const uploadInfo = await this.uploadAttachmentFile(
-            runId,
-            item.absPath,
-            item.name,
-            item.contentType || 'application/octet-stream',
-            resolvedProjectId
-          );
-          if (uploadInfo) {
+          const uploadResult = await this.uploadAttachmentFile(runId, item, resolvedProjectId);
+          if (uploadResult.ok) {
             return {
-              file: item.file,
-              title: item.title,
-              project: item.project,
-              status: item.status,
-              name: item.name,
-              contentType: item.contentType,
-              s3Key: uploadInfo.s3Key,
-              sizeBytes: item.size,
+              kind: 'uploaded' as const,
+              attachment: {
+                file: item.file,
+                title: item.title,
+                project: item.project,
+                status: item.status,
+                name: item.name,
+                contentType: item.contentType,
+                s3Key: uploadResult.s3Key,
+                sizeBytes: item.size,
+              },
             };
           }
-          return null;
+          return { kind: 'notice' as const, notice: uploadResult.notice };
         })
       );
       for (const res of results) {
-        if (res) uploadedAttachments.push(res);
+        if (res.kind === 'uploaded') {
+          uploadedAttachments.push(res.attachment);
+        } else {
+          this.lastSaveNotices.push(res.notice);
+        }
       }
     }
 
@@ -745,6 +935,9 @@ export class RemoteHistoryStore implements HistoryStore {
         };
       }),
       attachments: uploadedAttachments,
+      notices: this.lastSaveNotices,
+      configWarnings: options.configWarnings ?? [],
+      systemNotices: options.systemNotices ?? [],
     };
 
     const ingestTimeoutMs = Math.max(this.timeoutMs, 30000);
@@ -1129,6 +1322,16 @@ export class RemoteHistoryStore implements HistoryStore {
       testEnvironment: run.testEnvironment || undefined,
     };
     const runner = normalizeRunner(run.runner, summary);
+    const attachmentNotices =
+      Array.isArray(run.notices) && run.notices.length > 0 ? run.notices : undefined;
+    const configWarnings =
+      Array.isArray(run.configWarnings) && run.configWarnings.length > 0
+        ? run.configWarnings
+        : undefined;
+    const derivedSystemNotices = [
+      ...(Array.isArray(run.systemNotices) ? run.systemNotices : []),
+      ...(attachmentNotices ? aggregateAttachmentNotices(attachmentNotices) : []),
+    ];
     return {
       testRun: {
         projectName: run.projectName,
@@ -1137,6 +1340,9 @@ export class RemoteHistoryStore implements HistoryStore {
         summary,
         suites: buildSuitesFromCases(testCases),
         theme: 'Bamboo',
+        configWarnings,
+        systemNotices: derivedSystemNotices.length > 0 ? derivedSystemNotices : undefined,
+        attachmentNotices,
       },
     };
   }

@@ -66,6 +66,7 @@ export function migrateSchemaColumns(db: SqliteDatabase): void {
   execIgnored(db, 'ALTER TABLE history_runs ADD COLUMN executor_email TEXT;');
   execIgnored(db, 'ALTER TABLE history_runs ADD COLUMN config_warnings TEXT;');
   execIgnored(db, 'ALTER TABLE history_runs ADD COLUMN system_notices TEXT;');
+  execIgnored(db, 'ALTER TABLE history_runs ADD COLUMN attachment_notices TEXT;');
   execIgnored(db, 'ALTER TABLE history_runs ADD COLUMN project_id TEXT;');
 
   // history_meta (key/value store for derived identifiers such as project_id)

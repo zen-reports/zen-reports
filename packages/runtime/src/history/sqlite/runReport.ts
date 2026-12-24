@@ -2,7 +2,8 @@ import { buildSuitesFromCases } from '@zen-reports/zen-core';
 import type { Attachment, ReportData, ResultSummary, TestRun } from '@zen-reports/zen-core';
 import type { TestCase as TestCaseModel } from '@zen-reports/zen-core';
 import { normalizeRunner } from '../../runHistory.js';
-import { parseStringArray } from './coerce.js';
+import { aggregateAttachmentNotices } from '../attachmentNotices.js';
+import { parseAttachmentNotices, parseStringArray } from './coerce.js';
 import type { SqliteDatabase } from './types.js';
 
 /**
@@ -221,6 +222,13 @@ export function queryRunReport(db: SqliteDatabase, runId: string): ReportData | 
   const summary = toResultSummary(runRow, runnerVersion);
   const runner = normalizeRunner(runRow.runner, summary);
 
+  const attachmentNotices = parseAttachmentNotices(runRow.attachment_notices);
+  const rawSystemNotices = parseStringArray(runRow.system_notices) ?? [];
+  const derivedSystemNotices = [
+    ...rawSystemNotices,
+    ...(attachmentNotices ? aggregateAttachmentNotices(attachmentNotices) : []),
+  ];
+
   const testRun: TestRun = {
     summary,
     suites,
@@ -232,7 +240,8 @@ export function queryRunReport(db: SqliteDatabase, runId: string): ReportData | 
     runner,
     enableHistory: 'auto',
     configWarnings: parseStringArray(runRow.config_warnings),
-    systemNotices: parseStringArray(runRow.system_notices),
+    systemNotices: derivedSystemNotices.length > 0 ? derivedSystemNotices : undefined,
+    attachmentNotices,
   };
 
   return { testRun };

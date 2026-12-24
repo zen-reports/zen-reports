@@ -40,11 +40,12 @@ packages/runtime/
     │   ├── historyOptions.ts # History store options & projectId advisory
     │   └── legacyRuns.ts     # Legacy JSONL run counting
     ├── history/
-    │   ├── HistoryStore.ts      # Storage adapter interface
+    │   ├── HistoryStore.ts       # Storage adapter interface
     │   ├── RemoteHistoryStore.ts # Zen Server ingestion/query client
-    │   ├── migration.ts         # JSONL → SQLite migration entry point
-    │   ├── schema.ts            # Table, index & view SQL
-    │   ├── upload.ts            # Local run upload to a remote server
+    │   ├── attachmentNotices.ts  # Run-level aggregation of attachment upload notices
+    │   ├── migration.ts          # JSONL → SQLite migration entry point
+    │   ├── schema.ts             # Table, index & view SQL
+    │   ├── upload.ts             # Local run upload to a remote server
     │   └── sqlite/
     │       ├── SqliteHistoryStore.ts # Thin facade: connection + lifecycle orchestration
     │       ├── types.ts              # Store option & result types
@@ -71,17 +72,18 @@ packages/runtime/
 
 ## Key Responsibilities
 
-| Module                          | Purpose                                                                                                                                                                                                                                                   |
-| :------------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `config/*`                      | Discovers and validates `zen.config.ts`/`zen.config.js`, merges inline options, resolves run numbers, executor identity, and output dir, and emits config warnings (orchestrated by `resolveConfig.ts` across focused modules)                            |
-| `history/sqlite/*`              | SQLite history engine: schema creation & migration, run/test-case/attachment writes, analytics queries, cleanup, and JSONL migration                                                                                                                      |
-| `history/RemoteHistoryStore.ts` | Zen Server history client with `projectId` fallback, bounded request timeouts, credential-redacted errors, and a two-class contract: `RemoteHistoryError` (HTTP status) vs `RemoteNetworkError` (timeout / unreachable / invalid JSON / invalid response) |
-| `history/upload.ts`             | Uploads locally persisted runs to a remote Zen server                                                                                                                                                                                                     |
-| `runHistoryWriter.ts`           | Buffers pending runs and dispatches them to the SQLite or remote store                                                                                                                                                                                    |
-| `attachmentManager.ts`          | Normalizes runner-specific attachments (Playwright `test.attach`, Vitest `recordArtifact`) into the shared `RawAttachment` shape                                                                                                                          |
-| `htmlUtils.ts`                  | Prunes report data for summary pages and updates existing HTML report bundles in place                                                                                                                                                                    |
-| `reportLauncher.ts`             | Resolves the `zr show` command and opens the generated report in a browser                                                                                                                                                                                |
-| `system.ts`                     | Detects OS name, runner versions, execution environment, and the report output directory                                                                                                                                                                  |
+| Module                          | Purpose                                                                                                                                                                                                                                                                                                                             |
+| :------------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `config/*`                      | Discovers and validates `zen.config.ts`/`zen.config.js`, merges inline options, resolves run numbers, executor identity, and output dir, and emits config warnings (orchestrated by `resolveConfig.ts` across focused modules)                                                                                                      |
+| `history/sqlite/*`              | SQLite history engine: schema creation & migration, run/test-case/attachment writes, analytics queries, cleanup, and JSONL migration                                                                                                                                                                                                |
+| `history/attachmentNotices.ts`  | Aggregates structured per-attachment upload notices (`AttachmentNotice[]`) into at most two severity-prefixed run-level strings (`warning:` / `error:`)                                                                                                                                                                             |
+| `history/RemoteHistoryStore.ts` | Zen Server history client with `projectId` fallback, bounded request timeouts, credential-redacted errors, structured attachment upload notices (`getLastSavedAttachmentNotices()`), and a two-class contract: `RemoteHistoryError` (HTTP status) vs `RemoteNetworkError` (timeout / unreachable / invalid JSON / invalid response) |
+| `history/upload.ts`             | Uploads locally persisted runs to a remote Zen server, forwarding raw (non-derived) `system_notices` via `getRawSystemNotices` to avoid double-aggregating attachment notices                                                                                                                                                       |
+| `runHistoryWriter.ts`           | Buffers pending runs and dispatches them to the SQLite or remote store                                                                                                                                                                                                                                                              |
+| `attachmentManager.ts`          | Normalizes runner-specific attachments (Playwright `test.attach`, Vitest `recordArtifact`) into the shared `RawAttachment` shape                                                                                                                                                                                                    |
+| `htmlUtils.ts`                  | Prunes report data for summary pages and updates existing HTML report bundles in place                                                                                                                                                                                                                                              |
+| `reportLauncher.ts`             | Resolves the `zr show` command and opens the generated report in a browser                                                                                                                                                                                                                                                          |
+| `system.ts`                     | Detects OS name, runner versions, execution environment, and the report output directory                                                                                                                                                                                                                                            |
 
 ---
 

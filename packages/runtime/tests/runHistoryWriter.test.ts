@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeEach, expect, test } from 'vitest';
+import { afterAll, afterEach, beforeEach, expect, test, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -218,5 +218,152 @@ test.describe('writeRunHistory project id resolution', () => {
     await writeRunHistory(makeOptions({ outputDir, projectName: 'vitest' }));
 
     expect(await readProjectIds(path.join(outputDir, 'history.db'))).toEqual(['vitest']);
+  });
+});
+
+test.describe('writeRunHistory remote attachment notices', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    process.exitCode = undefined;
+  });
+
+  test('remote success prints and returns merged attachment notices', async () => {
+    const outputDir = makeTempDir('writer-remote-ok-');
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ success: true, runName: 'Run #1' }), { status: 201 })
+    );
+
+    const options = makeOptions({
+      outputDir,
+      systemNotices: ['pre-existing'],
+      testCases: [
+        {
+          title: 'has missing file',
+          parent: 'Suite',
+          project: 'chromium',
+          fileName: 'a.spec.ts',
+          status: 'passed',
+          duration: 10,
+          attachments: [
+            {
+              name: 'missing.png',
+              contentType: 'image/png',
+              path: path.join(outputDir, 'nope.png'),
+            },
+          ],
+        },
+      ],
+      historyConfig: {
+        mode: 'remote',
+        serverUrl: 'https://api.example.test',
+        projectId: 'proj-1',
+      },
+    });
+
+    const notices = await writeRunHistory(options);
+
+    expect(notices).toEqual([
+      'pre-existing',
+      'warning:Skipped 1 attachment during remote upload: missing.png (file not found on disk, test "has missing file").',
+    ]);
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('Skipped 1 attachment'));
+  });
+
+  test('remote fallback salvages attachment notices into SQLite without double-aggregating raw system_notices', async () => {
+    const outputDir = makeTempDir('writer-remote-fallback-');
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: 'boom' }), { status: 500 })
+    );
+
+    const options = makeOptions({
+      outputDir,
+      testCases: [
+        {
+          title: 'has missing file',
+          parent: 'Suite',
+          project: 'chromium',
+          fileName: 'a.spec.ts',
+          status: 'passed',
+          duration: 10,
+          attachments: [
+            {
+              name: 'missing.png',
+              contentType: 'image/png',
+              path: path.join(outputDir, 'nope.png'),
+            },
+          ],
+        },
+      ],
+      historyConfig: {
+        mode: 'remote',
+        serverUrl: 'https://api.example.test',
+        projectId: 'proj-1',
+        fallbackToLocal: true,
+      },
+    });
+
+    const notices = await writeRunHistory(options);
+    expect(notices?.some((n) => n.includes('Skipped 1 attachment'))).toBe(true);
+
+    const store = new SqliteHistoryStore({ dbPath: path.join(outputDir, 'history.db') });
+    try {
+      const runs = await store.listRuns();
+      const runId = runs[0].run_id;
+      const rawNotices = await store.getRawSystemNotices(runId);
+      expect(rawNotices).toEqual([
+        'warning:Remote history ingestion server unreachable or rejected upload. Execution history was preserved in local SQLite storage.',
+      ]);
+      const report = await store.getRunReport(runId);
+      expect(report?.testRun.attachmentNotices).toHaveLength(1);
+      expect(report?.testRun.systemNotices).toEqual([
+        'warning:Remote history ingestion server unreachable or rejected upload. Execution history was preserved in local SQLite storage.',
+        'warning:Skipped 1 attachment during remote upload: missing.png (file not found on disk, test "has missing file").',
+      ]);
+    } finally {
+      await store.close();
+    }
+  });
+
+  test('fallbackToLocal: false still prints salvaged attachment notices when ingest fails', async () => {
+    const outputDir = makeTempDir('writer-remote-no-fallback-');
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: 'boom' }), { status: 500 })
+    );
+
+    const options = makeOptions({
+      outputDir,
+      testCases: [
+        {
+          title: 'has missing file',
+          parent: 'Suite',
+          project: 'chromium',
+          fileName: 'a.spec.ts',
+          status: 'passed',
+          duration: 10,
+          attachments: [
+            {
+              name: 'missing.png',
+              contentType: 'image/png',
+              path: path.join(outputDir, 'nope.png'),
+            },
+          ],
+        },
+      ],
+      historyConfig: {
+        mode: 'remote',
+        serverUrl: 'https://api.example.test',
+        projectId: 'proj-1',
+        fallbackToLocal: false,
+      },
+    });
+
+    const result = await writeRunHistory(options);
+    expect(result).toBeUndefined();
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('Skipped 1 attachment'));
+    expect(process.exitCode).toBe(1);
   });
 });

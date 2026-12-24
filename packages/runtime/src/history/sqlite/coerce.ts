@@ -1,3 +1,4 @@
+import type { AttachmentNotice } from '@zen-reports/zen-core';
 import type { ProjectSummaryRow } from './types.js';
 
 /**
@@ -59,6 +60,44 @@ export function parseStringArray(value: unknown): string[] | undefined {
     // Malformed JSON fallback
   }
   return undefined;
+}
+
+/**
+ * Safely parses a JSON serialized array of structured {@linkcode AttachmentNotice} records.
+ *
+ * @param value - Raw database value to parse.
+ * @returns Array of validated attachment notice objects, or undefined when empty or malformed.
+ */
+export function parseAttachmentNotices(value: unknown): AttachmentNotice[] | undefined {
+  if (!value) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(String(value));
+    if (!Array.isArray(parsed) || parsed.length === 0) {
+      return undefined;
+    }
+    const valid = parsed.every((entry) => {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return false;
+      const obj = entry as Record<string, unknown>;
+      const attachment = obj.attachment as Record<string, unknown> | undefined;
+      return (
+        (obj.severity === 'warning' || obj.severity === 'error') &&
+        typeof obj.category === 'string' &&
+        obj.category.trim().length > 0 &&
+        typeof obj.reason === 'string' &&
+        obj.reason.trim().length > 0 &&
+        Boolean(
+          attachment &&
+          typeof attachment === 'object' &&
+          !Array.isArray(attachment) &&
+          typeof attachment.name === 'string' &&
+          attachment.name.trim().length > 0
+        )
+      );
+    });
+    return valid ? (parsed as AttachmentNotice[]) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /**

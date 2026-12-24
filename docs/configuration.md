@@ -146,7 +146,7 @@ history: {
   fallbackToLocal: true, // optional; default true — keeps a local SQLite copy when the server is unreachable
   timeoutMs: 10000, // optional; default 10000 ms — read queries use it directly; the ingestion POST gets a 30s floor
   uploadTimeoutMs: 300000, // optional; default max(timeoutMs, 300000) ms — bounded timeout for binary attachment PUT uploads; must be positive and finite
-  maxAttachmentSizeBytes: 200 * 1024 * 1024, // optional; default 200 MiB — larger attachments are skipped with a warning instead of uploaded
+  maxAttachmentSizeBytes: 200 * 1024 * 1024, // optional; default 200 MiB — larger attachments are skipped and surfaced as warning notices instead of uploaded
 }
 ```
 

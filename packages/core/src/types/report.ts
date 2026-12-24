@@ -1,4 +1,5 @@
 import type { HistoryConfig } from './history.js';
+import type { AttachmentNotice } from './notifications.js';
 /**
  * Default label recorded for a run's target environment when neither the
  * `ZEN_REPORT_ENV` environment variable nor the `testEnvironment` option is set.
@@ -102,6 +103,8 @@ export interface TestRun {
   openAutomatically?: 'always' | 'never' | 'on-failure-only';
   configWarnings?: string[];
   systemNotices?: string[];
+  /** Structured per-attachment upload notices captured during remote ingestion. */
+  attachmentNotices?: AttachmentNotice[];
 }
 
 export interface ReportData {

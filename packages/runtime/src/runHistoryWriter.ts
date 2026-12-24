@@ -2,9 +2,15 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { SqliteHistoryStore } from './history/sqlite/SqliteHistoryStore.js';
 import { RemoteHistoryStore } from './history/RemoteHistoryStore.js';
+import { aggregateAttachmentNotices } from './history/attachmentNotices.js';
 import { buildRunId, deriveProjectId } from './runHistory.js';
 import { formatZenMessage } from '@zen-reports/zen-core';
-import type { HistoryConfig, ResultSummary, TestCase } from '@zen-reports/zen-core';
+import type {
+  AttachmentNotice,
+  HistoryConfig,
+  ResultSummary,
+  TestCase,
+} from '@zen-reports/zen-core';
 
 export interface ShardConfig {
   current: number;
@@ -43,6 +49,8 @@ export interface WriteRunHistoryOptions {
   windowSize?: number;
   configWarnings?: string[];
   systemNotices?: string[];
+  /** Structured per-attachment upload notices to persist in SQLite and pending-run sidecars. */
+  attachmentNotices?: AttachmentNotice[];
   onResolvedTestRunName?: (resolvedName: string) => void;
 }
 
@@ -252,6 +260,24 @@ async function writeLocalHistory(
 }
 
 /**
+ * Prints aggregated attachment upload notices using the appropriate severity channel.
+ *
+ * @param aggregatedNotices - Severity-prefixed notice strings from `aggregateAttachmentNotices`.
+ * @returns {void}
+ */
+function printAggregatedAttachmentNotices(aggregatedNotices: string[]): void {
+  for (const notice of aggregatedNotices) {
+    if (notice.startsWith('error:')) {
+      printZenError(notice.replace(/^error:\s*/i, ''));
+    } else if (notice.startsWith('warning:')) {
+      printZenWarning(notice.replace(/^warning:\s*/i, ''));
+    } else {
+      printZenWarning(notice);
+    }
+  }
+}
+
+/**
  * Resolves the stable project identifier that groups history runs.
  *
  * Local runs otherwise fall back to the project name, so renaming the repository or package
@@ -320,8 +346,22 @@ export async function writeRunHistory(
         if (resolvedName && options.onResolvedTestRunName) {
           options.onResolvedTestRunName(resolvedName);
         }
-        return;
+        const attachmentNotices = remoteStore.getLastSavedAttachmentNotices();
+        const aggregatedNotices = aggregateAttachmentNotices(attachmentNotices);
+        if (aggregatedNotices.length > 0) {
+          printAggregatedAttachmentNotices(aggregatedNotices);
+          return options.systemNotices
+            ? [...options.systemNotices, ...aggregatedNotices]
+            : aggregatedNotices;
+        }
+        return options.systemNotices;
       } catch (remoteError) {
+        const salvagedAttachmentNotices = remoteStore?.getLastSavedAttachmentNotices() ?? [];
+        const aggregatedAttachmentNotices = aggregateAttachmentNotices(salvagedAttachmentNotices);
+        if (aggregatedAttachmentNotices.length > 0) {
+          printAggregatedAttachmentNotices(aggregatedAttachmentNotices);
+        }
+
         if (!fallbackToLocal) {
           const message = remoteError instanceof Error ? remoteError.message : String(remoteError);
           console.error(
@@ -338,17 +378,30 @@ export async function writeRunHistory(
 
         const notice =
           'warning:Remote history ingestion server unreachable or rejected upload. Execution history was preserved in local SQLite storage.';
-        const systemNotices = options.systemNotices ? [...options.systemNotices, notice] : [notice];
+        const rawSystemNotices = options.systemNotices
+          ? [...options.systemNotices, notice]
+          : [notice];
+        const mergedSystemNotices = [...rawSystemNotices, ...aggregatedAttachmentNotices];
 
         const dbPath = resolveHistoryDbPath(normalizedCwd, outputDir, options.historyConfig);
         const result = await writeLocalHistory(
           dbPath,
           outputDir,
-          { ...options, systemNotices },
+          {
+            ...options,
+            systemNotices: rawSystemNotices,
+            attachmentNotices:
+              salvagedAttachmentNotices.length > 0 ? salvagedAttachmentNotices : undefined,
+          },
           options.maxRuns,
           options.windowSize
         );
-        return result ?? systemNotices;
+        if (!result) {
+          return mergedSystemNotices;
+        }
+        return aggregatedAttachmentNotices.length > 0
+          ? [...result, ...aggregatedAttachmentNotices]
+          : result;
       } finally {
         if (remoteStore) {
           await remoteStore.close();

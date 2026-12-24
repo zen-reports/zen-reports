@@ -66,6 +66,7 @@ export async function uploadLocalRunsToRemote(
         }
 
         const inferredRunner = normalizeRunner(testRun.runner, testRun.summary);
+        const rawSystemNotices = await sqliteStore.getRawSystemNotices(runId);
 
         await remoteStore.saveRun({
           startTime: testRun.summary.startTime,
@@ -81,7 +82,7 @@ export async function uploadLocalRunsToRemote(
           endedAt: testRun.summary.endTime,
           testCases,
           configWarnings: testRun.configWarnings,
-          systemNotices: testRun.systemNotices,
+          systemNotices: rawSystemNotices,
         });
 
         uploadedRunIds.push(runId);

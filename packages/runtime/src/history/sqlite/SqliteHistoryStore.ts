@@ -17,6 +17,7 @@ import type {
   SqliteDatabase,
   SqliteHistoryStoreOptions,
 } from './types.js';
+import { parseStringArray } from './coerce.js';
 import { openDatabase } from './connection.js';
 import { queryProjects, queryRuns } from './queries.js';
 import { migrateLegacyRunsDir } from './jsonlMigration.js';
@@ -206,6 +207,24 @@ export class SqliteHistoryStore implements HistoryStore {
   async getRunReport(runId: string): Promise<ReportData | null> {
     const db = await this.readyDb();
     return queryRunReport(db, runId);
+  }
+
+  /**
+   * Returns the raw (non-derived) `system_notices` array persisted for a run, excluding any
+   * aggregated attachment upload notices derived by `getRunReport`.
+   *
+   * Used by `uploadLocalRunsToRemote` so re-uploading a local run does not duplicate or carry
+   * forward stale derived attachment notice strings.
+   *
+   * @param runId - The run identifier to look up.
+   * @returns Persisted system notice strings, or undefined when absent.
+   */
+  async getRawSystemNotices(runId: string): Promise<string[] | undefined> {
+    const db = await this.readyDb();
+    const row = db
+      .prepare('SELECT system_notices FROM history_runs WHERE run_id = ?')
+      .get(runId) as { system_notices?: unknown } | undefined;
+    return parseStringArray(row?.system_notices);
   }
 
   /**

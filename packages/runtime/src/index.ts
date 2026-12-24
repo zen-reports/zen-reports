@@ -35,6 +35,7 @@ export type {
 export type { HistoryStore } from './history/HistoryStore.js';
 export { migrateJsonlToSqlite } from './history/migration.js';
 export type { MigrationOptions, MigrationResult } from './history/migration.js';
+export { aggregateAttachmentNotices } from './history/attachmentNotices.js';
 export { uploadLocalRunsToRemote } from './history/upload.js';
 export type { UploadLocalRunsOptions, UploadLocalRunsResult } from './history/upload.js';
 

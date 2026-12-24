@@ -1,6 +1,34 @@
 export type NotificationCategory = 'warning' | 'info' | 'error' | 'success';
 export type NotificationScope = 'run' | 'system';
 
+/** Severity level for a structured remote attachment upload notice. */
+export type AttachmentNoticeSeverity = 'warning' | 'error';
+
+/** Failure or skip category for a remote attachment upload attempt. */
+export type AttachmentNoticeCategory =
+  | 'size-limit'
+  | 'missing-file'
+  | 'presign-rejected'
+  | 'presign-malformed'
+  | 'upload-failed'
+  | 'upload-timeout'
+  | 'network-error';
+
+/** Structured per-attachment notice captured when a remote upload is skipped or fails. */
+export interface AttachmentNotice {
+  severity: AttachmentNoticeSeverity;
+  category: AttachmentNoticeCategory;
+  reason: string;
+  attachment: {
+    name: string;
+    sizeBytes?: number;
+    testFile?: string;
+    testTitle?: string;
+    project?: string;
+    testId?: string;
+  };
+}
+
 export interface AppNotification {
   id: string;
   category: NotificationCategory;
