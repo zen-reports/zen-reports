@@ -2,9 +2,11 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import {
   buildLocalHistoryConfig,
-  EnvVarField,
+  buildRemoteHistoryConfig,
   ModifiedDot,
   parseNumberOrDefault,
+  parsePositiveNumberOrDefault,
+  escapeSnippetString,
 } from '@/components/layout/configGeneratorHelpers';
 
 describe('configGeneratorHelpers', () => {
@@ -14,6 +16,17 @@ describe('configGeneratorHelpers', () => {
       expect(parseNumberOrDefault('0', 10)).toBe(0);
       expect(parseNumberOrDefault('', 10)).toBe(10);
       expect(parseNumberOrDefault('abc', 10)).toBe(10);
+    });
+  });
+
+  describe('parsePositiveNumberOrDefault', () => {
+    it('parses positive finite numbers and falls back for zero, negative, non-finite, or empty input', () => {
+      expect(parsePositiveNumberOrDefault('42', 10)).toBe(42);
+      expect(parsePositiveNumberOrDefault('0', 10)).toBe(10);
+      expect(parsePositiveNumberOrDefault('-1', 10)).toBe(10);
+      expect(parsePositiveNumberOrDefault('Infinity', 10)).toBe(10);
+      expect(parsePositiveNumberOrDefault('', 10)).toBe(10);
+      expect(parsePositiveNumberOrDefault('abc', 10)).toBe(10);
     });
   });
 
@@ -35,20 +48,100 @@ describe('configGeneratorHelpers', () => {
     });
   });
 
-  describe('EnvVarField', () => {
-    it('renders label, read-only env var input, and default tooltip', () => {
-      render(<EnvVarField label="Server URL" envVar="ZEN_SERVER_URL" />);
+  describe('buildRemoteHistoryConfig', () => {
+    const baseInput = {
+      projectId: '',
+      runId: '',
+      fallbackToLocal: true,
+      timeoutMs: '',
+      uploadTimeoutMs: '',
+      maxAttachmentSizeMib: '',
+    };
 
-      expect(screen.getByText('Server URL')).toBeInTheDocument();
-      expect(screen.getByText('(Required)')).toBeInTheDocument();
-      const input = screen.getByLabelText('process.env.ZEN_SERVER_URL') as HTMLInputElement;
-      expect(input.value).toBe('process.env.ZEN_SERVER_URL');
-      expect(input.readOnly).toBe(true);
+    it('resolves defaults and suppresses emit flags when every field is empty', () => {
+      const result = buildRemoteHistoryConfig(baseInput);
+      expect(result.timeoutMs).toBe(10000);
+      expect(result.uploadTimeoutMs).toBe(300000);
+      expect(result.maxAttachmentSizeBytes).toBe(200 * 1024 * 1024);
+      expect(result.emitRunId).toBe(false);
+      expect(result.emitFallbackToLocal).toBe(false);
+      expect(result.emitTimeoutMs).toBe(false);
+      expect(result.emitUploadTimeoutMs).toBe(false);
+      expect(result.emitMaxAttachmentSizeBytes).toBe(false);
     });
 
-    it('renders custom tooltip when provided', () => {
-      render(<EnvVarField label="API Key" envVar="ZEN_SERVER_API_KEY" tooltip="Secret token" />);
-      expect(screen.getByLabelText('process.env.ZEN_SERVER_API_KEY')).toBeInTheDocument();
+    it('converts MiB to bytes and flags every changed field', () => {
+      const result = buildRemoteHistoryConfig({
+        ...baseInput,
+        projectId: 'frontend-e2e',
+        runId: 'run-123',
+        fallbackToLocal: false,
+        timeoutMs: '15000',
+        uploadTimeoutMs: '600000',
+        maxAttachmentSizeMib: '50',
+      });
+      expect(result.projectId).toBe('frontend-e2e');
+      expect(result.runId).toBe('run-123');
+      expect(result.maxAttachmentSizeBytes).toBe(50 * 1024 * 1024);
+      expect(result.emitRunId).toBe(true);
+      expect(result.emitFallbackToLocal).toBe(true);
+      expect(result.emitTimeoutMs).toBe(true);
+      expect(result.emitUploadTimeoutMs).toBe(true);
+      expect(result.emitMaxAttachmentSizeBytes).toBe(true);
+    });
+
+    it('falls back to defaults for invalid numeric input without flagging changes', () => {
+      const result = buildRemoteHistoryConfig({
+        ...baseInput,
+        timeoutMs: 'abc',
+        uploadTimeoutMs: '',
+        maxAttachmentSizeMib: 'not-a-number',
+      });
+      expect(result.timeoutMs).toBe(10000);
+      expect(result.uploadTimeoutMs).toBe(300000);
+      expect(result.maxAttachmentSizeBytes).toBe(200 * 1024 * 1024);
+      expect(result.emitTimeoutMs).toBe(false);
+      expect(result.emitUploadTimeoutMs).toBe(false);
+      expect(result.emitMaxAttachmentSizeBytes).toBe(false);
+    });
+
+    it('treats a blank or whitespace-only run id as not emitted', () => {
+      expect(buildRemoteHistoryConfig({ ...baseInput, runId: '   ' }).emitRunId).toBe(false);
+      expect(buildRemoteHistoryConfig({ ...baseInput, runId: 'abc' }).emitRunId).toBe(true);
+    });
+
+    it('falls back to defaults for zero, negative, and non-finite numeric input', () => {
+      const result = buildRemoteHistoryConfig({
+        ...baseInput,
+        timeoutMs: '0',
+        uploadTimeoutMs: '-5',
+        maxAttachmentSizeMib: 'Infinity',
+      });
+      expect(result.timeoutMs).toBe(10000);
+      expect(result.uploadTimeoutMs).toBe(300000);
+      expect(result.maxAttachmentSizeBytes).toBe(200 * 1024 * 1024);
+      expect(result.emitTimeoutMs).toBe(false);
+      expect(result.emitUploadTimeoutMs).toBe(false);
+      expect(result.emitMaxAttachmentSizeBytes).toBe(false);
+    });
+
+    it('trims surrounding whitespace from projectId and runId', () => {
+      const result = buildRemoteHistoryConfig({
+        ...baseInput,
+        projectId: '  frontend-e2e  ',
+        runId: '  run-123  ',
+      });
+      expect(result.projectId).toBe('frontend-e2e');
+      expect(result.runId).toBe('run-123');
+      expect(result.emitRunId).toBe(true);
+    });
+  });
+
+  describe('escapeSnippetString', () => {
+    it('escapes backslashes and single quotes while leaving plain text untouched', () => {
+      expect(escapeSnippetString("it's")).toBe("it\\'s");
+      expect(escapeSnippetString('a\\b')).toBe('a\\\\b');
+      expect(escapeSnippetString('frontend-e2e')).toBe('frontend-e2e');
     });
   });
 

@@ -1,7 +1,13 @@
 import InfoTooltip from '../shared/InfoTooltip';
 import DropdownSelect from '../shared/DropdownSelect';
 import type { DropdownSelectOption } from '../shared/DropdownSelect';
-import { EnvVarField, ModifiedDot, REMOTE_ENV } from './configGeneratorHelpers';
+import {
+  ModifiedDot,
+  REMOTE_ENV,
+  REMOTE_TIMEOUT_DEFAULT_MS,
+  REMOTE_UPLOAD_TIMEOUT_DEFAULT_MS,
+  REMOTE_MAX_ATTACHMENT_DEFAULT_MIB,
+} from './configGeneratorHelpers';
 import type { ConfigState } from './configGeneratorHelpers';
 
 /** History recording mode supported by the config generator. */
@@ -20,12 +26,18 @@ export interface ConfigGeneratorHistorySectionProps {
   historyMode: HistoryMode;
   setHistoryMode: (mode: HistoryMode) => void;
   isHistoryModeChanged: boolean;
+  projectId: string;
+  setProjectId: (value: string) => void;
   runId: string;
   setRunId: (value: string) => void;
   fallbackToLocal: boolean;
   setFallbackToLocal: (value: boolean) => void;
   timeoutMs: string;
   setTimeoutMs: (value: string) => void;
+  uploadTimeoutMs: string;
+  setUploadTimeoutMs: (value: string) => void;
+  maxAttachmentSizeMib: string;
+  setMaxAttachmentSizeMib: (value: string) => void;
   dbFilename: string;
   setDbFilename: (value: string) => void;
   windowSize: string;
@@ -39,8 +51,9 @@ export interface ConfigGeneratorHistorySectionProps {
 
 /**
  * Renders the History configuration section inside the Config Generator modal, including
- * recording mode selection, remote server env-var guidance, and the collapsible advanced
- * settings accordion for both remote and local SQLite/DuckDB modes.
+ * recording mode selection, remote connection fields with environment-variable guidance for
+ * credentials, and a collapsible accordion titled "Connection & Uploads" for remote mode or
+ * "Advanced History Settings" for local SQLite/DuckDB mode.
  *
  * @param props - History field values, change setters, and baseline config for modified indicators.
  * @returns The rendered History configuration section.
@@ -49,12 +62,18 @@ export function ConfigGeneratorHistorySection({
   historyMode,
   setHistoryMode,
   isHistoryModeChanged,
+  projectId,
+  setProjectId,
   runId,
   setRunId,
   fallbackToLocal,
   setFallbackToLocal,
   timeoutMs,
   setTimeoutMs,
+  uploadTimeoutMs,
+  setUploadTimeoutMs,
+  maxAttachmentSizeMib,
+  setMaxAttachmentSizeMib,
   dbFilename,
   setDbFilename,
   windowSize,
@@ -85,7 +104,10 @@ export function ConfigGeneratorHistorySection({
           onChange={(nextMode) => {
             setHistoryMode(nextMode);
             if (nextMode === 'remote') {
-              if (!timeoutMs) setTimeoutMs('5000');
+              if (!timeoutMs) setTimeoutMs(String(REMOTE_TIMEOUT_DEFAULT_MS));
+              if (!uploadTimeoutMs) setUploadTimeoutMs(String(REMOTE_UPLOAD_TIMEOUT_DEFAULT_MS));
+              if (!maxAttachmentSizeMib)
+                setMaxAttachmentSizeMib(String(REMOTE_MAX_ATTACHMENT_DEFAULT_MIB));
             } else if (nextMode !== 'disabled') {
               if (!dbFilename) setDbFilename('history.db');
               if (!windowSize) setWindowSize('50');
@@ -100,17 +122,55 @@ export function ConfigGeneratorHistorySection({
       </div>
 
       {historyMode === 'remote' && (
-        <div className="space-y-1.5 rounded-md border border-border-default bg-canvas p-2.5">
-          <div className="grid grid-cols-2 gap-2.5">
-            <EnvVarField label="Server URL" envVar={REMOTE_ENV.serverUrl} />
-            <EnvVarField label="API Key" envVar={REMOTE_ENV.apiKey} />
-            <EnvVarField
-              label="Project ID"
-              envVar={REMOTE_ENV.projectId}
-              tooltip={`Uses process.env.${REMOTE_ENV.projectId}. Must match your API key's project scope — the server rejects ingestion with 403 when they differ.`}
-            />
+        <div className="space-y-2 rounded-md border border-border-default bg-canvas p-2.5">
+          {/* Credentials are read from environment variables, never hardcoded in config. */}
+          <div className="space-y-0.5 text-[10px] leading-relaxed text-text-muted">
+            <p>
+              Server URL:&nbsp;<span className="font-mono">process.env.{REMOTE_ENV.serverUrl}</span>
+            </p>
+            <p>
+              API Key:&nbsp;<span className="font-mono">process.env.{REMOTE_ENV.apiKey}</span>
+            </p>
           </div>
-          <div className="mt-2.5 flex items-start gap-2 rounded-md border border-l-2 border-border-default/70 border-l-accent-blue bg-surface-100/50 px-2.5 py-1.5 dark:bg-surface-100/30">
+
+          {/* Project ID and Run ID */}
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-text-ink dark:text-text-on-primary">
+                <span>Project ID</span>
+                <InfoTooltip
+                  text="Must match your API key's project scope — the server rejects ingestion with 403 when they differ. Leave blank to fall back to process.env.ZEN_PROJECT_ID."
+                  position="top"
+                />
+              </label>
+              <input
+                type="text"
+                value={projectId}
+                onChange={(e) => setProjectId(e.target.value)}
+                placeholder="frontend-e2e"
+                className="w-full rounded-md border border-border-default bg-canvas px-2 py-1 text-xs text-text-ink focus:border-accent-blue focus:outline-hidden dark:text-text-on-primary"
+              />
+              <p className="mt-1 text-[10px] text-text-muted">Hyphenate words; avoid spaces.</p>
+            </div>
+            <div>
+              <label className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-text-ink dark:text-text-on-primary">
+                <span>Run ID (Optional)</span>
+                <InfoTooltip
+                  text="Unique identifier for deduplication across sharded CI runs. When omitted, Zen Reports falls back to CI environment variables (ZEN_REPORTER_RUN_ID or GITHUB_RUN_ID), then a deterministic ID derived from the run's start time, name, and shard."
+                  position="top"
+                />
+              </label>
+              <input
+                type="text"
+                value={runId}
+                onChange={(e) => setRunId(e.target.value)}
+                placeholder="e.g. process.env.GITHUB_RUN_ID"
+                className="w-full rounded-md border border-border-default bg-canvas px-2 py-1 text-xs text-text-ink focus:border-accent-blue focus:outline-hidden dark:text-text-on-primary"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-start gap-2 rounded-md border border-l-2 border-border-default/70 border-l-accent-blue bg-surface-100/50 px-2.5 py-1.5 dark:bg-surface-100/30">
             <InfoTooltip
               text="Zen Reports connects via HTTP and uploads artifacts via presigned URLs. Database (DATABASE_URL) and object storage (S3/GCS/Azure) are configured on your Zen Server instance, not in Zen Reports."
               position="top"
@@ -127,7 +187,7 @@ export function ConfigGeneratorHistorySection({
         </div>
       )}
 
-      {/* Advanced History Options Accordion (visible for Remote Zen Server or Explicitly Enabled local) */}
+      {/* Connection & Uploads (remote) / Advanced History Settings (local) accordion */}
       {(historyMode === 'remote' || historyMode === 'enabled') && (
         <div className="rounded-md border border-border-default/70 bg-canvas/60">
           <button
@@ -136,11 +196,14 @@ export function ConfigGeneratorHistorySection({
             className="flex w-full cursor-pointer items-center justify-between px-2.5 py-1.5 text-left font-medium text-text-ink transition-colors hover:bg-surface-100/50 dark:text-text-on-primary dark:hover:bg-surface-100/20"
           >
             <span className="flex items-center gap-1.5 text-[11px]">
-              <span>Advanced History Settings</span>
+              <span>
+                {historyMode === 'remote' ? 'Connection & Uploads' : 'Advanced History Settings'}
+              </span>
               {(historyMode === 'remote'
-                ? runId !== initialConfig.runId ||
-                  fallbackToLocal !== initialConfig.fallbackToLocal ||
-                  timeoutMs !== initialConfig.timeoutMs
+                ? timeoutMs !== initialConfig.timeoutMs ||
+                  uploadTimeoutMs !== initialConfig.uploadTimeoutMs ||
+                  maxAttachmentSizeMib !== initialConfig.maxAttachmentSizeMib ||
+                  fallbackToLocal !== initialConfig.fallbackToLocal
                 : dbFilename !== initialConfig.dbFilename ||
                   windowSize !== initialConfig.windowSize ||
                   maxRuns !== initialConfig.maxRuns) && <ModifiedDot />}
@@ -165,25 +228,8 @@ export function ConfigGeneratorHistorySection({
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
                       <label className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-text-ink dark:text-text-on-primary">
-                        <span>Run ID (Optional)</span>
-                        <InfoTooltip
-                          text="Unique identifier for deduplication across sharded CI runs. When omitted, Zen Reports falls back to CI environment variables (ZEN_REPORTER_RUN_ID or GITHUB_RUN_ID), then a deterministic ID derived from the run's start time, name, and shard."
-                          position="top"
-                          isFirst
-                        />
-                      </label>
-                      <input
-                        type="text"
-                        value={runId}
-                        onChange={(e) => setRunId(e.target.value)}
-                        placeholder="e.g. process.env.GITHUB_RUN_ID"
-                        className="w-full rounded-md border border-border-default bg-canvas px-2 py-1 text-xs text-text-ink focus:border-accent-blue focus:outline-hidden dark:text-text-on-primary"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-text-ink dark:text-text-on-primary">
-                        <span>Timeout (ms)</span>
-                        {timeoutMs === '5000' && (
+                        <span>Request Timeout (ms)</span>
+                        {timeoutMs === String(REMOTE_TIMEOUT_DEFAULT_MS) && (
                           <span className="text-[10px] font-normal text-text-muted">
                             (Using default)
                           </span>
@@ -195,10 +241,48 @@ export function ConfigGeneratorHistorySection({
                         step="500"
                         value={timeoutMs}
                         onChange={(e) => setTimeoutMs(e.target.value)}
-                        placeholder="5000"
+                        placeholder="10000"
                         className="w-full rounded-md border border-border-default bg-canvas px-2 py-1 text-xs text-text-ink focus:border-accent-blue focus:outline-hidden dark:text-text-on-primary"
                       />
                     </div>
+                    <div>
+                      <label className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-text-ink dark:text-text-on-primary">
+                        <span>Attachment Upload Timeout (ms)</span>
+                        {uploadTimeoutMs === String(REMOTE_UPLOAD_TIMEOUT_DEFAULT_MS) && (
+                          <span className="text-[10px] font-normal text-text-muted">
+                            (Using default)
+                          </span>
+                        )}
+                      </label>
+                      <input
+                        type="number"
+                        min="1000"
+                        step="5000"
+                        value={uploadTimeoutMs}
+                        onChange={(e) => setUploadTimeoutMs(e.target.value)}
+                        placeholder="300000"
+                        className="w-full rounded-md border border-border-default bg-canvas px-2 py-1 text-xs text-text-ink focus:border-accent-blue focus:outline-hidden dark:text-text-on-primary"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-text-ink dark:text-text-on-primary">
+                      <span>Max Attachment Size (MiB)</span>
+                      {maxAttachmentSizeMib === String(REMOTE_MAX_ATTACHMENT_DEFAULT_MIB) && (
+                        <span className="text-[10px] font-normal text-text-muted">
+                          (Using default)
+                        </span>
+                      )}
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      step="10"
+                      value={maxAttachmentSizeMib}
+                      onChange={(e) => setMaxAttachmentSizeMib(e.target.value)}
+                      placeholder="200"
+                      className="w-full rounded-md border border-border-default bg-canvas px-2 py-1 text-xs text-text-ink focus:border-accent-blue focus:outline-hidden dark:text-text-on-primary"
+                    />
                   </div>
                   <div className="flex items-center gap-2 pt-0.5 select-none">
                     <input

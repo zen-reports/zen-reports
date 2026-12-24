@@ -1,4 +1,3 @@
-import InfoTooltip from '../shared/InfoTooltip';
 import type { HistoryConfig, ThemeMode, ThemeName } from '@zen-reports/zen-core/browser';
 
 export interface ConfigGeneratorModalProps {
@@ -33,51 +32,21 @@ export interface ConfigGeneratorModalProps {
 export const GEAR_ICON_PATH =
   'M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.332.184.735.2 1.08.047l1.196-.532a1.125 1.125 0 011.396.346l1.296 2.245a1.125 1.125 0 01-.286 1.411l-1.02.825a1.125 1.125 0 00-.41 1.047c.074.394.074.8 0 1.194a1.125 1.125 0 00.41 1.047l1.02.825c.394.318.52.85.286 1.411l-1.296 2.245a1.125 1.125 0 01-1.396.346l-1.196-.532a1.125 1.125 0 00-1.08.047c-.332.184-.582.496-.645.87l-.213 1.281c-.09.542-.56.94-1.11.94h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281a1.125 1.125 0 00-.645-.87 1.125 1.125 0 00-1.08-.047l-1.196.532a1.125 1.125 0 01-1.396-.346l-1.296-2.245a1.125 1.125 0 01.286-1.411l1.02-.825a1.125 1.125 0 00.41-1.047 7.15 7.15 0 010-1.194 1.125 1.125 0 00-.41-1.047l-1.02-.825a1.125 1.125 0 01-.286-1.411l1.296-2.245a1.125 1.125 0 011.396-.346l1.196.532c.345.153.748.137 1.08-.047.332-.184.582-.496.645-.87l.213-1.281z';
 
-/** Environment variable names referenced by the remote-history connection fields. */
+/** Environment variable names referenced by the remote-history connection settings. */
 export const REMOTE_ENV = {
   serverUrl: 'ZEN_SERVER_URL',
   apiKey: 'ZEN_SERVER_API_KEY',
   projectId: 'ZEN_PROJECT_ID',
 } as const;
 
-/** Shared styling for the read-only environment-variable reference inputs. */
-const ENV_VAR_INPUT_CLASS =
-  'w-full cursor-default rounded-md border border-border-default bg-surface-100/70 px-2.5 py-1 font-mono text-xs text-text-muted focus:outline-hidden dark:bg-surface-100/40';
+/** Default remote-history request timeout in milliseconds (ingestion POST and reads). */
+export const REMOTE_TIMEOUT_DEFAULT_MS = 10000;
 
-/** Props for the read-only environment-variable reference field shown in remote history mode. */
-interface EnvVarFieldProps {
-  label: string;
-  envVar: string;
-  tooltip?: string;
-}
+/** Default attachment-upload timeout in milliseconds; the store enforces at least this bound. */
+export const REMOTE_UPLOAD_TIMEOUT_DEFAULT_MS = 300000;
 
-/**
- * Renders a read-only field displaying an environment-variable reference
- * (e.g. `process.env.ZEN_SERVER_URL`) for the remote-history connection settings.
- *
- * @param label - Field label rendered above the input.
- * @param envVar - Environment variable name, without the `process.env.` prefix.
- * @param tooltip - Optional info-tooltip text; defaults to a short note that names the variable.
- * @returns The rendered field element.
- */
-export function EnvVarField({ label, envVar, tooltip }: EnvVarFieldProps) {
-  return (
-    <div>
-      <label className="mb-1 flex items-center gap-1.5 font-medium text-text-ink dark:text-text-on-primary">
-        <span>{label}</span>
-        <span className="text-[10px] font-normal text-amber-500/90">(Required)</span>
-        <InfoTooltip text={tooltip ?? `Uses process.env.${envVar}`} position="top" />
-      </label>
-      <input
-        type="text"
-        readOnly
-        value={`process.env.${envVar}`}
-        aria-label={`process.env.${envVar}`}
-        className={ENV_VAR_INPUT_CLASS}
-      />
-    </div>
-  );
-}
+/** Default maximum attachment size in MiB, checked before a presigned upload is requested. */
+export const REMOTE_MAX_ATTACHMENT_DEFAULT_MIB = 200;
 
 export interface ConfigLine {
   text: string;
@@ -97,9 +66,12 @@ export interface ConfigState {
   historyMode: 'auto' | 'enabled' | 'disabled' | 'remote';
   consoleProgress: 'auto' | 'line' | 'dot' | 'false';
   openAutomatically: 'never' | 'always' | 'on-failure-only';
+  projectId: string;
   runId: string;
   fallbackToLocal: boolean;
   timeoutMs: string;
+  uploadTimeoutMs: string;
+  maxAttachmentSizeMib: string;
   dbFilename: string;
   windowSize: string;
   maxRuns: string;
@@ -129,6 +101,86 @@ export function ModifiedDot() {
 export function parseNumberOrDefault(value: string, fallback: number): number {
   const parsed = Number(value);
   return value && !Number.isNaN(parsed) ? parsed : fallback;
+}
+
+/**
+ * Parses a numeric input string, returning the fallback unless the value is a finite number
+ * greater than zero. Guards generated snippets against values the runtime rejects (zero,
+ * negative, or non-finite).
+ *
+ * @param value - Numeric input string from a form field.
+ * @param fallback - Value to use when the input is not a positive finite number.
+ * @returns Parsed positive number, or the fallback.
+ */
+export function parsePositiveNumberOrDefault(value: string, fallback: number): number {
+  const parsed = Number(value);
+  return value.trim() !== '' && Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+/**
+ * Escapes backslashes and single quotes so a user-supplied string can be embedded safely inside
+ * a single-quoted string literal in a generated configuration snippet.
+ *
+ * @param value - Raw user-supplied string (project or run identifier).
+ * @returns The escaped string, safe to wrap in single quotes.
+ */
+export function escapeSnippetString(value: string): string {
+  return value.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+}
+
+/** Resolved remote-history option values plus per-field flags for whether each deviates from its default. */
+export interface RemoteHistoryConfigResult {
+  projectId: string;
+  runId: string;
+  fallbackToLocal: boolean;
+  timeoutMs: number;
+  uploadTimeoutMs: number;
+  maxAttachmentSizeBytes: number;
+  emitRunId: boolean;
+  emitFallbackToLocal: boolean;
+  emitTimeoutMs: boolean;
+  emitUploadTimeoutMs: boolean;
+  emitMaxAttachmentSizeBytes: boolean;
+}
+
+/**
+ * Resolves remote-history option values from modal state, converting the attachment size from
+ * MiB to bytes and flagging which fields deviate from their defaults so the preview can omit them.
+ *
+ * @param input - Remote history field values: projectId, runId, fallbackToLocal, timeoutMs,
+ *   uploadTimeoutMs, and maxAttachmentSizeMib (all strings except fallbackToLocal).
+ * @returns Resolved numeric values (size in bytes) plus emit flags for the optional fields.
+ */
+export function buildRemoteHistoryConfig(input: {
+  projectId: string;
+  runId: string;
+  fallbackToLocal: boolean;
+  timeoutMs: string;
+  uploadTimeoutMs: string;
+  maxAttachmentSizeMib: string;
+}): RemoteHistoryConfigResult {
+  const timeoutMs = parsePositiveNumberOrDefault(input.timeoutMs, REMOTE_TIMEOUT_DEFAULT_MS);
+  const uploadTimeoutMs = parsePositiveNumberOrDefault(
+    input.uploadTimeoutMs,
+    REMOTE_UPLOAD_TIMEOUT_DEFAULT_MS
+  );
+  const maxAttachmentSizeMib = parsePositiveNumberOrDefault(
+    input.maxAttachmentSizeMib,
+    REMOTE_MAX_ATTACHMENT_DEFAULT_MIB
+  );
+  return {
+    projectId: input.projectId.trim(),
+    runId: input.runId.trim(),
+    fallbackToLocal: input.fallbackToLocal,
+    timeoutMs,
+    uploadTimeoutMs,
+    maxAttachmentSizeBytes: Math.round(maxAttachmentSizeMib * 1024 * 1024),
+    emitRunId: input.runId.trim().length > 0,
+    emitFallbackToLocal: !input.fallbackToLocal,
+    emitTimeoutMs: timeoutMs !== REMOTE_TIMEOUT_DEFAULT_MS,
+    emitUploadTimeoutMs: uploadTimeoutMs !== REMOTE_UPLOAD_TIMEOUT_DEFAULT_MS,
+    emitMaxAttachmentSizeBytes: maxAttachmentSizeMib !== REMOTE_MAX_ATTACHMENT_DEFAULT_MIB,
+  };
 }
 
 /**

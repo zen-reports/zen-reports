@@ -8,6 +8,8 @@ import { parseDarkMode } from '@zen-reports/zen-core/browser';
 import {
   buildLocalHistoryConfig,
   GEAR_ICON_PATH,
+  buildRemoteHistoryConfig,
+  escapeSnippetString,
   ModifiedDot,
   REMOTE_ENV,
 } from './configGeneratorHelpers';
@@ -47,7 +49,7 @@ const AUTO_OPEN_OPTIONS: DropdownSelectOption<'never' | 'always' | 'on-failure-o
 ];
 
 /**
- * Interactive modal that allows users to configure Zen Reports options and copy ready-to-use Playwright or Vitest configuration code. Remote history mode renders the connection fields as read-only `process.env.*` references and emits them into the generated snippet.
+ * Interactive modal that allows users to configure Zen Reports options and copy ready-to-use Playwright or Vitest configuration code. Remote history mode surfaces server credentials as environment-variable guidance and editable project/run identifiers, emitting them into the generated snippet.
  *
  * @param props - Modal properties including open status, close handler, active reporter configuration, and the source of those configuration values.
  * @returns Config generator modal dialog component.
@@ -68,9 +70,12 @@ export function ConfigGeneratorModal({
 
     const activeHistory = activeConfig?.history;
     let historyVal: 'auto' | 'enabled' | 'disabled' | 'remote' = 'auto';
+    let initProjectId = '';
     let initRunId = '';
     let initFallbackToLocal = true;
-    let initTimeoutMs = '5000';
+    let initTimeoutMs = '10000';
+    let initUploadTimeoutMs = '300000';
+    let initMaxAttachmentSizeMib = '200';
     let initDbFilename = 'history.db';
     let initWindowSize = '50';
     let initMaxRuns = '1000';
@@ -93,6 +98,13 @@ export function ConfigGeneratorModal({
             initFallbackToLocal = activeHistory.fallbackToLocal;
           }
           if (activeHistory.timeoutMs != null) initTimeoutMs = String(activeHistory.timeoutMs);
+          if (activeHistory.projectId) initProjectId = String(activeHistory.projectId);
+          if (activeHistory.uploadTimeoutMs != null) {
+            initUploadTimeoutMs = String(activeHistory.uploadTimeoutMs);
+          }
+          if (activeHistory.maxAttachmentSizeBytes != null) {
+            initMaxAttachmentSizeMib = String(activeHistory.maxAttachmentSizeBytes / (1024 * 1024));
+          }
         } else {
           // local mode or unspecified mode
           historyVal = 'auto';
@@ -130,9 +142,12 @@ export function ConfigGeneratorModal({
       consoleProgress: 'auto',
       openAutomatically: (activeConfig?.openAutomatically || 'never') as
         'never' | 'always' | 'on-failure-only',
+      projectId: initProjectId,
       runId: initRunId,
       fallbackToLocal: initFallbackToLocal,
       timeoutMs: initTimeoutMs,
+      uploadTimeoutMs: initUploadTimeoutMs,
+      maxAttachmentSizeMib: initMaxAttachmentSizeMib,
       dbFilename: initDbFilename,
       windowSize: initWindowSize,
       maxRuns: initMaxRuns,
@@ -160,9 +175,14 @@ export function ConfigGeneratorModal({
     'never' | 'always' | 'on-failure-only'
   >(initialConfig.openAutomatically);
 
+  const [projectId, setProjectId] = useState(initialConfig.projectId);
   const [runId, setRunId] = useState(initialConfig.runId);
   const [fallbackToLocal, setFallbackToLocal] = useState(initialConfig.fallbackToLocal);
   const [timeoutMs, setTimeoutMs] = useState(initialConfig.timeoutMs);
+  const [uploadTimeoutMs, setUploadTimeoutMs] = useState(initialConfig.uploadTimeoutMs);
+  const [maxAttachmentSizeMib, setMaxAttachmentSizeMib] = useState(
+    initialConfig.maxAttachmentSizeMib
+  );
 
   const [dbFilename, setDbFilename] = useState(initialConfig.dbFilename);
   const [windowSize, setWindowSize] = useState(initialConfig.windowSize);
@@ -188,9 +208,12 @@ export function ConfigGeneratorModal({
       setHistoryMode(initialConfig.historyMode);
       setConsoleProgress(initialConfig.consoleProgress);
       setOpenAutomatically(initialConfig.openAutomatically);
+      setProjectId(initialConfig.projectId);
       setRunId(initialConfig.runId);
       setFallbackToLocal(initialConfig.fallbackToLocal);
       setTimeoutMs(initialConfig.timeoutMs);
+      setUploadTimeoutMs(initialConfig.uploadTimeoutMs);
+      setMaxAttachmentSizeMib(initialConfig.maxAttachmentSizeMib);
       setDbFilename(initialConfig.dbFilename);
       setWindowSize(initialConfig.windowSize);
       setMaxRuns(initialConfig.maxRuns);
@@ -209,9 +232,12 @@ export function ConfigGeneratorModal({
     setHistoryMode(initialConfig.historyMode);
     setConsoleProgress(initialConfig.consoleProgress);
     setOpenAutomatically(initialConfig.openAutomatically);
+    setProjectId(initialConfig.projectId);
     setRunId(initialConfig.runId);
     setFallbackToLocal(initialConfig.fallbackToLocal);
     setTimeoutMs(initialConfig.timeoutMs);
+    setUploadTimeoutMs(initialConfig.uploadTimeoutMs);
+    setMaxAttachmentSizeMib(initialConfig.maxAttachmentSizeMib);
     setDbFilename(initialConfig.dbFilename);
     setWindowSize(initialConfig.windowSize);
     setMaxRuns(initialConfig.maxRuns);
@@ -229,9 +255,12 @@ export function ConfigGeneratorModal({
   const isHistoryModeChanged =
     historyMode !== initialConfig.historyMode ||
     (historyMode === 'remote' &&
-      (runId !== initialConfig.runId ||
+      (projectId !== initialConfig.projectId ||
+        runId !== initialConfig.runId ||
         fallbackToLocal !== initialConfig.fallbackToLocal ||
-        timeoutMs !== initialConfig.timeoutMs)) ||
+        timeoutMs !== initialConfig.timeoutMs ||
+        uploadTimeoutMs !== initialConfig.uploadTimeoutMs ||
+        maxAttachmentSizeMib !== initialConfig.maxAttachmentSizeMib)) ||
     (historyMode === 'enabled' &&
       (dbFilename !== initialConfig.dbFilename ||
         windowSize !== initialConfig.windowSize ||
@@ -432,6 +461,14 @@ export function ConfigGeneratorModal({
 
     // History
     if (historyMode === 'remote') {
+      const remote = buildRemoteHistoryConfig({
+        projectId,
+        runId,
+        fallbackToLocal,
+        timeoutMs,
+        uploadTimeoutMs,
+        maxAttachmentSizeMib,
+      });
       lines.push({ text: `        history: {`, isChanged: isHistoryModeChanged });
       lines.push({ text: `          mode: 'remote',`, isChanged: isHistoryModeChanged });
       lines.push({
@@ -451,33 +488,51 @@ export function ConfigGeneratorModal({
         isChanged: isHistoryModeChanged,
       });
       lines.push({
-        text: `          // TODO: Set ${REMOTE_ENV.projectId} to your project ID`,
-        isChanged: isHistoryModeChanged,
-      });
-      lines.push({
         text: `          // Must match your API key's project scope`,
         isChanged: isHistoryModeChanged,
       });
-      lines.push({
-        text: `          projectId: process.env.${REMOTE_ENV.projectId},`,
-        isChanged: isHistoryModeChanged,
-      });
-      if (runId) {
+      if (remote.projectId.length > 0) {
         lines.push({
-          text: `          runId: '${runId}',`,
+          text: `          projectId: '${escapeSnippetString(remote.projectId)}',`,
+          isChanged: isHistoryModeChanged,
+        });
+      } else {
+        lines.push({
+          text: `          // TODO: Set ${REMOTE_ENV.projectId} to your project ID`,
+          isChanged: isHistoryModeChanged,
+        });
+        lines.push({
+          text: `          projectId: process.env.${REMOTE_ENV.projectId},`,
           isChanged: isHistoryModeChanged,
         });
       }
-      if (!fallbackToLocal) {
+      if (remote.emitRunId) {
+        lines.push({
+          text: `          runId: '${escapeSnippetString(remote.runId)}',`,
+          isChanged: isHistoryModeChanged,
+        });
+      }
+      if (remote.emitFallbackToLocal) {
         lines.push({
           text: `          fallbackToLocal: false,`,
           isChanged: isHistoryModeChanged,
         });
       }
-      const timeout = Number(timeoutMs);
-      if (timeoutMs && !Number.isNaN(timeout) && timeout !== 5000) {
+      if (remote.emitTimeoutMs) {
         lines.push({
-          text: `          timeoutMs: ${timeout},`,
+          text: `          timeoutMs: ${remote.timeoutMs},`,
+          isChanged: isHistoryModeChanged,
+        });
+      }
+      if (remote.emitUploadTimeoutMs) {
+        lines.push({
+          text: `          uploadTimeoutMs: ${remote.uploadTimeoutMs},`,
+          isChanged: isHistoryModeChanged,
+        });
+      }
+      if (remote.emitMaxAttachmentSizeBytes) {
+        lines.push({
+          text: `          maxAttachmentSizeBytes: ${remote.maxAttachmentSizeBytes},`,
           isChanged: isHistoryModeChanged,
         });
       }
@@ -556,9 +611,12 @@ export function ConfigGeneratorModal({
     historyMode,
     consoleProgress,
     openAutomatically,
+    projectId,
     runId,
     fallbackToLocal,
     timeoutMs,
+    uploadTimeoutMs,
+    maxAttachmentSizeMib,
     dbFilename,
     windowSize,
     maxRuns,
@@ -909,12 +967,18 @@ export function ConfigGeneratorModal({
             historyMode={historyMode}
             setHistoryMode={setHistoryMode}
             isHistoryModeChanged={isHistoryModeChanged}
+            projectId={projectId}
+            setProjectId={setProjectId}
             runId={runId}
             setRunId={setRunId}
             fallbackToLocal={fallbackToLocal}
             setFallbackToLocal={setFallbackToLocal}
             timeoutMs={timeoutMs}
             setTimeoutMs={setTimeoutMs}
+            uploadTimeoutMs={uploadTimeoutMs}
+            setUploadTimeoutMs={setUploadTimeoutMs}
+            maxAttachmentSizeMib={maxAttachmentSizeMib}
+            setMaxAttachmentSizeMib={setMaxAttachmentSizeMib}
             dbFilename={dbFilename}
             setDbFilename={setDbFilename}
             windowSize={windowSize}

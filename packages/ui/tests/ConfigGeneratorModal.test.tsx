@@ -108,7 +108,8 @@ describe('ConfigGeneratorModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'History recording mode' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remote Zen Server / Team Hosting' }));
 
-    expect(screen.getByLabelText('process.env.ZEN_SERVER_URL')).toBeInTheDocument();
+    expect(screen.getByText(/Server URL:/)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('frontend-e2e')).toBeInTheDocument();
 
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /Copy/i }));
