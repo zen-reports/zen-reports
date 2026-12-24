@@ -134,6 +134,53 @@ export class RemoteHistoryError extends Error {
 }
 
 /**
+ * Discriminated failure category for non-HTTP remote store errors.
+ */
+export type RemoteNetworkErrorKind =
+  'timeout' | 'unreachable' | 'invalid-json' | 'invalid-response';
+
+/**
+ * Error thrown for non-HTTP failures when communicating with the remote Zen server
+ * (request timeouts, unreachable hosts, malformed JSON responses, or invalid response shapes).
+ */
+export class RemoteNetworkError extends Error {
+  readonly kind: RemoteNetworkErrorKind;
+
+  /**
+   * Creates a RemoteNetworkError.
+   *
+   * @param kind - Category of failure (`timeout`, `unreachable`, `invalid-json`, or `invalid-response`).
+   * @param message - Human-readable error description.
+   * @param options - Optional Error options (e.g. `{ cause }`).
+   */
+  constructor(kind: RemoteNetworkErrorKind, message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = 'RemoteNetworkError';
+    this.kind = kind;
+  }
+}
+
+/**
+ * Removes embedded userinfo (`user:pass@`) from a URL string so credentials are not leaked in logs or errors.
+ *
+ * @param url - Raw URL string to redact.
+ * @returns URL string with username and password removed, or the original string if parsing fails.
+ */
+function redactUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+    if (parsed.username || parsed.password) {
+      parsed.username = '';
+      parsed.password = '';
+      return parsed.toString();
+    }
+    return url;
+  } catch {
+    return url;
+  }
+}
+
+/**
  * Remote HTTP implementation of `HistoryStore`.
  * Targets a centralized Zen Reports ingestion service (`@zen-reports/zen-server` or remote Zen Server endpoint).
  * Streams test run metadata, lightweight test cases, and uploads binary attachments via presigned S3 URLs.
@@ -166,6 +213,79 @@ export class RemoteHistoryStore implements HistoryStore {
   }
 
   /**
+   * Fetches a URL with the store's configured timeout (or an explicit remaining deadline)
+   * and wraps network or timeout errors in `RemoteNetworkError`.
+   *
+   * Preserves any caller-supplied `init.signal` via `AbortSignal.any` when present.
+   *
+   * @param url - Absolute URL to request.
+   * @param init - Optional fetch request init options.
+   * @param timeoutMs - Optional timeout override in milliseconds (defaults to `this.timeoutMs`).
+   * @returns The fetch Response object.
+   */
+  private async fetchWithTimeout(
+    url: string,
+    init: RequestInit = {},
+    timeoutMs: number = this.timeoutMs
+  ): Promise<Response> {
+    const safeUrl = redactUrl(url);
+    if (timeoutMs <= 0) {
+      throw new RemoteNetworkError(
+        'timeout',
+        `Request to ${safeUrl} timed out before starting (remaining budget ${Math.max(0, timeoutMs)}ms of ${this.timeoutMs}ms)`
+      );
+    }
+    const controller = new AbortController();
+    const id = setTimeout(() => controller.abort(), timeoutMs);
+    const signal = init.signal
+      ? AbortSignal.any([init.signal, controller.signal])
+      : controller.signal;
+    try {
+      return await fetch(url, { ...init, signal });
+    } catch (err) {
+      if (init.signal?.aborted) {
+        throw err;
+      }
+      if (controller.signal.aborted || (err as Error)?.name === 'AbortError') {
+        throw new RemoteNetworkError(
+          'timeout',
+          `Request to ${safeUrl} timed out after ${timeoutMs}ms`,
+          { cause: err }
+        );
+      }
+      const message = err instanceof Error ? err.message : String(err);
+      throw new RemoteNetworkError(
+        'unreachable',
+        `Failed to reach remote server (${safeUrl}): ${message}`,
+        { cause: err }
+      );
+    } finally {
+      clearTimeout(id);
+    }
+  }
+
+  /**
+   * Parses a JSON response body, throwing a `RemoteNetworkError` when the body is not valid JSON.
+   *
+   * @param res - Fetch Response object to parse.
+   * @param url - Request URL used for error context.
+   * @returns Parsed JSON body typed as `T`.
+   */
+  private async parseJsonResponse<T>(res: Response, url: string): Promise<T> {
+    try {
+      return (await res.json()) as T;
+    } catch (err) {
+      const safeUrl = redactUrl(url);
+      const message = err instanceof Error ? err.message : String(err);
+      throw new RemoteNetworkError(
+        'invalid-json',
+        `Invalid JSON response from ${safeUrl} (HTTP ${res.status}): ${message}`,
+        { cause: err }
+      );
+    }
+  }
+
+  /**
    * Extracts a human-readable error message from a failed HTTP response.
    *
    * @param res - Failed fetch Response object.
@@ -183,25 +303,34 @@ export class RemoteHistoryStore implements HistoryStore {
   }
 
   /**
-   * Fetches a JSON resource authenticated with the store's API key.
+   * Fetches a JSON resource authenticated with the store's API key, using the store's timeout
+   * and degrading gracefully to `null` on failure.
    *
    * @param url - Absolute URL of the resource to fetch.
+   * @param onError - Optional callback invoked with the error message when the request fails.
    * @returns Parsed JSON body, or null when the request fails or returns a non-OK status.
    */
-  private async fetchJson<T>(url: string): Promise<T | null> {
+  private async fetchJson<T>(url: string, onError?: (message: string) => void): Promise<T | null> {
     try {
-      const res = await fetch(url, { headers: this.getHeaders() });
+      const res = await this.fetchWithTimeout(url, { headers: this.getHeaders() });
       if (!res.ok) {
         return null;
       }
-      return (await res.json()) as T;
-    } catch {
+      return await this.parseJsonResponse<T>(res, url);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      if (onError) {
+        onError(message);
+      } else {
+        console.warn(`[RemoteHistoryStore] Failed to fetch ${redactUrl(url)}: ${message}`);
+      }
       return null;
     }
   }
 
   /**
    * Fetches multiple JSON resources with bounded concurrency (5 at a time), preserving input order.
+   * Logs at most one summary warning per batch if any requests fail.
    *
    * @param urls - List of absolute URLs to fetch.
    * @returns Parsed JSON bodies in the same order as urls (null for failed requests).
@@ -211,13 +340,28 @@ export class RemoteHistoryStore implements HistoryStore {
     if (urls.length === 0) {
       return results;
     }
+    let failureCount = 0;
+    let firstError = '';
+    const recordError = (message: string): void => {
+      failureCount++;
+      if (!firstError) {
+        firstError = message;
+      }
+    };
     const CONCURRENCY = 5;
     for (let i = 0; i < urls.length; i += CONCURRENCY) {
       const chunk = urls.slice(i, i + CONCURRENCY);
-      const chunkResults = await Promise.all(chunk.map((url) => this.fetchJson<T>(url)));
+      const chunkResults = await Promise.all(
+        chunk.map((url) => this.fetchJson<T>(url, recordError))
+      );
       for (let j = 0; j < chunkResults.length; j++) {
         results[i + j] = chunkResults[j];
       }
+    }
+    if (failureCount > 0) {
+      console.warn(
+        `[RemoteHistoryStore] ${failureCount}/${urls.length} detail request(s) failed (first error: ${firstError})`
+      );
     }
     return results;
   }
@@ -235,21 +379,20 @@ export class RemoteHistoryStore implements HistoryStore {
   /**
    * Initializes the remote store by checking endpoint connectivity.
    *
+   * Never throws: unreachable, timed-out, or non-OK health checks are logged as warnings.
+   *
    * @returns Resolves when the connection check completes.
    */
   async init(): Promise<void> {
     // Ping server health or verify auth
     try {
-      const controller = new AbortController();
-      const id = setTimeout(() => controller.abort(), this.timeoutMs);
-      const res = await fetch(`${this.serverUrl}/health`, { signal: controller.signal });
-      clearTimeout(id);
+      const res = await this.fetchWithTimeout(`${this.serverUrl}/health`);
       if (!res.ok) {
         console.warn(`[RemoteHistoryStore] Ingestion server health check returned ${res.status}`);
       }
     } catch (err) {
       console.warn(
-        `[RemoteHistoryStore] Warning: Ingestion server unreachable at ${this.serverUrl}:`,
+        `[RemoteHistoryStore] Warning: Ingestion server unreachable at ${redactUrl(this.serverUrl)}:`,
         (err as Error).message
       );
     }
@@ -257,6 +400,10 @@ export class RemoteHistoryStore implements HistoryStore {
 
   /**
    * Uploads a binary attachment file to remote storage using a presigned URL.
+   *
+   * Failures (HTTP errors, timeouts, or malformed responses) are logged as warnings and
+   * reported as `null`. The presigned PUT uses a minimum 60s timeout
+   * (`Math.max(this.timeoutMs, 60000)`) so large attachments stay bounded.
    *
    * @param runId - Unique identifier of the test run.
    * @param filePath - Local filesystem path of the attachment to upload.
@@ -274,18 +421,16 @@ export class RemoteHistoryStore implements HistoryStore {
   ): Promise<{ s3Key: string; s3Url?: string } | null> {
     try {
       // 1. Request presigned upload URL from server
-      const presignRes = await fetch(
-        `${this.serverUrl}/api/v1/runs/${encodeURIComponent(runId)}/attachments/presign`,
-        {
-          method: 'POST',
-          headers: this.getHeaders(),
-          body: JSON.stringify({
-            fileName: name,
-            contentType: contentType || 'application/octet-stream',
-            ...(projectId ? { projectId } : {}),
-          }),
-        }
-      );
+      const presignUrl = `${this.serverUrl}/api/v1/runs/${encodeURIComponent(runId)}/attachments/presign`;
+      const presignRes = await this.fetchWithTimeout(presignUrl, {
+        method: 'POST',
+        headers: this.getHeaders(),
+        body: JSON.stringify({
+          fileName: name,
+          contentType: contentType || 'application/octet-stream',
+          ...(projectId ? { projectId } : {}),
+        }),
+      });
 
       if (!presignRes.ok) {
         if (presignRes.status === 400 || presignRes.status === 403) {
@@ -297,40 +442,53 @@ export class RemoteHistoryStore implements HistoryStore {
         return null;
       }
 
-      const { uploadUrl, s3Key, storageKey, headers } = (await presignRes.json()) as {
+      const { uploadUrl, s3Key, storageKey, headers } = await this.parseJsonResponse<{
         uploadUrl: string;
         s3Key?: string;
         storageKey?: string;
         headers?: Record<string, string>;
-      };
+      }>(presignRes, presignUrl);
       const key = storageKey || s3Key;
       if (!uploadUrl || !key) {
         return null;
       }
 
-      // 2. Read local file buffer and PUT to presigned URL
+      // 2. Read local file buffer and PUT to presigned URL with a larger upload timeout
       const fileData = fs.readFileSync(filePath);
-      const uploadRes = await fetch(uploadUrl, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': contentType || 'application/octet-stream',
-          ...(headers || {}),
+      const uploadTimeoutMs = Math.max(this.timeoutMs, 60000);
+      const uploadRes = await this.fetchWithTimeout(
+        uploadUrl,
+        {
+          method: 'PUT',
+          headers: {
+            'Content-Type': contentType || 'application/octet-stream',
+            ...(headers || {}),
+          },
+          body: fileData,
         },
-        body: fileData,
-      });
+        uploadTimeoutMs
+      );
 
       if (!uploadRes.ok) {
+        console.warn(
+          `[RemoteHistoryStore] Attachment upload "${name}" failed with HTTP ${uploadRes.status}`
+        );
         return null;
       }
 
       return { s3Key: key };
-    } catch {
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      console.warn(`[RemoteHistoryStore] Attachment upload "${name}" failed: ${message}`);
       return null;
     }
   }
 
   /**
    * Persists a completed test run, uploads binary attachments, and streams metadata to the server.
+   *
+   * Uses a minimum 30s timeout for the ingestion POST (`Math.max(this.timeoutMs, 30000)`) so
+   * large payloads have extra headroom while remaining bounded.
    *
    * @param options - Execution options containing summary metrics, test cases, and attachments.
    * @returns The unique run ID assigned to this execution.
@@ -520,11 +678,16 @@ export class RemoteHistoryStore implements HistoryStore {
       attachments: uploadedAttachments,
     };
 
-    const res = await fetch(`${this.serverUrl}/api/v1/runs`, {
-      method: 'POST',
-      headers: this.getHeaders(),
-      body: JSON.stringify(payload),
-    });
+    const ingestTimeoutMs = Math.max(this.timeoutMs, 30000);
+    const res = await this.fetchWithTimeout(
+      `${this.serverUrl}/api/v1/runs`,
+      {
+        method: 'POST',
+        headers: this.getHeaders(),
+        body: JSON.stringify(payload),
+      },
+      ingestTimeoutMs
+    );
 
     if (!res.ok) {
       const detail = await this.readErrorMessage(res);
@@ -551,10 +714,14 @@ export class RemoteHistoryStore implements HistoryStore {
   /**
    * Lists projects that have uploaded runs for the tenant (or the bound project for scoped keys).
    *
+   * Throws `RemoteHistoryError` on HTTP failures or `RemoteNetworkError` on timeout,
+   * unreachable, invalid-JSON, or invalid-response failures.
+   *
    * @returns Array of project summaries ordered by lastRunAt DESC.
    */
   async getProjects(): Promise<RemoteProjectSummary[]> {
-    const res = await fetch(`${this.serverUrl}/api/v1/projects`, {
+    const projectsUrl = `${this.serverUrl}/api/v1/projects`;
+    const res = await this.fetchWithTimeout(projectsUrl, {
       headers: this.getHeaders(),
     });
     if (!res.ok) {
@@ -564,8 +731,14 @@ export class RemoteHistoryStore implements HistoryStore {
         `Failed to list projects from remote server (${res.status}): ${detail}`
       );
     }
-    const json = (await res.json()) as { data?: RemoteProjectSummary[] };
-    return json.data ?? [];
+    const json = await this.parseJsonResponse<{ data?: unknown }>(res, projectsUrl);
+    if (json?.data != null && !Array.isArray(json.data)) {
+      throw new RemoteNetworkError(
+        'invalid-response',
+        `Invalid projects response from ${redactUrl(projectsUrl)}: expected "data" to be an array`
+      );
+    }
+    return (json?.data ?? []) as RemoteProjectSummary[];
   }
 
   /**
@@ -618,11 +791,12 @@ export class RemoteHistoryStore implements HistoryStore {
     const filters = normalizeHistoryFilters(projectIdOrFilters);
     const params = this.buildHistoryQueryParams(windowSize, filters);
 
-    const res = await fetch(`${this.serverUrl}/api/v1/history?${params.toString()}`, {
+    const historyUrl = `${this.serverUrl}/api/v1/history?${params.toString()}`;
+    const res = await this.fetchWithTimeout(historyUrl, {
       headers: this.getHeaders(),
     });
     if (res.ok) {
-      return (await res.json()) as HistoryData;
+      return this.parseJsonResponse<HistoryData>(res, historyUrl);
     }
     if (res.status === 400 || res.status === 403) {
       const detail = await this.readErrorMessage(res);
@@ -642,6 +816,10 @@ export class RemoteHistoryStore implements HistoryStore {
    * Falls back to this store's configured `projectId` (from options or `ZEN_PROJECT_ID`) when
    * `projectIdOrFilters` omits `projectId`.
    *
+   * Shares a single `timeoutMs` deadline across the primary `/api/v1/history` request and the
+   * legacy `/api/v1/runs` fallback. A timeout or network error on `/api/v1/history` aborts
+   * immediately without attempting the fallback.
+   *
    * @param windowSize - Maximum number of runs to fetch (default: 50).
    * @param projectIdOrFilters - Optional project ID string or filter options; projectId defaults to the store's configured projectId.
    * @returns Historical run dataset.
@@ -652,13 +830,17 @@ export class RemoteHistoryStore implements HistoryStore {
   ): Promise<HistoryData> {
     const filters = normalizeHistoryFilters(projectIdOrFilters);
     const historyParams = this.buildHistoryQueryParams(windowSize, filters);
+    const deadline = Date.now() + this.timeoutMs;
 
-    const res = await fetch(`${this.serverUrl}/api/v1/history?${historyParams.toString()}`, {
-      headers: this.getHeaders(),
-    });
+    const historyUrl = `${this.serverUrl}/api/v1/history?${historyParams.toString()}`;
+    const res = await this.fetchWithTimeout(
+      historyUrl,
+      { headers: this.getHeaders() },
+      deadline - Date.now()
+    );
 
     if (res.ok) {
-      return (await res.json()) as HistoryData;
+      return this.parseJsonResponse<HistoryData>(res, historyUrl);
     }
 
     if (res.status === 400 || res.status === 403) {
@@ -673,9 +855,12 @@ export class RemoteHistoryStore implements HistoryStore {
 
     // Fallback for older servers without /api/v1/history
     const runsParams = this.buildHistoryQueryParams(windowSize, filters, 'limit');
-    const runsRes = await fetch(`${this.serverUrl}/api/v1/runs?${runsParams.toString()}`, {
-      headers: this.getHeaders(),
-    });
+    const runsUrl = `${this.serverUrl}/api/v1/runs?${runsParams.toString()}`;
+    const runsRes = await this.fetchWithTimeout(
+      runsUrl,
+      { headers: this.getHeaders() },
+      deadline - Date.now()
+    );
 
     if (!runsRes.ok) {
       const detail = await this.readErrorMessage(runsRes);
@@ -693,11 +878,22 @@ export class RemoteHistoryStore implements HistoryStore {
       );
     }
 
-    const { data: runsData = [] } = (await runsRes.json()) as { data: RemoteRunDto[] };
+    const runsPayload = await this.parseJsonResponse<{ data?: unknown }>(runsRes, runsUrl);
+    if (runsPayload?.data != null && !Array.isArray(runsPayload.data)) {
+      throw new RemoteNetworkError(
+        'invalid-response',
+        `Invalid runs response from ${redactUrl(runsUrl)}: expected "data" to be an array`
+      );
+    }
+    const runsData = (runsPayload?.data ?? []) as RemoteRunDto[];
 
-    const sortedRunsData = [...runsData].sort(
-      (a, b) => new Date(a.startedAt).getTime() - new Date(b.startedAt).getTime()
-    );
+    const sortedRunsData = runsData
+      .map((r) => {
+        const ts = new Date(r.startedAt).getTime();
+        return { r, ts: Number.isNaN(ts) ? 0 : ts };
+      })
+      .sort((a, b) => a.ts - b.ts)
+      .map((entry) => entry.r);
 
     return {
       generated_at: new Date().toISOString(),
@@ -742,11 +938,16 @@ export class RemoteHistoryStore implements HistoryStore {
    * Reconstructs report data for a specific remote test run, including per-test
    * steps, console output, retry details, and attachments.
    *
+   * Throws `RemoteHistoryError` on 400/403 project-scope rejections or `RemoteNetworkError`
+   * on transport/parse failures. Per-test detail fetch failures degrade gracefully (missing
+   * details plus one batch warning) instead of throwing.
+   *
    * @param runId - Unique identifier of the test run.
    * @returns ReportData structure for UI hydration, or null if run is not found.
    */
   async getRunReport(runId: string): Promise<ReportData | null> {
-    const res = await fetch(`${this.serverUrl}/api/v1/runs/${encodeURIComponent(runId)}`, {
+    const runUrl = `${this.serverUrl}/api/v1/runs/${encodeURIComponent(runId)}`;
+    const res = await this.fetchWithTimeout(runUrl, {
       headers: this.getHeaders(),
     });
 
@@ -761,10 +962,10 @@ export class RemoteHistoryStore implements HistoryStore {
       return null;
     }
 
-    const json = (await res.json()) as {
+    const json = await this.parseJsonResponse<{
       run?: RemoteRunDto;
       testCases?: RemoteTestCaseDto[];
-    };
+    }>(res, runUrl);
     if (!json?.run) {
       return null;
     }

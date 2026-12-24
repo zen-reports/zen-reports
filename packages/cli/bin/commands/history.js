@@ -61,6 +61,9 @@ export {
  * configured remote server (credentials from `--server-url`/`--api-key` flags, env vars, or
  * Zen config) without requiring a local `history.db` or the DuckDB engine; when `--remote`
  * is requested but credentials are missing, a warning is printed and local history is used.
+ * When the remote analytics request fails at the transport level (timeout, unreachable host,
+ * or malformed response), a warning is printed and local history is used instead; HTTP
+ * project-scope rejections (400/403) are re-thrown.
  *
  * @param {string[]} subArgs - Command line sub-arguments passed to history.
  * @param {string} [cwd=process.cwd()] - Current working directory.
@@ -810,7 +813,7 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
   if (subArgs.includes('--remote') && REMOTE_ANALYTICS_SUBS.includes(sub)) {
     const { remoteConfig, missing } = resolveRemoteBrowseOnce(subArgs, cwd, historyDir);
     if (remoteConfig) {
-      const { RemoteHistoryStore } = await import('../../dist/index.js');
+      const { RemoteHistoryStore, RemoteNetworkError } = await import('../../dist/index.js');
       const remoteStore = new RemoteHistoryStore({ ...remoteConfig, outputDir: historyDir });
       try {
         const { projectId, windowSize, executionEnvironment, testEnvironment } =
@@ -840,6 +843,14 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
           console.warn(
             '⚠ Remote server does not expose /api/v1/history analytics — falling back to local history. Query local history.db instead, or upgrade the Zen Server.'
           );
+        }
+      } catch (err) {
+        if (err instanceof RemoteNetworkError || err?.name === 'RemoteNetworkError') {
+          console.warn(
+            `⚠ Failed to fetch remote history analytics (${err.kind}): ${err.message} — falling back to local history.`
+          );
+        } else {
+          throw err;
         }
       } finally {
         await remoteStore.close();

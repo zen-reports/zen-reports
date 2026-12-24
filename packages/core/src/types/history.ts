@@ -209,8 +209,10 @@ export interface RemoteHistoryConfig {
    */
   fallbackToLocal?: boolean;
   /**
-   * Timeout in milliseconds for HTTP ingestion requests.
-   * Default: 5000
+   * Timeout in milliseconds for remote HTTP requests.
+   * Reads use `timeoutMs` directly; ingestion POST uses `Math.max(timeoutMs, 30000)`;
+   * attachment PUT uses `Math.max(timeoutMs, 60000)`.
+   * Default: 10000
    */
   timeoutMs?: number;
 }

@@ -1315,6 +1315,55 @@ test.describe('Remote Analytics Commands', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  test('warns and falls back to local history on RemoteNetworkError', async () => {
+    const { handleHistory } = await import('../bin/commands/history.js');
+    vi.stubEnv('ZEN_SERVER_API_KEY', 'test-key');
+    const dir = makeRemoteWorkspace();
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new TypeError('fetch failed');
+      })
+    );
+
+    const warnSpy = vi.spyOn(console, 'warn');
+    try {
+      await expect(handleHistory(['flaky', '--remote'], dir)).rejects.toThrow(
+        /No historic runs found/
+      );
+      const warned = warnSpy.mock.calls.map((c) => c.join(' ')).join('\n');
+      expect(warned).toContain('Failed to fetch remote history analytics (unreachable)');
+    } finally {
+      warnSpy.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('rethrows RemoteHistoryError on 403 project-scope rejection', async () => {
+    const { handleHistory } = await import('../bin/commands/history.js');
+    vi.stubEnv('ZEN_SERVER_API_KEY', 'test-key');
+    const dir = makeRemoteWorkspace();
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: false,
+        status: 403,
+        statusText: 'Forbidden',
+        text: async () => JSON.stringify({ error: 'project forbidden' }),
+      }))
+    );
+
+    try {
+      await expect(handleHistory(['flaky', '--remote'], dir)).rejects.toThrow(
+        /Project scope error querying history analytics \(403\)/
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 test.describe('Local DuckDB --project Scoping', () => {

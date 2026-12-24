@@ -4,7 +4,11 @@ import type { AddressInfo } from 'node:net';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { RemoteHistoryError, RemoteHistoryStore } from '../src/history/RemoteHistoryStore';
+import {
+  RemoteHistoryError,
+  RemoteHistoryStore,
+  RemoteNetworkError,
+} from '../src/history/RemoteHistoryStore';
 import type { WriteRunHistoryOptions } from '../src/runHistoryWriter';
 
 interface MockRunDto {
@@ -731,5 +735,357 @@ test.describe('RemoteHistoryStore projectId scoping', () => {
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
+  });
+});
+
+test.describe('RemoteHistoryStore fetch and parse error handling', () => {
+  test.afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  test('getHistoryData wraps unreachable network errors with RemoteNetworkError and redacts userinfo', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('fetch failed'));
+    const store = new RemoteHistoryStore({
+      mode: 'remote',
+      serverUrl: 'https://user:secret@unreachable.example.test',
+    });
+
+    const err = await store.getHistoryData(10).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(RemoteNetworkError);
+    expect((err as RemoteNetworkError).kind).toBe('unreachable');
+    expect((err as Error).message).not.toMatch(/user:secret/);
+  });
+
+  test('getHistoryData times out using timeoutMs and reports RemoteNetworkError(timeout)', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          const signal = init?.signal;
+          if (signal?.aborted) {
+            const err = new Error('The operation was aborted.');
+            err.name = 'AbortError';
+            reject(err);
+            return;
+          }
+          signal?.addEventListener('abort', () => {
+            const err = new Error('The operation was aborted.');
+            err.name = 'AbortError';
+            reject(err);
+          });
+        })
+    );
+
+    const store = new RemoteHistoryStore({
+      mode: 'remote',
+      serverUrl: 'https://slow.example.test',
+      timeoutMs: 25,
+    });
+
+    await expect(store.getHistoryData(10)).rejects.toMatchObject({
+      name: 'RemoteNetworkError',
+      kind: 'timeout',
+    });
+  });
+
+  test('getHistoryData throws RemoteNetworkError(invalid-json) on non-JSON 200 response', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response('<html>proxy error</html>', {
+        status: 200,
+        headers: { 'Content-Type': 'text/html' },
+      })
+    );
+
+    const store = new RemoteHistoryStore({
+      mode: 'remote',
+      serverUrl: 'https://proxy.example.test',
+    });
+
+    await expect(store.getHistoryData(10)).rejects.toMatchObject({
+      name: 'RemoteNetworkError',
+      kind: 'invalid-json',
+    });
+  });
+
+  test('getHistoryData rejects non-array data in /api/v1/runs fallback', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response('Not Found', { status: 404 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ data: { not: 'an array' } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      );
+
+    const store = new RemoteHistoryStore({
+      mode: 'remote',
+      serverUrl: 'https://legacy.example.test',
+    });
+
+    await expect(store.getHistoryData(10)).rejects.toMatchObject({
+      name: 'RemoteNetworkError',
+      kind: 'invalid-response',
+    });
+  });
+
+  test('getHistoryData fast-fails fallback when shared deadline is already exhausted', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () =>
+        new Promise<Response>((resolve) => {
+          setTimeout(() => resolve(new Response('Not Found', { status: 404 })), 40);
+        })
+    );
+
+    const store = new RemoteHistoryStore({
+      mode: 'remote',
+      serverUrl: 'https://slow-fallback.example.test',
+      timeoutMs: 25,
+    });
+
+    const err = await store.getHistoryData(10).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(RemoteNetworkError);
+    expect((err as RemoteNetworkError).kind).toBe('timeout');
+    expect((err as Error).message).toMatch(/timed out before starting/);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  test('fetchWithTimeout rethrows caller-supplied AbortSignal error without misreporting timeout', async () => {
+    const callerError = new Error('Caller cancelled');
+    callerError.name = 'AbortError';
+    const callerController = new AbortController();
+    callerController.abort(callerError);
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      if (init?.signal?.aborted) {
+        throw init.signal.reason ?? callerError;
+      }
+      return new Response('{}', { status: 200 });
+    });
+
+    const store = new RemoteHistoryStore({
+      mode: 'remote',
+      serverUrl: 'https://cancel.example.test',
+      timeoutMs: 5000,
+    });
+
+    const fetchWithTimeout = (
+      store as unknown as {
+        fetchWithTimeout: (url: string, init?: RequestInit) => Promise<Response>;
+      }
+    ).fetchWithTimeout.bind(store);
+
+    await expect(
+      fetchWithTimeout('https://cancel.example.test/api/v1/history', {
+        signal: callerController.signal,
+      })
+    ).rejects.toBe(callerError);
+  });
+
+  test('getHistoryData normalizes null data in /api/v1/runs fallback to empty array', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response('Not Found', { status: 404 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ data: null }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      );
+
+    const store = new RemoteHistoryStore({
+      mode: 'remote',
+      serverUrl: 'https://legacy.example.test',
+    });
+
+    const history = await store.getHistoryData(10);
+    expect(history.runs).toEqual([]);
+  });
+
+  test('getHistoryData handles invalid startedAt timestamps without NaN sort errors', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response('Not Found', { status: 404 }))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            data: [
+              {
+                id: 'run-valid',
+                runName: 'Valid',
+                startedAt: '2026-11-02T10:00:00.000Z',
+                runDurationMs: 1000,
+                runTotal: 1,
+                runPassed: 1,
+                runFailed: 0,
+                runSkipped: 0,
+                runTimedOut: 0,
+                runInterrupted: 0,
+              },
+              {
+                id: 'run-invalid',
+                runName: 'Invalid',
+                startedAt: 'not-a-date',
+                runDurationMs: 500,
+                runTotal: 1,
+                runPassed: 1,
+                runFailed: 0,
+                runSkipped: 0,
+                runTimedOut: 0,
+                runInterrupted: 0,
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+
+    const store = new RemoteHistoryStore({
+      mode: 'remote',
+      serverUrl: 'https://legacy.example.test',
+    });
+
+    const history = await store.getHistoryData(10);
+    expect(history.runs.map((r) => r.run_id)).toEqual(['run-invalid', 'run-valid']);
+  });
+
+  test('getHistoryAnalytics throws RemoteNetworkError(invalid-json) on non-JSON 200 response', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response('not json', {
+        status: 200,
+        headers: { 'Content-Type': 'text/plain' },
+      })
+    );
+
+    const store = new RemoteHistoryStore({
+      mode: 'remote',
+      serverUrl: 'https://proxy.example.test',
+    });
+
+    await expect(store.getHistoryAnalytics(10)).rejects.toMatchObject({
+      name: 'RemoteNetworkError',
+      kind: 'invalid-json',
+    });
+  });
+
+  test('getProjects throws RemoteNetworkError(unreachable) on network failure', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('fetch failed'));
+    const store = new RemoteHistoryStore({
+      mode: 'remote',
+      serverUrl: 'https://unreachable.example.test',
+    });
+
+    await expect(store.getProjects()).rejects.toMatchObject({
+      name: 'RemoteNetworkError',
+      kind: 'unreachable',
+    });
+  });
+
+  test('getProjects rejects non-array data with RemoteNetworkError(invalid-response)', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ data: { not: 'an array' } }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    );
+
+    const store = new RemoteHistoryStore({
+      mode: 'remote',
+      serverUrl: 'https://legacy.example.test',
+    });
+
+    await expect(store.getProjects()).rejects.toMatchObject({
+      name: 'RemoteNetworkError',
+      kind: 'invalid-response',
+    });
+  });
+
+  test('saveRun wraps network failure in RemoteNetworkError(unreachable)', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('fetch failed'));
+    const store = new RemoteHistoryStore({
+      mode: 'remote',
+      serverUrl: 'https://unreachable.example.test',
+      projectId: 'proj-a',
+    });
+
+    await expect(
+      store.saveRun({
+        startTime: '2026-11-01T10:00:00.000Z',
+        endedAt: '2026-11-01T10:00:01.000Z',
+        testRunName: 'Run',
+        projectName: 'proj-a',
+        outputDir: os.tmpdir(),
+        summary: {
+          total: 0,
+          passed: 0,
+          flaky: 0,
+          failed: 0,
+          skipped: 0,
+          timedOut: 0,
+          interrupted: 0,
+          duration: 0,
+          totalSequentialDuration: 0,
+          startTime: '2026-11-01T10:00:00.000Z',
+          endTime: '2026-11-01T10:00:01.000Z',
+          workers: 1,
+          numberOfProjects: 1,
+        },
+        testCases: [],
+      })
+    ).rejects.toMatchObject({
+      name: 'RemoteNetworkError',
+      kind: 'unreachable',
+    });
+  });
+
+  test('uploadAttachmentFile warns on upload failure instead of swallowing silently', async () => {
+    const tmpDir = makeTempDir('zen-upload-warn-');
+    const filePath = path.join(tmpDir, 'trace.zip');
+    fs.writeFileSync(filePath, 'dummy');
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ uploadUrl: 'https://s3.example.test/put', s3Key: 'k1' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      )
+      .mockRejectedValueOnce(new TypeError('socket hang up'));
+
+    const store = new RemoteHistoryStore({
+      mode: 'remote',
+      serverUrl: 'https://api.example.test',
+    });
+
+    const upload = (
+      store as unknown as {
+        uploadAttachmentFile: (
+          runId: string,
+          filePath: string,
+          name: string,
+          contentType: string
+        ) => Promise<{ s3Key: string } | null>;
+      }
+    ).uploadAttachmentFile.bind(store);
+
+    const result = await upload('run-1', filePath, 'trace.zip', 'application/zip');
+    expect(result).toBeNull();
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('Attachment upload "trace.zip"'));
+  });
+
+  test('getRunReport throws RemoteNetworkError(invalid-json) on non-JSON 200 response', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response('not json', {
+        status: 200,
+        headers: { 'Content-Type': 'text/plain' },
+      })
+    );
+
+    const store = new RemoteHistoryStore({
+      mode: 'remote',
+      serverUrl: 'https://proxy.example.test',
+    });
+
+    await expect(store.getRunReport('run-123')).rejects.toMatchObject({
+      name: 'RemoteNetworkError',
+      kind: 'invalid-json',
+    });
   });
 });

@@ -16,8 +16,15 @@ export { resolveRunNumber } from './config/runNumber.js';
 export type { ReporterConfig } from './config/types.js';
 
 // --- Run history stores -------------------------------------------------------------------
-export { RemoteHistoryStore, RemoteHistoryError } from './history/RemoteHistoryStore.js';
-export type { RemoteHistoryStoreOptions } from './history/RemoteHistoryStore.js';
+export {
+  RemoteHistoryStore,
+  RemoteHistoryError,
+  RemoteNetworkError,
+} from './history/RemoteHistoryStore.js';
+export type {
+  RemoteHistoryStoreOptions,
+  RemoteNetworkErrorKind,
+} from './history/RemoteHistoryStore.js';
 export { SqliteHistoryStore } from './history/sqlite/SqliteHistoryStore.js';
 export type {
   CleanHistoryOptions,
