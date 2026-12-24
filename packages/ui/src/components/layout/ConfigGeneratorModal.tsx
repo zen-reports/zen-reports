@@ -7,11 +7,15 @@ import { copyToClipboard } from '@/utils/clipboard';
 import { parseDarkMode } from '@zen-reports/zen-core/browser';
 import {
   buildLocalHistoryConfig,
+  formatMaxAttachmentSizeMib,
   GEAR_ICON_PATH,
   buildRemoteHistoryConfig,
   escapeSnippetString,
   ModifiedDot,
   REMOTE_ENV,
+  REMOTE_MAX_ATTACHMENT_DEFAULT_MIB,
+  REMOTE_TIMEOUT_DEFAULT_MS,
+  REMOTE_UPLOAD_TIMEOUT_DEFAULT_MS,
 } from './configGeneratorHelpers';
 import { ConfigGeneratorHistorySection } from './ConfigGeneratorHistorySection';
 import { ConfigGeneratorPreview } from './ConfigGeneratorPreview';
@@ -73,9 +77,9 @@ export function ConfigGeneratorModal({
     let initProjectId = '';
     let initRunId = '';
     let initFallbackToLocal = true;
-    let initTimeoutMs = '10000';
-    let initUploadTimeoutMs = '300000';
-    let initMaxAttachmentSizeMib = '200';
+    let initTimeoutMs = String(REMOTE_TIMEOUT_DEFAULT_MS);
+    let initUploadTimeoutMs = String(REMOTE_UPLOAD_TIMEOUT_DEFAULT_MS);
+    let initMaxAttachmentSizeMib = String(REMOTE_MAX_ATTACHMENT_DEFAULT_MIB);
     let initDbFilename = 'history.db';
     let initWindowSize = '50';
     let initMaxRuns = '1000';
@@ -103,7 +107,9 @@ export function ConfigGeneratorModal({
             initUploadTimeoutMs = String(activeHistory.uploadTimeoutMs);
           }
           if (activeHistory.maxAttachmentSizeBytes != null) {
-            initMaxAttachmentSizeMib = String(activeHistory.maxAttachmentSizeBytes / (1024 * 1024));
+            initMaxAttachmentSizeMib = formatMaxAttachmentSizeMib(
+              activeHistory.maxAttachmentSizeBytes
+            );
           }
         } else {
           // local mode or unspecified mode

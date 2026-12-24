@@ -241,7 +241,7 @@ export function ConfigGeneratorHistorySection({
                         step="500"
                         value={timeoutMs}
                         onChange={(e) => setTimeoutMs(e.target.value)}
-                        placeholder="10000"
+                        placeholder={String(REMOTE_TIMEOUT_DEFAULT_MS)}
                         className="w-full rounded-md border border-border-default bg-canvas px-2 py-1 text-xs text-text-ink focus:border-accent-blue focus:outline-hidden dark:text-text-on-primary"
                       />
                     </div>
@@ -260,7 +260,7 @@ export function ConfigGeneratorHistorySection({
                         step="5000"
                         value={uploadTimeoutMs}
                         onChange={(e) => setUploadTimeoutMs(e.target.value)}
-                        placeholder="300000"
+                        placeholder={String(REMOTE_UPLOAD_TIMEOUT_DEFAULT_MS)}
                         className="w-full rounded-md border border-border-default bg-canvas px-2 py-1 text-xs text-text-ink focus:border-accent-blue focus:outline-hidden dark:text-text-on-primary"
                       />
                     </div>

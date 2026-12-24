@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildLocalHistoryConfig,
   buildRemoteHistoryConfig,
+  formatMaxAttachmentSizeMib,
   ModifiedDot,
   parseNumberOrDefault,
   parsePositiveNumberOrDefault,
@@ -134,6 +135,15 @@ describe('configGeneratorHelpers', () => {
       expect(result.projectId).toBe('frontend-e2e');
       expect(result.runId).toBe('run-123');
       expect(result.emitRunId).toBe(true);
+    });
+  });
+
+  describe('formatMaxAttachmentSizeMib', () => {
+    it('formats whole MiB as integers, fractional MiB to 2 decimal places, and tiny values with 2 significant digits', () => {
+      expect(formatMaxAttachmentSizeMib(200 * 1024 * 1024)).toBe('200');
+      expect(formatMaxAttachmentSizeMib(1.5 * 1024 * 1024)).toBe('1.5');
+      expect(formatMaxAttachmentSizeMib(10_000_000)).toBe('9.54');
+      expect(formatMaxAttachmentSizeMib(1024)).toBe('0.00098');
     });
   });
 

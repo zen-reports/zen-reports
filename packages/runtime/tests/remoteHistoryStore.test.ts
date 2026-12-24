@@ -899,6 +899,49 @@ test.describe('RemoteHistoryStore fetch and parse error handling', () => {
     expect(history.runs).toEqual([]);
   });
 
+  test('getHistoryData rejects malformed happy-path HistoryData payloads', async () => {
+    const store = new RemoteHistoryStore({
+      mode: 'remote',
+      serverUrl: 'https://api.example.test',
+    });
+
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(['not', 'an', 'object']), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ runs: 'not-an-array', flaky: [], regressions: [], slowest: [] }),
+          {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ runs: [], flaky: [], regressions: [], slowest: [], files: {} }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+
+    await expect(store.getHistoryData(10)).rejects.toMatchObject({
+      name: 'RemoteNetworkError',
+      kind: 'invalid-response',
+    });
+    await expect(store.getHistoryData(10)).rejects.toMatchObject({
+      name: 'RemoteNetworkError',
+      kind: 'invalid-response',
+    });
+    await expect(store.getHistoryData(10)).rejects.toMatchObject({
+      name: 'RemoteNetworkError',
+      kind: 'invalid-response',
+    });
+  });
+
   test('getHistoryData handles invalid startedAt timestamps without NaN sort errors', async () => {
     vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(new Response('Not Found', { status: 404 }))
@@ -943,6 +986,9 @@ test.describe('RemoteHistoryStore fetch and parse error handling', () => {
 
     const history = await store.getHistoryData(10);
     expect(history.runs.map((r) => r.run_id)).toEqual(['run-invalid', 'run-valid']);
+    expect(history.runs[0]?.started_at).toBe('1970-01-01T00:00:00.000Z');
+    expect(Number.isNaN(new Date(history.runs[0]!.started_at).getTime())).toBe(false);
+    expect(history.runs[1]?.started_at).toBe('2026-11-02T10:00:00.000Z');
   });
 
   test('getHistoryAnalytics throws RemoteNetworkError(invalid-json) on non-JSON 200 response', async () => {
@@ -1297,6 +1343,101 @@ test.describe('RemoteHistoryStore attachment upload bounds', () => {
     );
     expect(receivedBytes).toBe(content.byteLength);
     expect(putInit?.body).toBeInstanceOf(ReadableStream);
+  });
+
+  test('honors presign uploadTimeoutMs hint only when omitted locally, clamping and keeping timeoutMs floor', async () => {
+    const tmpDir = makeTempDir('zen-presign-hint-');
+    const filePath = path.join(tmpDir, 'trace.zip');
+    fs.writeFileSync(filePath, 'payload');
+
+    const runWithHint = async (
+      storeOpts: { timeoutMs?: number; uploadTimeoutMs?: number },
+      presignHint: unknown
+    ): Promise<number | undefined> => {
+      const store = new RemoteHistoryStore({
+        mode: 'remote',
+        serverUrl: 'https://api.example.test',
+        ...storeOpts,
+      });
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              uploadUrl: 'https://s3.example.test/put',
+              s3Key: 'k1',
+              uploadTimeoutMs: presignHint,
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          )
+        )
+        .mockResolvedValueOnce(new Response('', { status: 200 }));
+
+      let capturedTimeout: number | undefined;
+      const origFetchWithTimeout = (
+        store as unknown as {
+          fetchWithTimeout: (
+            url: string,
+            init?: RequestInit,
+            timeoutMs?: number
+          ) => Promise<Response>;
+        }
+      ).fetchWithTimeout.bind(store);
+      vi.spyOn(
+        store as unknown as {
+          fetchWithTimeout: (
+            url: string,
+            init?: RequestInit,
+            timeoutMs?: number
+          ) => Promise<Response>;
+        },
+        'fetchWithTimeout'
+      ).mockImplementation(async (url, init, timeoutMs) => {
+        if (url.includes('/put')) capturedTimeout = timeoutMs;
+        return origFetchWithTimeout(url, init, timeoutMs);
+      });
+
+      const upload = (
+        store as unknown as {
+          uploadAttachmentFile: (
+            runId: string,
+            item: {
+              file: string;
+              title: string;
+              name: string;
+              contentType?: string;
+              absPath: string;
+              size: number;
+            }
+          ) => Promise<
+            { ok: true; s3Key: string } | { ok: false; notice: Record<string, unknown> }
+          >;
+        }
+      ).uploadAttachmentFile.bind(store);
+
+      const res = await upload('run-1', {
+        file: 'a.spec.ts',
+        title: 'hint test',
+        name: 'trace.zip',
+        contentType: 'application/zip',
+        absPath: filePath,
+        size: 7,
+      });
+      expect(res).toEqual({ ok: true, s3Key: 'k1' });
+      fetchSpy.mockRestore();
+      return capturedTimeout;
+    };
+
+    // Valid hint applied when uploadTimeoutMs is omitted locally
+    expect(await runWithHint({}, 120_000)).toBe(120_000);
+    // Explicit local uploadTimeoutMs overrides server hint
+    expect(await runWithHint({ uploadTimeoutMs: 45_000 }, 120_000)).toBe(45_000);
+    // Invalid hint falls back to derived default
+    expect(await runWithHint({}, -10)).toBe(300_000);
+    // Hint smaller than caller timeoutMs never undercuts timeoutMs
+    expect(await runWithHint({ timeoutMs: 600_000 }, 300_000)).toBe(600_000);
+    // Oversized hint is clamped to 1 hour (3_600_000 ms)
+    expect(await runWithHint({}, 1e12)).toBe(3_600_000);
   });
 
   test('bounds the presigned PUT with uploadTimeoutMs instead of timeoutMs', async () => {

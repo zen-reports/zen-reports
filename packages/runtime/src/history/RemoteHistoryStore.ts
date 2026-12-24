@@ -6,6 +6,9 @@ import { getGitBranch, getGitCommit } from '../gitUtils.js';
 import { getExecutionEnvironment } from '../system.js';
 import {
   buildSuitesFromCases,
+  DEFAULT_ATTACHMENT_UPLOAD_TIMEOUT_MS,
+  DEFAULT_MAX_ATTACHMENT_SIZE_BYTES,
+  DEFAULT_REMOTE_TIMEOUT_MS,
   DEFAULT_TEST_ENVIRONMENT,
   normalizeHistoryFilters,
 } from '@zen-reports/zen-core';
@@ -133,11 +136,45 @@ const toStepList = (value: unknown): TestStep[] | undefined =>
 const toStrList = (value: unknown): string[] | undefined =>
   Array.isArray(value) && value.length > 0 ? (value as string[]) : undefined;
 
-/** Default bounded timeout for binary attachment uploads: 5 minutes (300_000 ms). */
-const DEFAULT_ATTACHMENT_UPLOAD_TIMEOUT_MS = 300_000;
+/** Upper bound for a server-supplied presign `uploadTimeoutMs` hint: 1 hour (matches presign expiry and avoids Node's 32-bit `setTimeout` overflow). */
+const MAX_PRESIGN_UPLOAD_TIMEOUT_HINT_MS = 3_600_000;
 
-/** Default maximum attachment upload size: 200 MiB. */
-const DEFAULT_MAX_ATTACHMENT_SIZE_BYTES = 200 * 1024 * 1024;
+/** Epoch ISO string used when a legacy `/api/v1/runs` entry has an unparsable `startedAt` timestamp. */
+const EPOCH_ISO = '1970-01-01T00:00:00.000Z';
+
+/**
+ * Validates that a parsed `/api/v1/history` payload matches the `HistoryData` shape.
+ *
+ * @param payload - Raw parsed JSON response body.
+ * @param url - Request URL used for redacted error context.
+ * @returns The validated `HistoryData` object.
+ */
+function validateHistoryData(payload: unknown, url: string): HistoryData {
+  if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) {
+    throw new RemoteNetworkError(
+      'invalid-response',
+      `Invalid history response from ${redactUrl(url)}: expected a JSON object`
+    );
+  }
+  const record = payload as Record<string, unknown>;
+  for (const field of ['runs', 'flaky', 'regressions', 'slowest'] as const) {
+    if (!Array.isArray(record[field])) {
+      throw new RemoteNetworkError(
+        'invalid-response',
+        `Invalid history response from ${redactUrl(url)}: expected "${field}" to be an array`
+      );
+    }
+  }
+  for (const field of ['files', 'tests', 'project_trends'] as const) {
+    if (record[field] != null && !Array.isArray(record[field])) {
+      throw new RemoteNetworkError(
+        'invalid-response',
+        `Invalid history response from ${redactUrl(url)}: expected "${field}" to be an array`
+      );
+    }
+  }
+  return payload as HistoryData;
+}
 
 /**
  * Formats a byte count as a MiB value with two decimal places for human-readable warnings.
@@ -284,6 +321,7 @@ export class RemoteHistoryStore implements HistoryStore {
   readonly uploadTimeoutMs: number;
   readonly maxAttachmentSizeBytes: number;
   readonly outputDir: string;
+  private readonly hasExplicitUploadTimeout: boolean;
   private lastSavedRunName?: string;
   private lastSaveNotices: AttachmentNotice[] = [];
 
@@ -312,15 +350,17 @@ export class RemoteHistoryStore implements HistoryStore {
    *
    * @param options - Remote history configuration. `uploadTimeoutMs` and `maxAttachmentSizeBytes`
    * must be positive finite numbers when provided, otherwise a clear error is thrown.
-   * `uploadTimeoutMs` defaults to `Math.max(timeoutMs, 300000)` and `maxAttachmentSizeBytes`
-   * defaults to 200 MiB when omitted.
+   * `uploadTimeoutMs` defaults to `Math.max(timeoutMs, 300000)` (or a valid server-supplied
+   * presign `uploadTimeoutMs` hint capped at 1 hour and never below `timeoutMs`) and
+   * `maxAttachmentSizeBytes` defaults to 200 MiB when omitted.
    */
   constructor(options: RemoteHistoryStoreOptions) {
     this.serverUrl = (options.serverUrl || process.env.ZEN_SERVER_URL || '').replace(/\/+$/, '');
     this.apiKey = options.apiKey || process.env.ZEN_SERVER_API_KEY;
     this.projectId = options.projectId || process.env.ZEN_PROJECT_ID;
     this.runId = options.runId || process.env.ZEN_REPORTER_RUN_ID || process.env.GITHUB_RUN_ID;
-    this.timeoutMs = options.timeoutMs ?? 10000;
+    this.timeoutMs = options.timeoutMs ?? DEFAULT_REMOTE_TIMEOUT_MS;
+    this.hasExplicitUploadTimeout = options.uploadTimeoutMs !== undefined;
     if (options.uploadTimeoutMs !== undefined) {
       if (!Number.isFinite(options.uploadTimeoutMs) || options.uploadTimeoutMs <= 0) {
         throw new Error(
@@ -607,11 +647,18 @@ export class RemoteHistoryStore implements HistoryStore {
         };
       }
 
-      const { uploadUrl, s3Key, storageKey, headers } = await this.parseJsonResponse<{
+      const {
+        uploadUrl,
+        s3Key,
+        storageKey,
+        headers,
+        uploadTimeoutMs: presignUploadTimeoutMs,
+      } = await this.parseJsonResponse<{
         uploadUrl: string;
         s3Key?: string;
         storageKey?: string;
         headers?: Record<string, string>;
+        uploadTimeoutMs?: number;
       }>(presignRes, presignUrl);
       const key = storageKey || s3Key;
       if (!uploadUrl || !key) {
@@ -633,6 +680,16 @@ export class RemoteHistoryStore implements HistoryStore {
       // Node's fetch requires `duplex: 'half'` for streaming request bodies; the RequestInit
       // typings do not model this, so the init object is cast.
       stage = 'upload';
+      const effectiveUploadTimeoutMs =
+        !this.hasExplicitUploadTimeout &&
+        typeof presignUploadTimeoutMs === 'number' &&
+        Number.isFinite(presignUploadTimeoutMs) &&
+        presignUploadTimeoutMs > 0
+          ? Math.max(
+              this.timeoutMs,
+              Math.min(presignUploadTimeoutMs, MAX_PRESIGN_UPLOAD_TIMEOUT_HINT_MS)
+            )
+          : this.uploadTimeoutMs;
       const readStream = fs.createReadStream(filePath);
       try {
         const uploadRes = await this.fetchWithTimeout(
@@ -647,7 +704,7 @@ export class RemoteHistoryStore implements HistoryStore {
             body: Readable.toWeb(readStream),
             duplex: 'half',
           } as RequestInit,
-          this.uploadTimeoutMs
+          effectiveUploadTimeoutMs
         );
 
         if (!uploadRes.ok) {
@@ -1058,7 +1115,8 @@ export class RemoteHistoryStore implements HistoryStore {
       headers: this.getHeaders(),
     });
     if (res.ok) {
-      return this.parseJsonResponse<HistoryData>(res, historyUrl);
+      const payload = await this.parseJsonResponse<unknown>(res, historyUrl);
+      return validateHistoryData(payload, historyUrl);
     }
     if (res.status === 400 || res.status === 403) {
       const detail = await this.readErrorMessage(res);
@@ -1102,7 +1160,8 @@ export class RemoteHistoryStore implements HistoryStore {
     );
 
     if (res.ok) {
-      return this.parseJsonResponse<HistoryData>(res, historyUrl);
+      const payload = await this.parseJsonResponse<unknown>(res, historyUrl);
+      return validateHistoryData(payload, historyUrl);
     }
 
     if (res.status === 400 || res.status === 403) {
@@ -1151,18 +1210,22 @@ export class RemoteHistoryStore implements HistoryStore {
 
     const sortedRunsData = runsData
       .map((r) => {
-        const ts = new Date(r.startedAt).getTime();
-        return { r, ts: Number.isNaN(ts) ? 0 : ts };
+        const parsedTs = new Date(r.startedAt).getTime();
+        const isValid = Number.isFinite(parsedTs);
+        return {
+          r,
+          ts: isValid ? parsedTs : 0,
+          startedAt: isValid ? r.startedAt : EPOCH_ISO,
+        };
       })
-      .sort((a, b) => a.ts - b.ts)
-      .map((entry) => entry.r);
+      .sort((a, b) => a.ts - b.ts);
 
     return {
       generated_at: new Date().toISOString(),
-      runs: sortedRunsData.map((r: RemoteRunDto) => ({
+      runs: sortedRunsData.map(({ r, startedAt }) => ({
         run_id: r.id,
         run_name: r.runName,
-        started_at: r.startedAt,
+        started_at: startedAt,
         run_duration_ms: r.runDurationMs,
         run_sequential_duration_ms: r.runSequentialDurationMs ?? undefined,
         run_workers: r.runWorkers ?? undefined,

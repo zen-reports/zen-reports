@@ -1,3 +1,8 @@
+import {
+  DEFAULT_ATTACHMENT_UPLOAD_TIMEOUT_MS,
+  DEFAULT_MAX_ATTACHMENT_SIZE_BYTES,
+  DEFAULT_REMOTE_TIMEOUT_MS,
+} from '@zen-reports/zen-core/browser';
 import type { HistoryConfig, ThemeMode, ThemeName } from '@zen-reports/zen-core/browser';
 
 export interface ConfigGeneratorModalProps {
@@ -40,13 +45,27 @@ export const REMOTE_ENV = {
 } as const;
 
 /** Default remote-history request timeout in milliseconds (ingestion POST and reads). */
-export const REMOTE_TIMEOUT_DEFAULT_MS = 10000;
+export const REMOTE_TIMEOUT_DEFAULT_MS = DEFAULT_REMOTE_TIMEOUT_MS;
 
 /** Default attachment-upload timeout in milliseconds; the store enforces at least this bound. */
-export const REMOTE_UPLOAD_TIMEOUT_DEFAULT_MS = 300000;
+export const REMOTE_UPLOAD_TIMEOUT_DEFAULT_MS = DEFAULT_ATTACHMENT_UPLOAD_TIMEOUT_MS;
 
 /** Default maximum attachment size in MiB, checked before a presigned upload is requested. */
-export const REMOTE_MAX_ATTACHMENT_DEFAULT_MIB = 200;
+export const REMOTE_MAX_ATTACHMENT_DEFAULT_MIB = DEFAULT_MAX_ATTACHMENT_SIZE_BYTES / (1024 * 1024);
+
+/**
+ * Formats a byte limit as a concise MiB string for form input display.
+ *
+ * @param bytes - Attachment size limit in bytes.
+ * @returns Integer string for whole-MiB values, rounded decimal (up to 2 places, or 2 significant
+ *   digits for sub-0.01 MiB values) otherwise.
+ */
+export function formatMaxAttachmentSizeMib(bytes: number): string {
+  const mib = bytes / (1024 * 1024);
+  if (Number.isInteger(mib)) return String(mib);
+  if (mib >= 0.01) return String(Number(mib.toFixed(2)));
+  return String(Number(mib.toPrecision(2)));
+}
 
 export interface ConfigLine {
   text: string;

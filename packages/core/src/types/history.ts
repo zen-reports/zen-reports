@@ -217,9 +217,10 @@ export interface RemoteHistoryConfig {
   timeoutMs?: number;
   /**
    * Bounded timeout in milliseconds for binary attachment `PUT` uploads to presigned storage
-   * URLs. Defaults to `Math.max(timeoutMs, 300000)` (at least 5 minutes) when omitted. Must be
-   * a positive finite number; `0`, negative, and non-finite values are rejected with a clear
-   * error.
+   * URLs. Defaults to `Math.max(timeoutMs, 300000)` (at least 5 minutes) when omitted, or honors
+   * a valid server-supplied `uploadTimeoutMs` hint from the presign response (capped at 1 hour
+   * and never below `timeoutMs`). Must be a positive finite number; `0`, negative, and non-finite
+   * values are rejected with a clear error.
    */
   uploadTimeoutMs?: number;
   /**
