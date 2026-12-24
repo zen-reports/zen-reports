@@ -210,11 +210,25 @@ export interface RemoteHistoryConfig {
   fallbackToLocal?: boolean;
   /**
    * Timeout in milliseconds for remote HTTP requests.
-   * Reads use `timeoutMs` directly; ingestion POST uses `Math.max(timeoutMs, 30000)`;
-   * attachment PUT uses `Math.max(timeoutMs, 60000)`.
+   * Reads use `timeoutMs` directly; ingestion POST uses `Math.max(timeoutMs, 30000)`.
+   * Binary attachment uploads use `uploadTimeoutMs` instead (default: 5 minutes).
    * Default: 10000
    */
   timeoutMs?: number;
+  /**
+   * Bounded timeout in milliseconds for binary attachment `PUT` uploads to presigned storage
+   * URLs. Defaults to `Math.max(timeoutMs, 300000)` (at least 5 minutes) when omitted. Must be
+   * a positive finite number; `0`, negative, and non-finite values are rejected with a clear
+   * error.
+   */
+  uploadTimeoutMs?: number;
+  /**
+   * Maximum attachment size in bytes allowed for upload. Attachments larger than this are
+   * skipped with a warning instead of uploaded, so the rest of the run still ingests cleanly.
+   * Must be a positive finite number when provided.
+   * Default: 200 MiB (`200 * 1024 * 1024` bytes)
+   */
+  maxAttachmentSizeBytes?: number;
 }
 
 /** Configuration to disable historical tracking entirely */

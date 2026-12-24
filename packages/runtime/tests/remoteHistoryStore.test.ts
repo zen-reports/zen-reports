@@ -1089,3 +1089,210 @@ test.describe('RemoteHistoryStore fetch and parse error handling', () => {
     });
   });
 });
+
+test.describe('RemoteHistoryStore attachment upload bounds', () => {
+  test.afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  test('rejects non-positive or non-finite uploadTimeoutMs', () => {
+    for (const uploadTimeoutMs of [
+      0,
+      -1,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      Number.NEGATIVE_INFINITY,
+    ]) {
+      expect(() => new RemoteHistoryStore({ mode: 'remote', uploadTimeoutMs })).toThrow(
+        /uploadTimeoutMs/
+      );
+    }
+  });
+
+  test('rejects non-positive or non-finite maxAttachmentSizeBytes', () => {
+    for (const maxAttachmentSizeBytes of [
+      0,
+      -1,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      Number.NEGATIVE_INFINITY,
+    ]) {
+      expect(() => new RemoteHistoryStore({ mode: 'remote', maxAttachmentSizeBytes })).toThrow(
+        /maxAttachmentSizeBytes/
+      );
+    }
+  });
+
+  test('applies default uploadTimeoutMs (300000 ms) and maxAttachmentSizeBytes (200 MiB)', () => {
+    const store = new RemoteHistoryStore({ mode: 'remote' });
+    expect(store.uploadTimeoutMs).toBe(300_000);
+    expect(store.maxAttachmentSizeBytes).toBe(200 * 1024 * 1024);
+  });
+
+  test('derives the default uploadTimeoutMs from a larger timeoutMs', () => {
+    const store = new RemoteHistoryStore({ mode: 'remote', timeoutMs: 420_000 });
+    expect(store.uploadTimeoutMs).toBe(420_000);
+  });
+
+  test('honors explicit uploadTimeoutMs and maxAttachmentSizeBytes', () => {
+    const store = new RemoteHistoryStore({
+      mode: 'remote',
+      uploadTimeoutMs: 1_500,
+      maxAttachmentSizeBytes: 4_096,
+    });
+    expect(store.uploadTimeoutMs).toBe(1_500);
+    expect(store.maxAttachmentSizeBytes).toBe(4_096);
+  });
+
+  test('skips attachments above maxAttachmentSizeBytes without calling presign', async () => {
+    const tmpDir = makeTempDir('zen-upload-skip-');
+    const filePath = path.join(tmpDir, 'big-trace.zip');
+    fs.writeFileSync(filePath, Buffer.alloc(3 * 1024 * 1024, 'x'));
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response('{}', { status: 200 }));
+
+    const store = new RemoteHistoryStore({
+      mode: 'remote',
+      serverUrl: 'https://api.example.test',
+      maxAttachmentSizeBytes: 1024 * 1024,
+    });
+
+    const upload = (
+      store as unknown as {
+        uploadAttachmentFile: (
+          runId: string,
+          filePath: string,
+          name: string,
+          contentType: string
+        ) => Promise<{ s3Key: string } | null>;
+      }
+    ).uploadAttachmentFile.bind(store);
+
+    const result = await upload('run-1', filePath, 'big-trace.zip', 'application/zip');
+
+    expect(result).toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('big-trace.zip'));
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('3.00 MiB'));
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('1.00 MiB'));
+  });
+
+  test('streams the attachment body with Content-Length and duplex half', async () => {
+    const tmpDir = makeTempDir('zen-upload-stream-');
+    const filePath = path.join(tmpDir, 'trace.zip');
+    const content = Buffer.from('zen-streaming-attachment-payload');
+    fs.writeFileSync(filePath, content);
+
+    let putInit: RequestInit | undefined;
+    let receivedBytes = 0;
+
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ uploadUrl: 'https://s3.example.test/put', s3Key: 'k1' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      )
+      .mockImplementation(async (_url, init) => {
+        putInit = init;
+        const body = init?.body;
+        if (body instanceof ReadableStream) {
+          const reader = body.getReader();
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) {
+              break;
+            }
+            if (value) {
+              receivedBytes += value.byteLength;
+            }
+          }
+        }
+        return new Response(null, { status: 200 });
+      });
+
+    const store = new RemoteHistoryStore({
+      mode: 'remote',
+      serverUrl: 'https://api.example.test',
+    });
+
+    const upload = (
+      store as unknown as {
+        uploadAttachmentFile: (
+          runId: string,
+          filePath: string,
+          name: string,
+          contentType: string
+        ) => Promise<{ s3Key: string } | null>;
+      }
+    ).uploadAttachmentFile.bind(store);
+
+    const result = await upload('run-1', filePath, 'trace.zip', 'application/zip');
+
+    expect(result).toEqual({ s3Key: 'k1' });
+    expect(putInit).toMatchObject({ method: 'PUT', duplex: 'half' });
+    expect((putInit?.headers as Record<string, string>)['Content-Length']).toBe(
+      String(content.byteLength)
+    );
+    expect(receivedBytes).toBe(content.byteLength);
+    expect(putInit?.body).toBeInstanceOf(ReadableStream);
+  });
+
+  test('bounds the presigned PUT with uploadTimeoutMs instead of timeoutMs', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ uploadUrl: 'https://s3.example.test/put', s3Key: 'k1' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      )
+      .mockImplementation(
+        (_url, init) =>
+          new Promise((_resolve, reject) => {
+            const signal = init?.signal;
+            if (signal?.aborted) {
+              const err = new Error('The operation was aborted.');
+              err.name = 'AbortError';
+              reject(err);
+              return;
+            }
+            signal?.addEventListener('abort', () => {
+              const err = new Error('The operation was aborted.');
+              err.name = 'AbortError';
+              reject(err);
+            });
+          })
+      );
+
+    const tmpDir = makeTempDir('zen-upload-bounded-');
+    const filePath = path.join(tmpDir, 'trace.zip');
+    fs.writeFileSync(filePath, 'dummy');
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const store = new RemoteHistoryStore({
+      mode: 'remote',
+      serverUrl: 'https://api.example.test',
+      timeoutMs: 10_000,
+      uploadTimeoutMs: 100,
+    });
+
+    const upload = (
+      store as unknown as {
+        uploadAttachmentFile: (
+          runId: string,
+          filePath: string,
+          name: string,
+          contentType: string
+        ) => Promise<{ s3Key: string } | null>;
+      }
+    ).uploadAttachmentFile.bind(store);
+
+    const result = await upload('run-1', filePath, 'trace.zip', 'application/zip');
+
+    expect(result).toBeNull();
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('timed out after 100ms'));
+  });
+});

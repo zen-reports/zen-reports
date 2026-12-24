@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { Readable } from 'node:stream';
 import { buildRunId, normalizeRunner } from '../runHistory.js';
 import { getGitBranch, getGitCommit } from '../gitUtils.js';
 import { getExecutionEnvironment } from '../system.js';
@@ -109,6 +110,25 @@ const toStepList = (value: unknown): TestStep[] | undefined =>
 const toStrList = (value: unknown): string[] | undefined =>
   Array.isArray(value) && value.length > 0 ? (value as string[]) : undefined;
 
+/** Default bounded timeout for binary attachment uploads: 5 minutes (300_000 ms). */
+const DEFAULT_ATTACHMENT_UPLOAD_TIMEOUT_MS = 300_000;
+
+/** Default maximum attachment upload size: 200 MiB. */
+const DEFAULT_MAX_ATTACHMENT_SIZE_BYTES = 200 * 1024 * 1024;
+
+/**
+ * Formats a byte count as a MiB value with two decimal places for human-readable warnings.
+ *
+ * @param bytes - Size in bytes.
+ * @returns The size expressed in MiB, e.g. `"3.00"` for 3_145_728 bytes.
+ */
+const formatMiB = (bytes: number): string => (bytes / (1024 * 1024)).toFixed(2);
+
+/**
+ * Options for constructing a `RemoteHistoryStore`. Extends the shared `RemoteHistoryConfig`
+ * (including the `uploadTimeoutMs` and `maxAttachmentSizeBytes` attachment upload bounds)
+ * with the local report output directory.
+ */
 export interface RemoteHistoryStoreOptions extends RemoteHistoryConfig {
   outputDir?: string;
 }
@@ -191,6 +211,8 @@ export class RemoteHistoryStore implements HistoryStore {
   readonly projectId?: string;
   readonly runId?: string;
   readonly timeoutMs: number;
+  readonly uploadTimeoutMs: number;
+  readonly maxAttachmentSizeBytes: number;
   readonly outputDir: string;
   private lastSavedRunName?: string;
 
@@ -203,12 +225,38 @@ export class RemoteHistoryStore implements HistoryStore {
     return this.lastSavedRunName;
   }
 
+  /**
+   * Creates a remote history store and resolves its bounded attachment upload settings.
+   *
+   * @param options - Remote history configuration. `uploadTimeoutMs` and `maxAttachmentSizeBytes`
+   * must be positive finite numbers when provided, otherwise a clear error is thrown.
+   * `uploadTimeoutMs` defaults to `Math.max(timeoutMs, 300000)` and `maxAttachmentSizeBytes`
+   * defaults to 200 MiB when omitted.
+   */
   constructor(options: RemoteHistoryStoreOptions) {
     this.serverUrl = (options.serverUrl || process.env.ZEN_SERVER_URL || '').replace(/\/+$/, '');
     this.apiKey = options.apiKey || process.env.ZEN_SERVER_API_KEY;
     this.projectId = options.projectId || process.env.ZEN_PROJECT_ID;
     this.runId = options.runId || process.env.ZEN_REPORTER_RUN_ID || process.env.GITHUB_RUN_ID;
     this.timeoutMs = options.timeoutMs ?? 10000;
+    if (options.uploadTimeoutMs !== undefined) {
+      if (!Number.isFinite(options.uploadTimeoutMs) || options.uploadTimeoutMs <= 0) {
+        throw new Error(
+          `[RemoteHistoryStore] Invalid uploadTimeoutMs (${options.uploadTimeoutMs}): must be a positive finite number of milliseconds.`
+        );
+      }
+    }
+    this.uploadTimeoutMs =
+      options.uploadTimeoutMs ?? Math.max(this.timeoutMs, DEFAULT_ATTACHMENT_UPLOAD_TIMEOUT_MS);
+    if (options.maxAttachmentSizeBytes !== undefined) {
+      if (!Number.isFinite(options.maxAttachmentSizeBytes) || options.maxAttachmentSizeBytes <= 0) {
+        throw new Error(
+          `[RemoteHistoryStore] Invalid maxAttachmentSizeBytes (${options.maxAttachmentSizeBytes}): must be a positive finite number of bytes.`
+        );
+      }
+    }
+    this.maxAttachmentSizeBytes =
+      options.maxAttachmentSizeBytes ?? DEFAULT_MAX_ATTACHMENT_SIZE_BYTES;
     this.outputDir = options.outputDir ?? 'zen-report';
   }
 
@@ -401,16 +449,19 @@ export class RemoteHistoryStore implements HistoryStore {
   /**
    * Uploads a binary attachment file to remote storage using a presigned URL.
    *
+   * The local file is streamed (not buffered in memory) with an explicit `Content-Length`, and
+   * the presigned PUT is bounded by `this.uploadTimeoutMs`. Attachments larger than
+   * `this.maxAttachmentSizeBytes` are skipped before the presign request is made.
+   *
    * Failures (HTTP errors, timeouts, or malformed responses) are logged as warnings and
-   * reported as `null`. The presigned PUT uses a minimum 60s timeout
-   * (`Math.max(this.timeoutMs, 60000)`) so large attachments stay bounded.
+   * reported as `null`, so the rest of the run still ingests cleanly.
    *
    * @param runId - Unique identifier of the test run.
    * @param filePath - Local filesystem path of the attachment to upload.
    * @param name - Display name of the attachment.
    * @param contentType - MIME type of the attachment.
    * @param projectId - Optional canonical project identifier for scope validation.
-   * @returns The storage key or null if upload failed.
+   * @returns The storage key, or null if the attachment was skipped or the upload failed.
    */
   private async uploadAttachmentFile(
     runId: string,
@@ -420,7 +471,17 @@ export class RemoteHistoryStore implements HistoryStore {
     projectId?: string
   ): Promise<{ s3Key: string; s3Url?: string } | null> {
     try {
-      // 1. Request presigned upload URL from server
+      // 1. Stat the file before contacting the server: enforce the configured size limit
+      // so oversized attachments are skipped without spending a presign request.
+      const stat = fs.statSync(filePath);
+      if (stat.size > this.maxAttachmentSizeBytes) {
+        console.warn(
+          `[RemoteHistoryStore] Skipping attachment "${name}" (${formatMiB(stat.size)} MiB): exceeds maxAttachmentSizeBytes limit of ${formatMiB(this.maxAttachmentSizeBytes)} MiB`
+        );
+        return null;
+      }
+
+      // 2. Request presigned upload URL from server
       const presignUrl = `${this.serverUrl}/api/v1/runs/${encodeURIComponent(runId)}/attachments/presign`;
       const presignRes = await this.fetchWithTimeout(presignUrl, {
         method: 'POST',
@@ -453,30 +514,38 @@ export class RemoteHistoryStore implements HistoryStore {
         return null;
       }
 
-      // 2. Read local file buffer and PUT to presigned URL with a larger upload timeout
-      const fileData = fs.readFileSync(filePath);
-      const uploadTimeoutMs = Math.max(this.timeoutMs, 60000);
-      const uploadRes = await this.fetchWithTimeout(
-        uploadUrl,
-        {
-          method: 'PUT',
-          headers: {
-            'Content-Type': contentType || 'application/octet-stream',
-            ...(headers || {}),
-          },
-          body: fileData,
-        },
-        uploadTimeoutMs
-      );
-
-      if (!uploadRes.ok) {
-        console.warn(
-          `[RemoteHistoryStore] Attachment upload "${name}" failed with HTTP ${uploadRes.status}`
+      // 3. Stream the local file to the presigned URL with a bounded upload timeout.
+      // Node's fetch requires `duplex: 'half'` for streaming request bodies; the RequestInit
+      // typings do not model this, so the init object is cast.
+      const readStream = fs.createReadStream(filePath);
+      try {
+        const uploadRes = await this.fetchWithTimeout(
+          uploadUrl,
+          {
+            method: 'PUT',
+            headers: {
+              'Content-Type': contentType || 'application/octet-stream',
+              ...(headers || {}),
+              'Content-Length': String(stat.size),
+            },
+            body: Readable.toWeb(readStream),
+            duplex: 'half',
+          } as RequestInit,
+          this.uploadTimeoutMs
         );
-        return null;
-      }
 
-      return { s3Key: key };
+        if (!uploadRes.ok) {
+          console.warn(
+            `[RemoteHistoryStore] Attachment upload "${name}" failed with HTTP ${uploadRes.status}`
+          );
+          return null;
+        }
+
+        return { s3Key: key };
+      } finally {
+        // Release the file descriptor even when the upload fails or times out.
+        readStream.destroy();
+      }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       console.warn(`[RemoteHistoryStore] Attachment upload "${name}" failed: ${message}`);

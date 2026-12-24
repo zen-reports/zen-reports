@@ -144,7 +144,9 @@ history: {
   projectId: 'frontend-e2e', // required for ingestion (or via ZEN_PROJECT_ID); scopes remote queries
   runId: process.env.GITHUB_RUN_ID, // optional; idempotency key; auto-detected from CI env vars if omitted
   fallbackToLocal: true, // optional; default true — keeps a local SQLite copy when the server is unreachable
-  timeoutMs: 10000, // optional; default 10000 ms — read queries use it directly; the ingestion POST and attachment uploads get higher floors (30s / 60s) respectively
+  timeoutMs: 10000, // optional; default 10000 ms — read queries use it directly; the ingestion POST gets a 30s floor
+  uploadTimeoutMs: 300000, // optional; default max(timeoutMs, 300000) ms — bounded timeout for binary attachment PUT uploads; must be positive and finite
+  maxAttachmentSizeBytes: 200 * 1024 * 1024, // optional; default 200 MiB — larger attachments are skipped with a warning instead of uploaded
 }
 ```
 
