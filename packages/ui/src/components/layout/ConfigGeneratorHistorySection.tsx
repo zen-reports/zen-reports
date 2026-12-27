@@ -15,8 +15,8 @@ export type HistoryMode = 'auto' | 'enabled' | 'disabled' | 'remote';
 
 // History recording mode dropdown options
 const HISTORY_MODE_OPTIONS: DropdownSelectOption<HistoryMode>[] = [
-  { value: 'auto', label: 'Auto (SQLite)' },
-  { value: 'enabled', label: 'Explicitly Enabled (SQLite)' },
+  { value: 'auto', label: 'Local SQLite (default)' },
+  { value: 'enabled', label: 'Local SQLite (customizable)' },
   { value: 'disabled', label: 'Disabled (Single-run only)' },
   { value: 'remote', label: 'Remote Zen Server / Team Hosting' },
 ];
@@ -94,9 +94,6 @@ export function ConfigGeneratorHistorySection({
       <div>
         <label className="mb-1 flex items-center gap-1.5 font-medium text-text-ink dark:text-text-on-primary">
           <span>History Recording Mode</span>
-          {!isHistoryModeChanged && historyMode === 'auto' && (
-            <span className="text-[10px] font-normal text-text-muted">(Using default)</span>
-          )}
           {isHistoryModeChanged && <ModifiedDot />}
         </label>
         <DropdownSelect
@@ -119,6 +116,10 @@ export function ConfigGeneratorHistorySection({
           ariaLabel="History recording mode"
           menuClassName="min-w-full w-max"
         />
+        <p className="text-[10px] text-text-muted">
+          Local history is recorded to a SQLite database (history.db). The customizable option lets
+          you change the database filename, run window, and retention limit.
+        </p>
       </div>
 
       {historyMode === 'remote' && (
