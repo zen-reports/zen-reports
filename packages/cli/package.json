@@ -41,14 +41,6 @@
     "@zen-reports/zen-runtime": "^1.0.0-beta.0",
     "picocolors": "^1.1.1"
   },
-  "peerDependencies": {
-    "@duckdb/node-api": ">=2.0.1-r.1"
-  },
-  "peerDependenciesMeta": {
-    "@duckdb/node-api": {
-      "optional": true
-    }
-  },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "typescript": "^6.0.3",

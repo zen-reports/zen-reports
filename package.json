@@ -81,21 +81,16 @@
     "node": "^24.0.0 || ^26.0.0"
   },
   "peerDependencies": {
-    "@duckdb/node-api": ">=2.0.1-r.1",
     "@playwright/test": ">=1.63.0"
   },
   "peerDependenciesMeta": {
     "@playwright/test": {
-      "optional": true
-    },
-    "@duckdb/node-api": {
       "optional": true
     }
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@cspell/eslint-plugin": "^10.7.0",
-    "@duckdb/node-api": "^2.0.1-r.1",
     "@eslint-react/eslint-plugin": "^5.30.9",
     "@eslint/js": "^10.0.1",
     "@eslint/json": "^2.1.2",

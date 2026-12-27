@@ -3,18 +3,6 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
-// Remote browsing commands must never touch the DuckDB engine (G4): mock it to throw so
-// any remote path that still opens DuckDB fails loudly instead of silently passing.
-vi.mock('../bin/commands/common.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../bin/commands/common.js')>();
-  return {
-    ...actual,
-    openDuckDb: async () => {
-      throw new Error('DuckDB engine unavailable in this test');
-    },
-  };
-});
-
 test.describe('Range Selection Parser Tests', () => {
   test('parses single numbers, lists, ranges and "all"', async () => {
     const { parseRangeSelection } = await import('../bin/commands/history.js');
@@ -330,51 +318,6 @@ test.describe('Summary Breakdown Table Builders', () => {
       spy.mockRestore();
       rmSync(dir, { recursive: true, force: true });
     }
-  });
-});
-
-test.describe('History Files/Tests Summary SQL Builders', () => {
-  test('buildFilesSummarySql keeps flaky-inclusive pass rate and supports filters', async () => {
-    const { buildFilesSummarySql } = await import('../bin/commands/common.js');
-
-    const base = buildFilesSummarySql();
-    expect(base.params).toEqual([]);
-    expect(base.sql).toContain(
-      "round(100.0 * count(*) FILTER (status = 'passed') / nullif(count(*), 0), 1) AS pass_rate"
-    );
-    expect(base.sql).toContain('GROUP BY file ORDER BY total_tests DESC');
-    expect(base.sql).not.toContain('project = ?');
-
-    const filtered = buildFilesSummarySql({
-      projectId: 'proj-1',
-      projectName: 'chromium',
-      file: 'a.spec.js',
-      runId: 'run-1',
-    });
-    expect(filtered.sql).toContain(
-      "WHERE file IS NOT NULL AND file != '' AND project_id = ? AND project = ? AND file = ? AND run_id = ?"
-    );
-    expect(filtered.params).toEqual(['proj-1', 'chromium', 'a.spec.js', 'run-1']);
-  });
-
-  test('buildTestsSummarySql excludes skipped tests from average duration and supports filters', async () => {
-    const { buildTestsSummarySql } = await import('../bin/commands/common.js');
-
-    const base = buildTestsSummarySql();
-    expect(base.params).toEqual([]);
-    expect(base.sql).toContain(
-      "round(avg(duration_ms) FILTER (status != 'skipped'), 1) AS avg_duration_ms"
-    );
-    expect(base.sql).toContain(
-      "round(100.0 * count(*) FILTER (status = 'passed') / nullif(count(*), 0), 1) AS pass_rate"
-    );
-    expect(base.sql).toContain(
-      'GROUP BY suite, file, title, project ORDER BY total_executions DESC'
-    );
-
-    const filtered = buildTestsSummarySql({ projectName: 'chromium' });
-    expect(filtered.sql).toContain("WHERE title IS NOT NULL AND title != '' AND project = ?");
-    expect(filtered.params).toEqual(['chromium']);
   });
 });
 
@@ -775,7 +718,7 @@ test.describe('Remote Fallback Warning (--remote without credentials)', () => {
   });
 });
 
-test.describe('Remote Runs Without DuckDB Or Local Data', () => {
+test.describe('Remote Runs Without Local Data', () => {
   test.afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
@@ -819,7 +762,6 @@ test.describe('Remote Runs Without DuckDB Or Local Data', () => {
 
     const spy = vi.spyOn(console, 'log');
     try {
-      // openDuckDb is mocked to throw for this suite: the remote path must never call it.
       await handleHistory(
         ['runs', '--remote', '--server-url', 'https://zen.example.com', '--api-key', 'test-key'],
         dir
@@ -906,15 +848,15 @@ test.describe('Remote Env Filter Flags', () => {
   });
 });
 
-test.describe('Remote Analytics Table Builder', () => {
+test.describe('Analytics Table Builder', () => {
   /**
-   * Imports the remote analytics table builder exported by the history command.
+   * Imports the shared analytics table builder exported by the history command.
    *
-   * @returns {Promise<Function>} The buildRemoteAnalyticsTable helper.
+   * @returns {Promise<Function>} The buildAnalyticsTable helper.
    */
   async function loadBuilder() {
-    const { buildRemoteAnalyticsTable } = await import('../bin/commands/history.js');
-    return buildRemoteAnalyticsTable;
+    const { buildAnalyticsTable } = await import('../bin/commands/history.js');
+    return buildAnalyticsTable;
   }
 
   test('maps flaky rows to the local column shape', async () => {
@@ -1213,9 +1155,57 @@ test.describe('Remote Analytics Table Builder', () => {
     expect(table?.rows[0]).toMatchObject({ title: 'logs in', runs: 2, total_executions: 4 });
   });
 
+  test('weights cross-run avg duration by non-skipped executions', async () => {
+    const build = await loadBuilder();
+    const tests = [
+      {
+        run_id: 'r1',
+        started_at: '2026-01-01T00:00:00.000Z',
+        suite: 'auth',
+        file: 'auth.spec.ts',
+        title: 'logs in',
+        project: 'api',
+        total: 3,
+        passed: 2,
+        flaky: 0,
+        failed: 0,
+        timed_out: 0,
+        interrupted: 0,
+        skipped: 1,
+        avg_duration_ms: 100,
+      },
+      {
+        run_id: 'r2',
+        started_at: '2026-02-01T00:00:00.000Z',
+        suite: 'auth',
+        file: 'auth.spec.ts',
+        title: 'logs in',
+        project: 'api',
+        total: 3,
+        passed: 3,
+        flaky: 0,
+        failed: 0,
+        timed_out: 0,
+        interrupted: 0,
+        skipped: 0,
+        avg_duration_ms: 200,
+      },
+    ];
+    const table = build('tests', { tests }, ['tests']);
+    // r1: 3 total - 1 skipped = 2 executed @ 100ms; r2: 3 executed @ 200ms.
+    // Weighted avg = (100 * 2 + 200 * 3) / (2 + 3) = 800 / 5 = 160 (weighting by total would give 150).
+    expect(table?.rows[0]).toMatchObject({
+      title: 'logs in',
+      runs: 2,
+      total_executions: 6,
+      skipped: 1,
+      avg_duration_ms: 160,
+    });
+  });
+
   test('returns null for unmapped subcommands', async () => {
     const build = await loadBuilder();
-    expect(build('query', { runs: [] }, [])).toBeNull();
+    expect(build('projects', { runs: [] }, [])).toBeNull();
   });
 });
 
@@ -1280,8 +1270,6 @@ test.describe('Remote Analytics Commands', () => {
 
     const spy = vi.spyOn(console, 'log');
     try {
-      // openDuckDb is mocked to throw, so reaching the table proves the remote path
-      // never touched DuckDB or a local history.db.
       await handleHistory(['flaky', '--remote'], dir);
       const out = spy.mock.calls.map((c) => c.join(' ')).join('\n');
       expect(out).toContain('charges card');
@@ -1366,9 +1354,9 @@ test.describe('Remote Analytics Commands', () => {
   });
 });
 
-test.describe('Local DuckDB --project Scoping', () => {
-  test('scopes RUNS_SQL and buildFilesSummarySql by project_id in SQLite mode', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'zen-duckdb-project-'));
+test.describe('Local SQLite --project Scoping', () => {
+  test('scopes history analytics by project_id in SQLite mode', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'zen-sqlite-project-'));
     try {
       const { SqliteHistoryStore } = await import('@zen-reports/zen-runtime');
       const dbPath = join(dir, 'history.db');
@@ -1446,127 +1434,22 @@ test.describe('Local DuckDB --project Scoping', () => {
           },
         ],
       });
+      const unbounded = Number.MAX_SAFE_INTEGER;
+      // Scope runs and files to a single project in SQLite mode.
+      const alphaData = await store.getHistoryData(unbounded, { projectId: 'alpha-id' });
+      expect(alphaData.runs).toHaveLength(1);
+      expect(alphaData.runs[0].run_name).toBe('Alpha Run');
+
+      const betaData = await store.getHistoryData(unbounded, { projectId: 'beta-id' });
+      const betaFiles = betaData.files ?? [];
+      expect(betaFiles).toHaveLength(1);
+      expect(betaFiles[0].file).toBe('beta.spec.ts');
+
+      // An unscoped query sees runs from both projects.
+      const allData = await store.getHistoryData(unbounded);
+      expect(allData.runs).toHaveLength(2);
+
       await store.close();
-
-      const {
-        openDuckDb,
-        setupHistorySource,
-        scopeHistorySql,
-        RUNS_SQL,
-        buildFilesSummarySql,
-        runQuery,
-      } = await vi.importActual<typeof import('../bin/commands/common.js')>(
-        '../bin/commands/common.js'
-      );
-      const conn = await openDuckDb();
-      await setupHistorySource(conn, '.', dir);
-      const scopedRuns = scopeHistorySql(RUNS_SQL, 'alpha-id');
-      const runs = await runQuery(conn, scopedRuns.sql, scopedRuns.params);
-      expect(runs.rows).toHaveLength(1);
-      expect(runs.rows[0].run_name).toBe('Alpha Run');
-
-      const filesQuery = buildFilesSummarySql({ projectId: 'beta-id' });
-      const files = await runQuery(conn, filesQuery.sql, filesQuery.params);
-      expect(files.rows).toHaveLength(1);
-      expect(files.rows[0].file).toBe('beta.spec.ts');
-
-      // Also verify legacy JSONL mode without project_id does not throw Binder Error
-      const jsonlDir = mkdtempSync(join(tmpdir(), 'zen-duckdb-jsonl-'));
-      try {
-        mkdirSync(join(jsonlDir, 'runs'), { recursive: true });
-        writeFileSync(
-          join(jsonlDir, 'runs', 'r1.jsonl'),
-          JSON.stringify({
-            run_id: 'r1',
-            run_name: 'Legacy JSONL',
-            executor_name: 'dev',
-            executor_email: 'dev@example.com',
-            git_branch: 'main',
-            run_workers: 1,
-            started_at: '2026-11-01T10:00:00.000Z',
-            run_duration_ms: 100,
-            run_total: 1,
-            run_passed: 1,
-            run_flaky: 0,
-            run_failed: 0,
-            run_skipped: 0,
-            run_timed_out: 0,
-            run_interrupted: 0,
-            file: 'a.spec.ts',
-            title: 'test',
-            status: 'passed',
-          }) + '\n'
-        );
-        await setupHistorySource(conn, '.', jsonlDir);
-        const jsonlRuns = await runQuery(conn, scopedRuns.sql, scopedRuns.params);
-        expect(jsonlRuns.rows).toHaveLength(0);
-      } finally {
-        rmSync(jsonlDir, { recursive: true, force: true });
-      }
-      // Also verify pre-migration SQLite DB without execution_environment/test_environment works
-      const preMigDir = mkdtempSync(join(tmpdir(), 'zen-duckdb-legacy-'));
-      try {
-        const { DatabaseSync } = await import('node:sqlite');
-        const preMigDb = new DatabaseSync(join(preMigDir, 'history.db'));
-        preMigDb.exec(`
-          CREATE TABLE history_runs (
-            run_id TEXT PRIMARY KEY,
-            run_name TEXT NOT NULL,
-            executor_name TEXT,
-            executor_email TEXT,
-            project_id TEXT NOT NULL,
-            project_name TEXT,
-            started_at TEXT NOT NULL,
-            ended_at TEXT NOT NULL,
-            run_duration_ms INTEGER NOT NULL,
-            run_sequential_duration_ms INTEGER,
-            run_total INTEGER NOT NULL,
-            run_passed INTEGER NOT NULL,
-            run_flaky INTEGER NOT NULL,
-            run_failed INTEGER NOT NULL,
-            run_skipped INTEGER NOT NULL,
-            run_timed_out INTEGER NOT NULL,
-            run_interrupted INTEGER NOT NULL,
-            run_workers INTEGER,
-            run_projects INTEGER,
-            step_assertions INTEGER,
-            step_actions INTEGER,
-            step_network INTEGER,
-            step_hooks INTEGER,
-            step_waits INTEGER,
-            step_others INTEGER,
-            git_branch TEXT,
-            git_commit TEXT,
-            git_commit_full TEXT
-          );
-          CREATE TABLE history_test_cases (
-            run_id TEXT NOT NULL,
-            file TEXT,
-            suite TEXT,
-            title TEXT,
-            project TEXT,
-            status TEXT,
-            duration_ms INTEGER,
-            attempts INTEGER,
-            failed_attempts INTEGER,
-            passed_on_retry INTEGER,
-            error_message TEXT,
-            error_stack TEXT,
-            error_file TEXT,
-            error_line INTEGER,
-            tags TEXT
-          );
-        `);
-        preMigDb.close();
-
-        const preMigConn = await openDuckDb();
-        await setupHistorySource(preMigConn, '.', preMigDir);
-        const envScoped = scopeHistorySql(RUNS_SQL, { executionEnvironment: 'ci' });
-        const envRuns = await runQuery(preMigConn, envScoped.sql, envScoped.params);
-        expect(envRuns.rows).toHaveLength(0);
-      } finally {
-        rmSync(preMigDir, { recursive: true, force: true });
-      }
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -1749,4 +1632,196 @@ test('promptProjectSelection returns selected projectId for valid numeric choice
     logSpy.mockRestore();
     vi.doUnmock('readline/promises');
   }
+});
+
+test.describe('Local SQLite Legacy Migration', () => {
+  test('auto-migrates legacy JSONL runs, skips corrupted lines, and keeps sources', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'zen-sqlite-auto-migrate-'));
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      mkdirSync(join(dir, 'runs'), { recursive: true });
+      const jsonlPath = join(dir, 'runs', 'legacy.jsonl');
+      const header = {
+        run_id: 'r-legacy-1',
+        run_name: 'Legacy JSONL Run',
+        executor_name: 'dev',
+        executor_email: 'dev@example.com',
+        git_branch: 'main',
+        started_at: '2026-11-01T10:00:00.000Z',
+        run_duration_ms: 150,
+        run_total: 2,
+        run_passed: 1,
+        run_flaky: 0,
+        run_failed: 1,
+        run_skipped: 0,
+        run_timed_out: 0,
+        run_interrupted: 0,
+        file: 'alpha.spec.ts',
+        title: 'passes',
+        status: 'passed',
+      };
+      const secondCase = { ...header, file: 'beta.spec.ts', title: 'fails', status: 'failed' };
+      writeFileSync(
+        jsonlPath,
+        [JSON.stringify(header), '{ not valid json', JSON.stringify(secondCase)].join('\n') + '\n'
+      );
+
+      const { SqliteHistoryStore } = await import('@zen-reports/zen-runtime');
+      const store = new SqliteHistoryStore({ dbPath: join(dir, 'history.db'), autoMigrate: true });
+      await store.init();
+
+      // The corrupted line is skipped with a warning instead of failing the migration.
+      expect(
+        warnSpy.mock.calls.some((call) => String(call[0]).includes('Corrupted JSON line'))
+      ).toBe(true);
+
+      // The valid run was migrated into SQLite and is queryable.
+      const unbounded = Number.MAX_SAFE_INTEGER;
+      const data = await store.getHistoryData(unbounded);
+      expect(data.runs.some((run) => run.run_name === 'Legacy JSONL Run')).toBe(true);
+
+      // Auto-migrate never deletes the legacy source files.
+      expect(existsSync(jsonlPath)).toBe(true);
+
+      await store.close();
+    } finally {
+      warnSpy.mockRestore();
+      logSpy.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('upgrades a pre-existing history database via schema migrations', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'zen-sqlite-schema-migration-'));
+    try {
+      const { DatabaseSync } = await import('node:sqlite');
+      const dbPath = join(dir, 'history.db');
+      const legacy = new DatabaseSync(dbPath);
+      legacy.exec(`
+        CREATE TABLE history_runs (run_id TEXT PRIMARY KEY, run_name TEXT NOT NULL);
+        CREATE TABLE history_test_cases (run_id TEXT NOT NULL, file TEXT, title TEXT, status TEXT);
+        CREATE TABLE history_attachments (id INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT NOT NULL);
+      `);
+      legacy.close();
+
+      const { SqliteHistoryStore } = await import('@zen-reports/zen-runtime');
+      const store = new SqliteHistoryStore({ dbPath, autoMigrate: false });
+      await store.init();
+      await store.close();
+
+      const verify = new DatabaseSync(dbPath);
+      const runCols = (
+        verify.prepare('PRAGMA table_info(history_runs)').all() as { name: string }[]
+      ).map((c) => c.name);
+      expect(runCols).toContain('execution_environment');
+      expect(runCols).toContain('test_environment');
+      expect(runCols).toContain('project_id');
+      expect(runCols).toContain('run_flaky');
+      const metaTables = verify
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'history_meta'")
+        .all();
+      expect(metaTables).toHaveLength(1);
+      verify.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+test.describe('Local Analytics & Remote Isolation Coverage', () => {
+  test.afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  test('errors on an empty workspace instead of creating a database', async () => {
+    const { handleHistory } = await import('../bin/commands/history.js');
+    const dir = mkdtempSync(join(tmpdir(), 'zen-empty-workspace-'));
+    try {
+      await expect(handleHistory(['runs'], dir)).rejects.toThrow(/No historic runs found/);
+      expect(existsSync(join(dir, 'zen-report', 'history.db'))).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('filters file analytics rows by --project-name', async () => {
+    const { buildAnalyticsTable } = await import('../bin/commands/history.js');
+    const files = [
+      {
+        file: 'alpha.spec.ts',
+        run_id: 'r1',
+        project: 'frontend',
+        total: 2,
+        passed: 2,
+        flaky: 0,
+        failed: 0,
+        timed_out: 0,
+        interrupted: 0,
+        skipped: 0,
+      },
+      {
+        file: 'beta.spec.ts',
+        run_id: 'r2',
+        project: 'api',
+        total: 3,
+        passed: 1,
+        flaky: 0,
+        failed: 2,
+        timed_out: 0,
+        interrupted: 0,
+        skipped: 0,
+      },
+    ];
+    const filtered = buildAnalyticsTable('files', { files }, ['--project-name', 'frontend']);
+    expect(filtered?.rows).toHaveLength(1);
+    expect(filtered?.rows[0]).toMatchObject({ file: 'alpha.spec.ts', total_tests: 2 });
+  });
+
+  test('runs --remote never opens or creates the local SQLite store', async () => {
+    const { handleHistory } = await import('../bin/commands/history.js');
+    const dir = mkdtempSync(join(tmpdir(), 'zen-remote-isolation-'));
+    mkdirSync(join(dir, 'zen-report'), { recursive: true });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: unknown) => {
+        if (String(url).includes('/api/v1/history')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              generated_at: '2026-02-01T00:00:00.000Z',
+              runs: [
+                {
+                  run_id: 'run-1',
+                  run_name: 'Nightly',
+                  started_at: '2026-02-01T00:00:00.000Z',
+                  run_total: 4,
+                  run_passed: 4,
+                  pass_rate: 100,
+                },
+              ],
+              flaky: [],
+              regressions: [],
+              slowest: [],
+              files: [],
+              tests: [],
+            }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({}) };
+      })
+    );
+    try {
+      await handleHistory(
+        ['runs', '--remote', '--server-url', 'https://zen.example.com', '--api-key', 'test-key'],
+        dir
+      );
+      // Opening the local store (autoMigrate) would create history.db; the remote path must not.
+      expect(existsSync(join(dir, 'zen-report', 'history.db'))).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

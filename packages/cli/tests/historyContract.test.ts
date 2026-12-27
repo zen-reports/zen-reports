@@ -11,14 +11,6 @@ import type {
 } from '@zen-reports/zen-core';
 import { RemoteHistoryStore } from '@zen-reports/zen-runtime';
 import { SqliteHistoryStore } from '@zen-reports/zen-runtime';
-import {
-  buildFilesSummarySql,
-  buildTestsSummarySql,
-  historyScopeClause,
-  RUNS_SQL,
-  scopeHistorySql,
-} from '../bin/commands/common.js';
-import { parseHistoryQueryOptions } from '../bin/commands/history.js';
 
 interface FixtureRunSpec {
   runId: string;
@@ -319,51 +311,5 @@ test.describe('Cross-store HistoryFilterOptions contract', () => {
       await sqliteStore.close();
       await remoteStore.close();
     }
-  });
-});
-
-test.describe('CLI query parsing and DuckDB SQL scoping contract', () => {
-  test('parseHistoryQueryOptions feeds scopeHistorySql, buildFilesSummarySql, and buildTestsSummarySql', () => {
-    const { projectId, windowSize, executionEnvironment, testEnvironment } =
-      parseHistoryQueryOptions([
-        'flaky',
-        '--project',
-        'alpha',
-        '--execution-env',
-        'ci',
-        '--test-env',
-        'staging',
-        '--window-size',
-        '20',
-      ]);
-
-    expect(windowSize).toBe(20);
-    const scope = { projectId, executionEnvironment, testEnvironment };
-
-    const clause = historyScopeClause(scope);
-    expect(clause.clauses).toEqual([
-      'project_id = ?',
-      'execution_environment = ?',
-      'test_environment = ?',
-    ]);
-    expect(clause.params).toEqual(['alpha', 'ci', 'staging']);
-
-    const scopedRuns = scopeHistorySql(RUNS_SQL, scope);
-    expect(scopedRuns.sql).toContain(
-      'FROM (SELECT * FROM history_src WHERE project_id = ? AND execution_environment = ? AND test_environment = ?) AS history_src'
-    );
-    expect(scopedRuns.params).toEqual(['alpha', 'ci', 'staging']);
-
-    const filesQuery = buildFilesSummarySql({ ...scope, file: 'auth.spec.ts' });
-    expect(filesQuery.sql).toContain(
-      'AND project_id = ? AND execution_environment = ? AND test_environment = ? AND file = ?'
-    );
-    expect(filesQuery.params).toEqual(['alpha', 'ci', 'staging', 'auth.spec.ts']);
-
-    const testsQuery = buildTestsSummarySql({ ...scope, projectName: 'chromium' });
-    expect(testsQuery.sql).toContain(
-      'AND project_id = ? AND execution_environment = ? AND test_environment = ? AND project = ?'
-    );
-    expect(testsQuery.params).toEqual(['alpha', 'ci', 'staging', 'chromium']);
   });
 });

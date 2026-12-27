@@ -12,7 +12,7 @@ Usage:
   npx zr summary --projects             Per-project breakdown table for the current run
   npx zr summary --files                Per-spec-file breakdown table for the current run
   npx zr env                            Print environment details (versions, OS)
-  npx zr mcp [--local | --remote]       Start stdio MCP server for AI agents (local DuckDB or remote Zen Server)
+  npx zr mcp [--local | --remote]       Start stdio MCP server for AI agents (local SQLite or remote Zen Server)
   npx zr version, -v, --version         Print CLI version
   npx zr help, -h, --help               Print this help message
   npx zr history [--remote]             List historic runs (default 25; use --all, --limit <N>, --remote)
@@ -44,8 +44,6 @@ Usage:
   npx zr history vacuum                 Directly repack SQLite history.db with VACUUM to reclaim free space
   npx zr history migrate [--clean]      Migrate historical .jsonl runs into SQLite history.db
   npx zr history upload                 Upload local fallback runs from SQLite to remote server
-  npx zr history query "<SQL>"          Arbitrary DuckDB SQL against the history_src view
-                                          (SQLite history.db or JSONL fallback)
 
 History Display Options:
   --all                                 Show all records (bypass default 25 limit)
@@ -62,7 +60,7 @@ Remote History Options (--remote: runs, report, projects, show, flaky, regressio
   --window-size <N>                     Number of recent runs to include in the query (remote and "history report")
 
 Notes:
-  - Analytics (flaky, regressions, slow, files, tests, trends) accept --remote to query the remote server's /api/v1/history aggregates; they fall back to local DuckDB history when --remote is omitted or the server lacks that endpoint. The "query" subcommand is local-only.
+  - Analytics (flaky, regressions, slow, files, tests, trends) accept --remote to query the remote server's /api/v1/history aggregates; they fall back to local SQLite history when --remote is omitted or the server lacks that endpoint.
   - --project <ID>, --execution-env <NAME>, and --test-env <NAME> scope queries in both local and remote history; use --project-name <NAME> on local files/tests to match by runner project name.
   - "zr history report --remote" against servers without /api/v1/history writes history.json with runs only (empty analytics sections).
 

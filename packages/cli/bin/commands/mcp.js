@@ -1,11 +1,11 @@
 import { createInterface } from 'node:readline';
-import { readResolvedZenConfig, resolveRemoteHistoryConfig, runQuery } from './common.js';
+import { readResolvedZenConfig, resolveRemoteHistoryConfig } from './common.js';
 
 const DEFAULT_LIMIT = 100;
 const MAX_LIMIT = 500;
 const REMOTE_TIMEOUT_MS = 10_000;
 
-/** @type {{ dbPath: string, instance: unknown, conn: unknown } | null} */
+/** @type {{ dbPath: string, db: unknown } | null} */
 let cachedLocalDb = null;
 
 /**
@@ -61,7 +61,7 @@ export function normalizeLimit(rawLimit) {
 }
 
 /**
- * Resolves whether the MCP server should query a remote Zen Server or local DuckDB.
+ * Resolves whether the MCP server should query a remote Zen Server or local SQLite history.
  *
  * @param {string[]} args - CLI arguments passed to `mcp`.
  * @param {string} cwd - Current working directory.
@@ -128,39 +128,40 @@ async function fetchRemoteJson(url, apiKey, options = {}) {
 }
 
 /**
- * Opens a local DuckDB connection attached to the workspace's history.db.
+ * Opens a local SQLite connection to the workspace's history.db.
  *
  * @param {string} cwd - Current working directory.
  * @param {string} historyDir - Report output directory name.
- * @returns {Promise<{ instance: unknown, conn: unknown }>} DuckDB instance and connection.
+ * @returns {Promise<unknown>} The opened SQLite database connection.
  */
-async function openLocalDuckDb(cwd, historyDir) {
-  const { DuckDBInstance } = await import('@duckdb/node-api');
+async function openLocalSqlite(cwd, historyDir) {
   const path = await import('node:path');
   const fs = await import('node:fs');
-
   const dbPath = path.join(cwd, historyDir, 'history.db');
   if (!fs.existsSync(dbPath)) {
     throw new Error(`Local history database not found at "${dbPath}".`);
   }
 
   if (cachedLocalDb && cachedLocalDb.dbPath === dbPath) {
-    return { instance: cachedLocalDb.instance, conn: cachedLocalDb.conn };
+    return cachedLocalDb.db;
   }
 
-  const instance = await DuckDBInstance.create(':memory:');
-  const conn = await instance.connect();
-  await conn.run(`INSTALL sqlite; LOAD sqlite;`);
-  const escapedPath = dbPath.replace(/'/g, "''");
-  await conn.run(`ATTACH '${escapedPath}' AS history_db (TYPE sqlite, READ_ONLY);`);
-  await conn.run(`USE history_db;`);
+  if (cachedLocalDb && cachedLocalDb.dbPath !== dbPath) {
+    try {
+      cachedLocalDb.db.close();
+    } catch {
+      /* best-effort close of a stale connection when the history path changes */
+    }
+  }
 
-  cachedLocalDb = { dbPath, instance, conn };
-  return { instance, conn };
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(dbPath, { readOnly: true });
+  cachedLocalDb = { dbPath, db };
+  return db;
 }
 
 /**
- * Introspects the database schema from either remote Zen Server or local DuckDB.
+ * Introspects the database schema from either remote Zen Server or local SQLite.
  *
  * @param {{ mode: 'remote', serverUrl: string, apiKey: string } | { mode: 'local', historyDir: string }} backend - Resolved backend.
  * @param {string} cwd - Current working directory.
@@ -171,33 +172,33 @@ export async function getSchema(backend, cwd) {
     return fetchRemoteJson(`${backend.serverUrl}/api/v1/schema`, backend.apiKey);
   }
 
-  const { conn } = await openLocalDuckDb(cwd, backend.historyDir);
-  const result = await runQuery(
-    conn,
-    `SELECT table_name, column_name, data_type, is_nullable
-     FROM information_schema.columns
-     WHERE table_schema = 'main'
-     ORDER BY table_name, ordinal_position`
-  );
+  const db = await openLocalSqlite(cwd, backend.historyDir);
+  const objects = db
+    .prepare(
+      "SELECT name FROM sqlite_master WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite_%' ORDER BY name"
+    )
+    .all();
 
-  const tablesMap = new Map();
-  for (const row of result.rows || []) {
-    const tableName = String(row.table_name);
-    if (!tablesMap.has(tableName)) {
-      tablesMap.set(tableName, { name: tableName, columns: [] });
-    }
-    tablesMap.get(tableName).columns.push({
-      name: String(row.column_name),
-      type: String(row.data_type),
-      nullable: String(row.is_nullable).toUpperCase() === 'YES',
+  const tables = [];
+  for (const object of objects) {
+    const tableName = String(object.name);
+    const safeTableName = tableName.replace(/"/g, '""');
+    const columnRows = db.prepare(`PRAGMA table_info("${safeTableName}")`).all();
+    tables.push({
+      name: tableName,
+      columns: columnRows.map((column) => ({
+        name: String(column.name),
+        type: String(column.type),
+        nullable: column.notnull === 0,
+      })),
     });
   }
 
-  return { tables: Array.from(tablesMap.values()) };
+  return { tables };
 }
 
 /**
- * Executes a read-only SQL query against either remote Zen Server or local DuckDB.
+ * Executes a read-only SQL query against either remote Zen Server or local SQLite.
  *
  * @param {{ mode: 'remote', serverUrl: string, apiKey: string } | { mode: 'local', historyDir: string }} backend - Resolved backend.
  * @param {string} cwd - Current working directory.
@@ -216,13 +217,12 @@ export async function queryReports(backend, cwd, rawSql, rawLimit) {
     });
   }
 
-  const { conn } = await openLocalDuckDb(cwd, backend.historyDir);
+  const db = await openLocalSqlite(cwd, backend.historyDir);
   const boundedSql = `SELECT * FROM (${sql}) AS _q LIMIT ${limit + 1}`;
-  const result = await runQuery(conn, boundedSql);
-  const allRows = result.rows || [];
+  const allRows = db.prepare(boundedSql).all();
   const truncated = allRows.length > limit;
   const rows = truncated ? allRows.slice(0, limit) : allRows;
-  const columns = rows.length > 0 ? Object.keys(rows[0]) : result.columns || [];
+  const columns = rows.length > 0 ? Object.keys(rows[0]) : [];
 
   return {
     columns,
@@ -236,7 +236,7 @@ const TOOLS = [
   {
     name: 'get_schema',
     description:
-      'Inspect available tables, column names, and data types in the Zen Reports database (local DuckDB or remote Zen Server). Call this first before writing SQL.',
+      'Inspect available tables, column names, and data types in the Zen Reports database (local SQLite or remote Zen Server). Call this first before writing SQL.',
     inputSchema: {
       type: 'object',
       properties: {},
@@ -246,7 +246,7 @@ const TOOLS = [
   {
     name: 'query_reports',
     description:
-      'Execute a read-only SELECT or WITH SQL query against Zen Reports test history (local DuckDB or remote Zen Server).',
+      'Execute a read-only SELECT or WITH SQL query against Zen Reports test history (local SQLite or remote Zen Server). Local queries use the SQLite dialect; remote queries use PostgreSQL.',
     inputSchema: {
       type: 'object',
       properties: {

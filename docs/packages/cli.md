@@ -1,8 +1,8 @@
 # `@zen-reports/zen-cli` — Terminal Interface & Report Viewer
 
-`@zen-reports/zen-cli` provides the standalone terminal dashboard, command-line interface (`zr` and `zen-reporter`), DuckDB/SQLite local history querying engine, and static HTTP viewer for Zen Reports.
+`@zen-reports/zen-cli` provides the standalone terminal dashboard, command-line interface (`zr` and `zen-reporter`), SQLite local history querying engine, and static HTTP viewer for Zen Reports.
 
-It is a **thin interactive layer**: the runner-agnostic logic (config resolution, history persistence, report launching) lives in [`@zen-reports/zen-runtime`](runtime.md), and this package re-exports only the runtime symbols its `bin/` commands consume. `@clack/prompts`, `picocolors`, and the optional `@duckdb/node-api` peer dependency (used for querying local SQLite history) are exclusive to this package.
+It is a **thin interactive layer**: the runner-agnostic logic (config resolution, history persistence, report launching) lives in [`@zen-reports/zen-runtime`](runtime.md), and this package re-exports only the runtime symbols its `bin/` commands consume. `@clack/prompts` and `picocolors` are exclusive to this package; local history and MCP querying use Node's built-in `node:sqlite`.
 
 ---
 
@@ -11,9 +11,9 @@ It is a **thin interactive layer**: the runner-agnostic logic (config resolution
 ```mermaid
 flowchart LR
     Reporter["zen-reporter-playwright<br/>& zen-reporter-vitest"] -->|records runs| RUNTIME["@zen-reports/zen-runtime<br/>(History Engine)"]
-    CLI["@zen-reports/zen-cli<br/>(zr menu + DuckDB viewer)"] -->|depends on| RUNTIME
+    CLI["@zen-reports/zen-cli<br/>(zr menu + SQLite viewer)"] -->|depends on| RUNTIME
     RUNTIME -->|reads / updates| DB[("history.db<br/>(SQLite)")]
-    CLI -->|queries via DuckDB| DB
+    CLI -->|queries via SQLite| DB
     CLI -->|serves| Report["zen-report/<br/>(HTML Report)"]
 ```
 
@@ -21,9 +21,9 @@ flowchart LR
 
 - **CLI Binaries**: Provides `zr` and `zen-reporter` globally or locally via `npx`.
 - **Interactive Menu**: Renders the `@clack/prompts`-driven command menu and dispatch.
-- **History Queries**: Runs DuckDB embedded queries over the SQLite history database written by `zen-runtime`.
+- **History Queries**: Runs embedded SQLite queries via Node's `node:sqlite` over the history database written by `zen-runtime`.
 - **Report Serving**: Serves the generated static HTML report via `zr show`.
-- **Diagnostics & Data**: Provides `zr env`, `zr summary`, `zr history query`, and CSV exports.
+- **Diagnostics & Data**: Provides `zr env`, `zr summary`, and CSV exports.
 
 ---
 

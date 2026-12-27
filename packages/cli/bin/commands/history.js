@@ -1,54 +1,40 @@
 import * as p from '@clack/prompts';
-import { existsSync, readFileSync } from 'fs';
+import { existsSync, readFileSync, readdirSync } from 'fs';
 import { resolve } from 'path';
 import {
-  buildFilesSummarySql,
-  buildTestsSummarySql,
   checkDatabaseSizeWarning,
   exportTableToCsv,
-  findRunFiles,
-  FLAKY_SQL,
   formatDate,
   getFlagValue,
-  openDuckDb,
   getReportOutputDir,
   loadZenConfig,
   pingRemoteHealth,
   printPaginatedTable,
   printTable,
-  REGRESSIONS_SQL,
   resolveRemoteBrowseOnce,
   capitalizeFirst,
   missingCredentialsClause,
-  runQuery,
-  RUNS_SQL,
-  scopeHistorySql,
-  setupHistorySource,
-  SLOW_SQL,
-  SRC,
-  TREND_SQL,
-  DURATION_TREND_SQL,
 } from './common.js';
-import { formatDuration, generateExportFilename } from '@zen-reports/zen-core';
+import { generateExportFilename } from '@zen-reports/zen-core';
 import { printHelp } from './help.js';
 
 import {
   extractPositionalArgs,
-  parseDatasetFilters,
   parseHistoryQueryOptions,
   parseRangeSelection,
   syncHistoryArtifacts,
 } from './history/args.js';
 import {
-  buildRemoteAnalyticsTable,
-  REMOTE_ANALYTICS_SUBS,
-  remoteAnalyticsDisplayMeta,
+  analyticsDisplayMeta,
+  ANALYTICS_SUBS,
+  buildAnalyticsTable,
+  buildRunsTable,
   remoteFallbackWarning,
   resolveSlowLimit,
-} from './history/remoteAnalytics.js';
+} from './history/analyticsTables.js';
 
 export {
-  buildRemoteAnalyticsTable,
+  buildAnalyticsTable,
   extractPositionalArgs,
   parseHistoryQueryOptions,
   parseRangeSelection,
@@ -56,14 +42,21 @@ export {
 };
 
 /**
- * Handles all `zr history` subcommands (runs, projects, health, flaky, regressions, slow, trend, files, tests, report, query, clean).
+ * Sentinel window size for local analytics when `--window-size` is omitted: SQLite analytics
+ * scan the full history instead of the store's 50-run default.
+ */
+const UNBOUNDED_WINDOW = Number.MAX_SAFE_INTEGER;
+
+/**
+ * Handles all `zr history` subcommands (runs, projects, health, flaky, regressions, slow, trend, files, tests, report, clean).
  * The `runs`, `report`, and `projects` subcommands support `--remote`, which queries the
  * configured remote server (credentials from `--server-url`/`--api-key` flags, env vars, or
- * Zen config) without requiring a local `history.db` or the DuckDB engine; when `--remote`
- * is requested but credentials are missing, a warning is printed and local history is used.
- * When the remote analytics request fails at the transport level (timeout, unreachable host,
- * or malformed response), a warning is printed and local history is used instead; HTTP
- * project-scope rejections (400/403) are re-thrown.
+ * Zen config) without requiring a local `history.db`; when `--remote` is requested but
+ * credentials are missing, a warning is printed and local history is used. Local analytics are
+ * served by the SQLite history store (legacy `runs/*.jsonl` directories are auto-migrated on
+ * first use). When the remote analytics request fails at the transport level (timeout,
+ * unreachable host, or malformed response), a warning is printed and local history is used
+ * instead; HTTP project-scope rejections (400/403) are re-thrown.
  *
  * @param {string[]} subArgs - Command line sub-arguments passed to history.
  * @param {string} [cwd=process.cwd()] - Current working directory.
@@ -694,7 +687,7 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
 
   // Project discovery (zr history projects): mirrors the dashboard /api/projects route so
   // CLI-only users can enumerate project IDs. Both stores implement getProjects(), so local
-  // SQLite and remote servers list projects identically — and neither path needs DuckDB.
+  // SQLite and remote servers list projects identically.
   if (sub === 'projects') {
     const useRemote = subArgs.includes('--remote');
     const { remoteConfig, missing } = useRemote
@@ -741,10 +734,9 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
     return;
   }
 
-  // Remote runs query: served before DuckDB opens so remote-only setups (fresh CI
-  // checkouts without @duckdb/node-api and without a local history.db) can browse the
-  // server. When --remote is requested but credentials are missing, warn and fall
-  // through to the local DuckDB path instead of failing silently.
+  // Remote runs query: served before the local SQLite store opens so remote-only setups (fresh
+  // CI checkouts without a local history.db) can browse the server. When --remote is requested
+  // but credentials are missing, warn and fall through to the local path instead of failing silently.
   if (sub === 'runs' && subArgs.includes('--remote')) {
     const { remoteConfig, missing } = resolveRemoteBrowseOnce(subArgs, cwd, historyDir);
     if (remoteConfig) {
@@ -758,41 +750,8 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
           executionEnvironment,
           testEnvironment,
         });
-        const columns = [
-          'run_name',
-          'executed_by',
-          'branch',
-          'mode',
-          'started_at',
-          'duration_ms',
-          'files',
-          'tests',
-          'passed',
-          'flaky',
-          'failed',
-          'skipped',
-          'timed_out',
-          'interrupted',
-          'pass_rate',
-        ];
-        const rows = (history.runs || []).map((r) => ({
-          run_name: r.run_name,
-          executed_by: r.executor_name || r.executor_email || '',
-          branch: r.git_branch || '',
-          mode: r.run_workers && r.run_workers > 1 ? `Parallel (${r.run_workers})` : 'Serial',
-          started_at: r.started_at,
-          duration_ms: r.run_duration_ms,
-          files: r.run_files ?? 0,
-          tests: r.run_total ?? 0,
-          passed: r.run_passed ?? 0,
-          flaky: r.run_flaky ?? 0,
-          failed: r.run_failed ?? 0,
-          skipped: r.run_skipped ?? 0,
-          timed_out: r.run_timed_out ?? 0,
-          interrupted: r.run_interrupted ?? 0,
-          pass_rate: r.pass_rate !== null && r.pass_rate !== undefined ? `${r.pass_rate}%` : '0%',
-        }));
-        await handleDataset({ columns, rows }, 'No historic test runs found.', 'runs', {
+        const runsTable = buildRunsTable(history.runs || []);
+        await handleDataset(runsTable, 'No historic test runs found.', 'runs', {
           all: isAllFlag,
           limit: explicitLimit,
           interactive: isInteractiveSession && !isExport,
@@ -805,12 +764,11 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
     console.warn(remoteFallbackWarning(missing));
   }
 
-  // Remote analytics (flaky, regressions, slow, trends, files, tests): the remote
-  // server computes these aggregates in /api/v1/history, so they render without
-  // DuckDB or a local history.db. When --remote is requested but credentials are
-  // missing, or the server does not expose /api/v1/history, warn and fall through
-  // to the local DuckDB path instead of failing silently.
-  if (subArgs.includes('--remote') && REMOTE_ANALYTICS_SUBS.includes(sub)) {
+  // Remote analytics (flaky, regressions, slow, trends, files, tests): the remote server
+  // computes these aggregates in /api/v1/history, so they render without a local history.db.
+  // When --remote is requested but credentials are missing, or the server does not expose
+  // /api/v1/history, warn and fall through to the local path instead of failing silently.
+  if (subArgs.includes('--remote') && ANALYTICS_SUBS.includes(sub)) {
     const { remoteConfig, missing } = resolveRemoteBrowseOnce(subArgs, cwd, historyDir);
     if (remoteConfig) {
       const { RemoteHistoryStore, RemoteNetworkError } = await import('../../dist/index.js');
@@ -829,9 +787,9 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
             sub === 'trend' || sub === 'trends'
               ? extractPositionalArgs(subArgs.slice(1))[0] || 'passrate'
               : undefined;
-          const remoteTable = buildRemoteAnalyticsTable(sub, analytics, subArgs, slowLimit);
+          const remoteTable = buildAnalyticsTable(sub, analytics, subArgs, slowLimit);
           if (remoteTable) {
-            const { emptyMessage, entityName } = remoteAnalyticsDisplayMeta(sub, trendMetric);
+            const { emptyMessage, entityName } = analyticsDisplayMeta(sub, trendMetric);
             await handleDataset(remoteTable, emptyMessage, entityName, {
               all: isAllFlag,
               limit: sub === 'slow' ? slowLimit : explicitLimit,
@@ -858,74 +816,281 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
     } else {
       console.warn(remoteFallbackWarning(missing));
     }
-    // Fall through to the local DuckDB analytics path.
+    // Fall through to the local SQLite analytics path.
   }
 
-  findRunFiles(runsDirPath, historyDir);
+  // Maintenance commands operate on the local store directly and are handled before the
+  // analytics path opens an auto-migrating store (which would pre-empt `migrate` by importing
+  // legacy JSONL first) or holds a second connection during `vacuum`/`upload`.
+  if (sub === 'vacuum') {
+    const dbPath = resolve(cwd, historyDir, 'history.db');
+    if (!existsSync(dbPath)) {
+      throw new Error(
+        `SQLite history database not found at "${historyDir}/history.db". Vacuum is supported for local SQLite engine only.`
+      );
+    }
+    const { SqliteHistoryStore } = await import('../../dist/index.js');
+    const store = new SqliteHistoryStore({
+      dbPath,
+      autoMigrate: false,
+    });
+    try {
+      console.log(`Repacking ${historyDir}/history.db using VACUUM to reclaim free space...`);
+      await store.vacuum();
+      console.log(`✓ Database successfully repacked and optimized.`);
+    } finally {
+      await store.close();
+    }
+    return;
+  }
+
+  if (sub === 'migrate') {
+    const clean = subArgs.includes('--clean');
+    const dbPath = resolve(cwd, historyDir, 'history.db');
+    const { migrateJsonlToSqlite } = await import('../../dist/index.js');
+    console.log(`Migrating historical JSONL runs to SQLite (${historyDir}/history.db)...`);
+    const result = await migrateJsonlToSqlite({
+      runsDir: runsDirPath,
+      dbPath,
+      deleteSourceFiles: clean,
+    });
+    console.log(
+      `✓ Migrated ${result.migratedRuns} runs (${result.migratedTestCases} test executions) in ${result.durationMs}ms. Skipped ${result.skippedRuns} already migrated runs.`
+    );
+    if (clean) {
+      if (result.totalFiles > 0) {
+        console.log(`✓ Cleaned up source JSONL files.`);
+      } else {
+        console.log(`ℹ No legacy JSONL files found to clean up.`);
+      }
+    }
+    return;
+  }
+
+  if (sub === 'upload') {
+    const dbPath = resolve(cwd, historyDir, 'history.db');
+    if (!existsSync(dbPath)) {
+      console.log(`No local SQLite history database found at "${historyDir}/history.db".`);
+      return;
+    }
+
+    /**
+     * Reads the value that follows a CLI flag within the subcommand arguments.
+     *
+     * @param flag - The flag to look up (for example, `--server-url`).
+     * @returns The token immediately after `flag`, or `undefined` when the flag is absent or trailing.
+     */
+    const getArgValue = (flag) => {
+      const idx = subArgs.indexOf(flag);
+      return idx !== -1 && idx + 1 < subArgs.length ? subArgs[idx + 1] : undefined;
+    };
+
+    let configRemote = {};
+    try {
+      const projectConfig = loadZenConfig(cwd, cwd);
+      const cachedConfigPath = resolve(cwd, historyDir, '.zen-config.json');
+      const zenConfig =
+        projectConfig ??
+        (existsSync(cachedConfigPath) ? JSON.parse(readFileSync(cachedConfigPath, 'utf-8')) : null);
+      if (zenConfig?.history?.mode === 'remote') {
+        configRemote = zenConfig.history;
+      }
+    } catch {
+      /* ignore config read errors */
+    }
+
+    let serverUrl =
+      getArgValue('--server-url') || process.env.ZEN_SERVER_URL || configRemote.serverUrl;
+    let apiKey = getArgValue('--api-key') || process.env.ZEN_SERVER_API_KEY || configRemote.apiKey;
+    const projectId =
+      getArgValue('--project-id') || process.env.ZEN_PROJECT_ID || configRemote.projectId;
+
+    if (!serverUrl) {
+      const inputUrl = await p.text({
+        message: 'Remote server URL (Esc to cancel):',
+        placeholder: 'https://zen.example.com',
+      });
+      if (p.isCancel(inputUrl) || !inputUrl.trim()) {
+        console.log('Action canceled.');
+        return;
+      }
+      serverUrl = inputUrl.trim();
+    }
+
+    if (!apiKey) {
+      const inputKey = await p.password({
+        message: 'Remote API key (Esc to cancel):',
+      });
+      if (p.isCancel(inputKey) || !inputKey.trim()) {
+        console.log('Action canceled.');
+        return;
+      }
+      apiKey = inputKey.trim();
+    }
+
+    const { SqliteHistoryStore, uploadLocalRunsToRemote } = await import('../../dist/index.js');
+    const store = new SqliteHistoryStore({ dbPath, autoMigrate: false });
+    let availableRuns = [];
+    try {
+      await store.init();
+      availableRuns = await store.listRuns();
+    } finally {
+      await store.close();
+    }
+
+    if (availableRuns.length === 0) {
+      console.log('No local runs found to upload.');
+      return;
+    }
+
+    const columns = [
+      'run_name',
+      'executor_name',
+      'started_at',
+      'git_branch',
+      'run_files',
+      'run_total',
+      'pass_rate',
+    ];
+    const rows = availableRuns.map((r) => ({
+      run_name: r.run_name || r.run_id,
+      executor_name: r.executor_name || r.executor_email || '—',
+      started_at: r.started_at,
+      git_branch: r.git_branch || '—',
+      run_files: r.run_files ?? 0,
+      run_total: r.run_total ?? 0,
+      pass_rate: r.pass_rate !== null && r.pass_rate !== undefined ? `${r.pass_rate}%` : '—',
+    }));
+
+    printTable({ columns, rows }, 'No runs found.', 'local runs');
+
+    const sel = await p.text({
+      message: 'Enter Sr. No.(s) to upload (Esc to cancel):',
+      placeholder: 'e.g. 1, 1-3, 2, 5-8, all',
+    });
+    if (p.isCancel(sel) || !sel.trim() || sel.trim().toLowerCase() === 'q') {
+      console.log('Action canceled.');
+      return;
+    }
+
+    const selectedIndices = parseRangeSelection(sel.trim(), availableRuns.length);
+    if (selectedIndices.length === 0) {
+      console.error(
+        `✗ Invalid selection: "${sel}". Expected numbers or ranges between 1 and ${availableRuns.length}.`
+      );
+      process.exitCode = 1;
+      return;
+    }
+
+    const selectedRunIds = selectedIndices.map((idx) => availableRuns[idx - 1].run_id);
+
+    const deleteAfterUpload = await p.confirm({
+      message: `Delete ${selectedRunIds.length} run(s) from local SQLite after successful upload?`,
+      initialValue: false,
+    });
+    if (p.isCancel(deleteAfterUpload)) {
+      console.log('Action canceled.');
+      return;
+    }
+
+    console.log(`\nUploading ${selectedRunIds.length} run(s) to ${serverUrl}...`);
+    const uploadResult = await uploadLocalRunsToRemote({
+      dbPath,
+      outputDir: historyDir,
+      remoteConfig: {
+        mode: 'remote',
+        serverUrl,
+        apiKey,
+        projectId,
+      },
+      runIds: selectedRunIds,
+      deleteAfterUpload,
+    });
+
+    console.log(`✓ Uploaded ${uploadResult.uploadedRunIds.length} run(s) successfully.`);
+    if (uploadResult.failedRuns.length > 0) {
+      console.error(`✗ Failed to upload ${uploadResult.failedRuns.length} run(s):`);
+      for (const fail of uploadResult.failedRuns) {
+        console.error(`  - ${fail.runId}: ${fail.error}`);
+      }
+      process.exitCode = 1;
+    }
+    return;
+  }
+
+  // Unknown subcommands print help instead of running the full analytics scan or tripping
+  // the empty-workspace guard.
+  if (sub !== 'runs' && !ANALYTICS_SUBS.includes(sub)) {
+    printHelp();
+    return;
+  }
+
+  // Local analytics guard: error out on empty workspaces instead of creating a database.
+  const historyDbPath = resolve(cwd, historyDir, 'history.db');
+  let legacyRunFiles = [];
+  try {
+    legacyRunFiles = readdirSync(runsDirPath).filter((f) => f.endsWith('.jsonl'));
+  } catch {
+    /* runs dir missing */
+  }
+  if (legacyRunFiles.length === 0 && !existsSync(historyDbPath)) {
+    throw new Error(`No historic runs found in "${historyDir}". Run your tests first.`);
+  }
   checkDatabaseSizeWarning(historyDir, cwd);
 
-  const conn = await openDuckDb();
-  await setupHistorySource(conn, historyDir, cwd);
-
-  const { projectId, executionEnvironment, testEnvironment } = parseHistoryQueryOptions(subArgs);
-  const scopeFilters = { projectId, executionEnvironment, testEnvironment };
+  const { SqliteHistoryStore } = await import('../../dist/index.js');
+  const store = new SqliteHistoryStore({ dbPath: historyDbPath, autoMigrate: true });
 
   try {
+    const { projectId, windowSize, executionEnvironment, testEnvironment } =
+      parseHistoryQueryOptions(subArgs);
+    const scopeFilters = { projectId, executionEnvironment, testEnvironment };
+    // Local analytics scan the full history when --window-size is omitted (sentinel window),
+    // matching the historical unbounded-window behavior; section caps are lifted so the CLI
+    // shows every flaky/slow row instead of the dashboard's 100/20-row defaults.
+    const analyticsWindow = windowSize ?? UNBOUNDED_WINDOW;
+    const slowLimit = sub === 'slow' ? resolveSlowLimit(subArgs) : undefined;
+    const historyData = await store.getHistoryData(analyticsWindow, scopeFilters, {
+      flaky: UNBOUNDED_WINDOW,
+      slowest: slowLimit,
+    });
+
     switch (sub) {
       case 'runs': {
-        const scopedRuns = scopeHistorySql(RUNS_SQL, scopeFilters);
-        await handleDataset(
-          await runQuery(conn, scopedRuns.sql, scopedRuns.params),
-          'No historic test runs found.',
-          'runs',
-          {
-            all: isAllFlag,
-            limit: explicitLimit,
-            interactive: isInteractiveSession && !isExport,
-          }
-        );
+        const runsTable = buildRunsTable(historyData.runs || []);
+        await handleDataset(runsTable, 'No historic test runs found.', 'runs', {
+          all: isAllFlag,
+          limit: explicitLimit,
+          interactive: isInteractiveSession && !isExport,
+        });
         break;
       }
 
       case 'flaky': {
-        const scopedFlaky = scopeHistorySql(FLAKY_SQL, scopeFilters);
-        await handleDataset(
-          await runQuery(conn, scopedFlaky.sql, scopedFlaky.params),
-          'No flaky tests found.',
-          'flaky tests',
-          {
-            all: isAllFlag,
-            limit: explicitLimit,
-            interactive: isInteractiveSession && !isExport,
-          }
-        );
+        const flakyTable = buildAnalyticsTable('flaky', historyData, subArgs);
+        await handleDataset(flakyTable, 'No flaky tests found.', 'flaky tests', {
+          all: isAllFlag,
+          limit: explicitLimit,
+          interactive: isInteractiveSession && !isExport,
+        });
         break;
       }
 
       case 'regressions': {
-        const scopedRegressions = scopeHistorySql(REGRESSIONS_SQL, scopeFilters);
-        await handleDataset(
-          await runQuery(conn, scopedRegressions.sql, scopedRegressions.params),
-          'No test regressions found.',
-          'regressions',
-          { all: isAllFlag, limit: explicitLimit, interactive: isInteractiveSession && !isExport }
-        );
+        const regressionsTable = buildAnalyticsTable('regressions', historyData, subArgs);
+        await handleDataset(regressionsTable, 'No test regressions found.', 'regressions', {
+          all: isAllFlag,
+          limit: explicitLimit,
+          interactive: isInteractiveSession && !isExport,
+        });
         break;
       }
 
       case 'slow': {
-        const rawLimit =
-          limitArgIdx >= 0
-            ? subArgs[limitArgIdx + 1]
-            : /^\d+$/.test(subArgs[1] || '')
-              ? subArgs[1]
-              : '10';
-        const limit = Math.max(1, parseInt(rawLimit, 10) || 10);
-        const scopedSlow = scopeHistorySql(SLOW_SQL, scopeFilters);
-        const table = await runQuery(conn, scopedSlow.sql, [...scopedSlow.params, limit]);
-        await handleDataset(table, 'No slow tests found.', 'slow tests', {
+        const slowTable = buildAnalyticsTable('slow', historyData, subArgs, slowLimit);
+        await handleDataset(slowTable, 'No slow tests found.', 'slow tests', {
           all: isAllFlag,
-          limit,
+          limit: slowLimit,
           interactive: isInteractiveSession && !isExport,
         });
         break;
@@ -940,302 +1105,33 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
             `Unknown trend metric "${trendMetric}". Available metrics: "passrate", "duration".`
           );
         }
-        if (trendMetric === 'duration') {
-          const scopedDuration = scopeHistorySql(DURATION_TREND_SQL, scopeFilters);
-          const queryRes = await runQuery(conn, scopedDuration.sql, scopedDuration.params);
-          const transformedRows = (queryRes.rows || []).map((r) => {
-            let deltaStr = '-';
-            if (r.raw_delta !== null && r.raw_delta !== undefined) {
-              if (r.raw_delta > 0) {
-                deltaStr = `+${formatDuration(r.raw_delta)}`;
-              } else if (r.raw_delta < 0) {
-                deltaStr = `-${formatDuration(Math.abs(r.raw_delta))}`;
-              }
-            }
-            return {
-              run_name: r.run_name,
-              started_at: r.started_at,
-              duration_ms: r.duration_ms,
-              delta: deltaStr,
-            };
-          });
-
-          const durationTable = {
-            columns: ['run_name', 'started_at', 'duration_ms', 'delta'],
-            rows: transformedRows,
-          };
-
-          await handleDataset(durationTable, 'No duration trend data found.', 'duration trend', {
-            all: isAllFlag,
-            limit: explicitLimit,
-            interactive: isInteractiveSession && !isExport,
-          });
-        } else {
-          const scopedTrend = scopeHistorySql(TREND_SQL, scopeFilters);
-          await handleDataset(
-            await runQuery(conn, scopedTrend.sql, scopedTrend.params),
-            'No trend data found.',
-            'pass rate trend',
-            {
-              all: isAllFlag,
-              limit: explicitLimit,
-              interactive: isInteractiveSession && !isExport,
-            }
-          );
-        }
+        const trendTable = buildAnalyticsTable(sub, historyData, subArgs);
+        const { emptyMessage, entityName } = analyticsDisplayMeta(sub, trendMetric);
+        await handleDataset(trendTable, emptyMessage, entityName, {
+          all: isAllFlag,
+          limit: explicitLimit,
+          interactive: isInteractiveSession && !isExport,
+        });
         break;
       }
 
       case 'files': {
-        const fileFilters = { ...parseDatasetFilters(subArgs), ...scopeFilters };
-        const fileQuery = buildFilesSummarySql(fileFilters);
-        await handleDataset(
-          await runQuery(conn, fileQuery.sql, fileQuery.params),
-          'No spec files history found.',
-          'spec files',
-          { all: isAllFlag, limit: explicitLimit, interactive: isInteractiveSession && !isExport }
-        );
+        const filesTable = buildAnalyticsTable('files', historyData, subArgs);
+        await handleDataset(filesTable, 'No spec files history found.', 'spec files', {
+          all: isAllFlag,
+          limit: explicitLimit,
+          interactive: isInteractiveSession && !isExport,
+        });
         break;
       }
 
       case 'tests': {
-        const testFilters = { ...parseDatasetFilters(subArgs), ...scopeFilters };
-        const testQuery = buildTestsSummarySql(testFilters);
-        await handleDataset(
-          await runQuery(conn, testQuery.sql, testQuery.params),
-          'No test history found.',
-          'tests',
-          { all: isAllFlag, limit: explicitLimit, interactive: isInteractiveSession && !isExport }
-        );
-        break;
-      }
-
-      case 'query': {
-        const queryArgs = extractPositionalArgs(subArgs.slice(1));
-        const sqlText = queryArgs.join(' ').trim();
-        if (!sqlText) {
-          throw new Error('Usage: zr history query "<SQL>"');
-        }
-        const usesFrom = /\bfrom\b/i.test(sqlText);
-        let sql = sqlText;
-        if (!usesFrom) {
-          if (/^\s*select\b/i.test(sqlText)) {
-            // User wrote: SELECT <cols> WHERE ... (missing FROM history_src)
-            const clauseMatch = sqlText.match(/\b(where|group\s+by|having|order\s+by|limit)\b/i);
-            if (clauseMatch && clauseMatch.index !== undefined) {
-              const idx = clauseMatch.index;
-              sql = `${sqlText.slice(0, idx).trimEnd()} FROM ${SRC} ${sqlText.slice(idx)}`;
-            } else {
-              sql = `${sqlText} FROM ${SRC}`;
-            }
-          } else {
-            // User wrote bare clauses: WHERE ... or ORDER BY ...
-            sql = `SELECT * FROM ${SRC} ${sqlText}`;
-          }
-        }
-        try {
-          const result = await runQuery(conn, sql);
-          await handleDataset(result, 'No matching records found.', 'records', {
-            all: isAllFlag,
-            limit: explicitLimit,
-            interactive: isInteractiveSession && !isExport,
-          });
-        } catch (e) {
-          throw new Error(`Query failed: ${e?.message || e}`, { cause: e });
-        }
-        break;
-      }
-
-      case 'vacuum': {
-        const dbPath = resolve(cwd, historyDir, 'history.db');
-        if (!existsSync(dbPath)) {
-          throw new Error(
-            `SQLite history database not found at "${historyDir}/history.db". Vacuum is supported for local SQLite engine only.`
-          );
-        }
-        const { SqliteHistoryStore } = await import('../../dist/index.js');
-        const store = new SqliteHistoryStore({
-          dbPath,
-          autoMigrate: false,
+        const testsTable = buildAnalyticsTable('tests', historyData, subArgs);
+        await handleDataset(testsTable, 'No test history found.', 'tests', {
+          all: isAllFlag,
+          limit: explicitLimit,
+          interactive: isInteractiveSession && !isExport,
         });
-        try {
-          console.log(`Repacking ${historyDir}/history.db using VACUUM to reclaim free space...`);
-          await store.vacuum();
-          console.log(`✓ Database successfully repacked and optimized.`);
-        } finally {
-          await store.close();
-        }
-        break;
-      }
-
-      case 'migrate': {
-        const clean = subArgs.includes('--clean');
-        const dbPath = resolve(cwd, historyDir, 'history.db');
-        const { migrateJsonlToSqlite } = await import('../../dist/index.js');
-        console.log(`Migrating historical JSONL runs to SQLite (${historyDir}/history.db)...`);
-        const result = await migrateJsonlToSqlite({
-          runsDir: runsDirPath,
-          dbPath,
-          deleteSourceFiles: clean,
-        });
-        console.log(
-          `✓ Migrated ${result.migratedRuns} runs (${result.migratedTestCases} test executions) in ${result.durationMs}ms. Skipped ${result.skippedRuns} already migrated runs.`
-        );
-        if (clean) {
-          if (result.totalFiles > 0) {
-            console.log(`✓ Cleaned up source JSONL files.`);
-          } else {
-            console.log(`ℹ No legacy JSONL files found to clean up.`);
-          }
-        }
-        break;
-      }
-
-      case 'upload': {
-        const dbPath = resolve(cwd, historyDir, 'history.db');
-        if (!existsSync(dbPath)) {
-          console.log(`No local SQLite history database found at "${historyDir}/history.db".`);
-          return;
-        }
-
-        const getArgValue = (flag) => {
-          const idx = subArgs.indexOf(flag);
-          return idx !== -1 && idx + 1 < subArgs.length ? subArgs[idx + 1] : undefined;
-        };
-
-        let configRemote = {};
-        try {
-          const projectConfig = loadZenConfig(cwd, cwd);
-          const cachedConfigPath = resolve(cwd, historyDir, '.zen-config.json');
-          const zenConfig =
-            projectConfig ??
-            (existsSync(cachedConfigPath)
-              ? JSON.parse(readFileSync(cachedConfigPath, 'utf-8'))
-              : null);
-          if (zenConfig?.history?.mode === 'remote') {
-            configRemote = zenConfig.history;
-          }
-        } catch {
-          /* ignore config read errors */
-        }
-
-        let serverUrl =
-          getArgValue('--server-url') || process.env.ZEN_SERVER_URL || configRemote.serverUrl;
-        let apiKey =
-          getArgValue('--api-key') || process.env.ZEN_SERVER_API_KEY || configRemote.apiKey;
-        const projectId =
-          getArgValue('--project-id') || process.env.ZEN_PROJECT_ID || configRemote.projectId;
-
-        if (!serverUrl) {
-          const inputUrl = await p.text({
-            message: 'Remote server URL (Esc to cancel):',
-            placeholder: 'https://zen.example.com',
-          });
-          if (p.isCancel(inputUrl) || !inputUrl.trim()) {
-            console.log('Action canceled.');
-            return;
-          }
-          serverUrl = inputUrl.trim();
-        }
-
-        if (!apiKey) {
-          const inputKey = await p.password({
-            message: 'Remote API key (Esc to cancel):',
-          });
-          if (p.isCancel(inputKey) || !inputKey.trim()) {
-            console.log('Action canceled.');
-            return;
-          }
-          apiKey = inputKey.trim();
-        }
-
-        const { SqliteHistoryStore, uploadLocalRunsToRemote } = await import('../../dist/index.js');
-        const store = new SqliteHistoryStore({ dbPath, autoMigrate: false });
-        let availableRuns = [];
-        try {
-          await store.init();
-          availableRuns = await store.listRuns();
-        } finally {
-          await store.close();
-        }
-
-        if (availableRuns.length === 0) {
-          console.log('No local runs found to upload.');
-          return;
-        }
-
-        const columns = [
-          'run_name',
-          'executor_name',
-          'started_at',
-          'git_branch',
-          'run_files',
-          'run_total',
-          'pass_rate',
-        ];
-        const rows = availableRuns.map((r) => ({
-          run_name: r.run_name || r.run_id,
-          executor_name: r.executor_name || r.executor_email || '—',
-          started_at: r.started_at,
-          git_branch: r.git_branch || '—',
-          run_files: r.run_files ?? 0,
-          run_total: r.run_total ?? 0,
-          pass_rate: r.pass_rate !== null && r.pass_rate !== undefined ? `${r.pass_rate}%` : '—',
-        }));
-
-        printTable({ columns, rows }, 'No runs found.', 'local runs');
-
-        const sel = await p.text({
-          message: 'Enter Sr. No.(s) to upload (Esc to cancel):',
-          placeholder: 'e.g. 1, 1-3, 2, 5-8, all',
-        });
-        if (p.isCancel(sel) || !sel.trim() || sel.trim().toLowerCase() === 'q') {
-          console.log('Action canceled.');
-          return;
-        }
-
-        const selectedIndices = parseRangeSelection(sel.trim(), availableRuns.length);
-        if (selectedIndices.length === 0) {
-          console.error(
-            `✗ Invalid selection: "${sel}". Expected numbers or ranges between 1 and ${availableRuns.length}.`
-          );
-          process.exitCode = 1;
-          return;
-        }
-
-        const selectedRunIds = selectedIndices.map((idx) => availableRuns[idx - 1].run_id);
-
-        const deleteAfterUpload = await p.confirm({
-          message: `Delete ${selectedRunIds.length} run(s) from local SQLite after successful upload?`,
-          initialValue: false,
-        });
-        if (p.isCancel(deleteAfterUpload)) {
-          console.log('Action canceled.');
-          return;
-        }
-
-        console.log(`\nUploading ${selectedRunIds.length} run(s) to ${serverUrl}...`);
-        const uploadResult = await uploadLocalRunsToRemote({
-          dbPath,
-          outputDir: historyDir,
-          remoteConfig: {
-            mode: 'remote',
-            serverUrl,
-            apiKey,
-            projectId,
-          },
-          runIds: selectedRunIds,
-          deleteAfterUpload,
-        });
-
-        console.log(`✓ Uploaded ${uploadResult.uploadedRunIds.length} run(s) successfully.`);
-        if (uploadResult.failedRuns.length > 0) {
-          console.error(`✗ Failed to upload ${uploadResult.failedRuns.length} run(s):`);
-          for (const fail of uploadResult.failedRuns) {
-            console.error(`  - ${fail.runId}: ${fail.error}`);
-          }
-          process.exitCode = 1;
-        }
         break;
       }
 
@@ -1243,12 +1139,6 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
         printHelp();
     }
   } finally {
-    if (conn) {
-      try {
-        conn.closeSync();
-      } catch {
-        /* ignore cleanup error on exit */
-      }
-    }
+    await store.close();
   }
 }

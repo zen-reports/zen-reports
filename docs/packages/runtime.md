@@ -9,8 +9,7 @@ instead of each re-deriving it. Types stay in [`@zen-reports/zen-core`](core.md)
 no new domain types.
 
 It contains **no interactive UI code** and uses Node's built-in `node:sqlite` for local run-history
-persistence and analytics: `@clack/prompts`, `picocolors`, and the optional `@duckdb/node-api` peer
-dependency (terminal analytics and MCP SQL queries) are exclusively concerns of
+persistence and analytics. `@clack/prompts` and `picocolors` are exclusively concerns of
 [`@zen-reports/zen-cli`](cli.md).
 
 ---
@@ -107,14 +106,14 @@ versus network-failure kind.
 ## Relationship to the CLI
 
 `@zen-reports/zen-cli` is a **thin interactive layer** built on top of this runtime. It owns the
-`zr`/`zen-reporter` binaries, the `@clack/prompts` menu and dispatch, DuckDB-powered history
+`zr`/`zen-reporter` binaries, the `@clack/prompts` menu and dispatch, SQLite history
 queries, and the static HTTP report viewer — and re-exports only the runtime symbols its `bin/`
 commands consume.
 
 ```mermaid
 flowchart LR
     REP["zen-reporter-playwright<br/>& zen-reporter-vitest"] -->|records runs| RUNTIME["@zen-reports/zen-runtime"]
-    CLI["@zen-reports/zen-cli<br/>(zr menu + DuckDB viewer)"] -->|depends on| RUNTIME
+    CLI["@zen-reports/zen-cli<br/>(zr menu + SQLite viewer)"] -->|depends on| RUNTIME
     RUNTIME -->|reads / updates| DB[("history.db<br/>(SQLite)")]
     RUNTIME -->|syncs| SRV["zen-server"]
 ```

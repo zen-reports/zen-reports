@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { handleJsonRpcMessage, normalizeLimit, validateReadOnlySql } from '../bin/commands/mcp.js';
 
 describe('MCP server', () => {
@@ -138,5 +141,72 @@ describe('MCP server', () => {
         })
       );
     });
+  });
+});
+
+describe('MCP local SQLite mode', () => {
+  it('introspects schema and answers read-only queries from local history.db', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'zen-mcp-local-'));
+    try {
+      mkdirSync(join(root, 'zen-report'), { recursive: true });
+      const { DatabaseSync } = await import('node:sqlite');
+      const db = new DatabaseSync(join(root, 'zen-report', 'history.db'));
+      db.exec('CREATE TABLE runs (run_id TEXT PRIMARY KEY, run_name TEXT NOT NULL);');
+      db.exec("INSERT INTO runs VALUES ('r1', 'Nightly');");
+      db.close();
+
+      const backend = { mode: 'local' as const, historyDir: 'zen-report' };
+
+      const schemaRes = (await handleJsonRpcMessage(
+        {
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: { name: 'get_schema', arguments: {} },
+        },
+        backend,
+        root
+      )) as { result: { content: { text: string }[]; isError?: boolean } };
+      expect(schemaRes.result.isError).toBeUndefined();
+      const schema = JSON.parse(schemaRes.result.content[0].text) as {
+        tables: { name: string }[];
+      };
+      expect(schema.tables.map((t) => t.name)).toContain('runs');
+
+      const queryRes = (await handleJsonRpcMessage(
+        {
+          jsonrpc: '2.0',
+          id: 2,
+          method: 'tools/call',
+          params: {
+            name: 'query_reports',
+            arguments: { sql: 'SELECT run_name FROM runs', limit: 10 },
+          },
+        },
+        backend,
+        root
+      )) as { result: { content: { text: string }[]; isError?: boolean } };
+      expect(queryRes.result.isError).toBeUndefined();
+      const data = JSON.parse(queryRes.result.content[0].text) as {
+        rows: { run_name: string }[];
+        rowCount: number;
+      };
+      expect(data.rows).toHaveLength(1);
+      expect(data.rows[0].run_name).toBe('Nightly');
+
+      const writeRes = (await handleJsonRpcMessage(
+        {
+          jsonrpc: '2.0',
+          id: 3,
+          method: 'tools/call',
+          params: { name: 'query_reports', arguments: { sql: 'DELETE FROM runs' } },
+        },
+        backend,
+        root
+      )) as { result: { isError?: boolean } };
+      expect(writeRes.result.isError).toBe(true);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

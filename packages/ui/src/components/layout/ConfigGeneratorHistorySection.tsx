@@ -15,8 +15,8 @@ export type HistoryMode = 'auto' | 'enabled' | 'disabled' | 'remote';
 
 // History recording mode dropdown options
 const HISTORY_MODE_OPTIONS: DropdownSelectOption<HistoryMode>[] = [
-  { value: 'auto', label: 'Auto (SQLite / DuckDB if installed)' },
-  { value: 'enabled', label: 'Explicitly Enabled (requires @duckdb/node-api)' },
+  { value: 'auto', label: 'Auto (SQLite)' },
+  { value: 'enabled', label: 'Explicitly Enabled (SQLite)' },
   { value: 'disabled', label: 'Disabled (Single-run only)' },
   { value: 'remote', label: 'Remote Zen Server / Team Hosting' },
 ];
@@ -53,7 +53,7 @@ export interface ConfigGeneratorHistorySectionProps {
  * Renders the History configuration section inside the Config Generator modal, including
  * recording mode selection, remote connection fields with environment-variable guidance for
  * credentials, and a collapsible accordion titled "Connection & Uploads" for remote mode or
- * "Advanced History Settings" for local SQLite/DuckDB mode.
+ * "Advanced History Settings" for local SQLite mode.
  *
  * @param props - History field values, change setters, and baseline config for modified indicators.
  * @returns The rendered History configuration section.

@@ -67,7 +67,7 @@ Zen Reports performs automatic migrations silently in the background when initia
 
 ### Disabling Automatic Migration
 
-Automatic migration is built into the local store's initialization and is always enabled during reporter runs — there is no reporter configuration option to switch it off. The `autoMigrate` flag is an internal `SqliteHistoryStore` option, and the CLI commands that open the database directly (such as `zr show`, `zr history clean`, and `zr history vacuum`) construct the store with `autoMigrate: false`, so they never trigger migration.
+Automatic migration is built into the local store's initialization and is always enabled during reporter runs — there is no reporter configuration option to switch it off. The `autoMigrate` flag is an internal `SqliteHistoryStore` option. The local history analytics commands (`zr history`, `runs`, `flaky`, `regressions`, `slow`, `trends`, `files`, and `tests`) open the store with `autoMigrate: true`, so any adjacent legacy `.jsonl` logs are migrated on demand when you query them. The remaining commands that read or maintain an existing database (`zr show`, `zr history report`, `zr history projects`, `zr history clean`, `zr history vacuum`, and `zr history upload`) construct the store with `autoMigrate: false`, so they never trigger migration.
 
 To manage migrations explicitly, rely on the manual path below: run `npx zr history migrate` (optionally with `--clean`) and delete the legacy `runs/` directory yourself once you are satisfied.
 
@@ -262,12 +262,13 @@ After migration completes, you can verify your historical data using the `zr his
 
    Displays a formatted table of all historical runs now registered in `history.db` (`npx zr history runs` is the explicit alias).
 
-2. **Inspect Migration via SQL**:
+2. **Inspect Migrated Data**:
 
    ```bash
-   npx zr history query "SELECT count(*) AS total_runs FROM history_runs"
-   npx zr history query "SELECT count(*) AS total_tests FROM history_test_cases"
+   npx zr history runs --all
    ```
+
+   Lists every migrated run with its test counts, pass rate, and status — confirming the JSONL records landed in `history.db`.
 
 3. **Reclaim Database Storage (Optional)**:
    If you performed a large batch migration and cleaned up records, run `vacuum` to optimize the SQLite database file:

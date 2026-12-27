@@ -14,20 +14,12 @@ export function remoteFallbackWarning(missing) {
   return `⚠ --remote specified, but ${missingCredentialsClause(missing)} — falling back to local history. Set "history.serverUrl" and "history.apiKey" in your Zen config, or the ZEN_SERVER_URL and ZEN_SERVER_API_KEY environment variables, or pass --server-url and --api-key.`;
 }
 
-/** Analytics subcommands that can be served from the remote `/api/v1/history` payload. */
-export const REMOTE_ANALYTICS_SUBS = [
-  'flaky',
-  'regressions',
-  'slow',
-  'trend',
-  'trends',
-  'files',
-  'tests',
-];
+/** Analytics subcommands served from an aggregated `HistoryData` payload (remote `/api/v1/history` or the local SQLite store). */
+export const ANALYTICS_SUBS = ['flaky', 'regressions', 'slow', 'trend', 'trends', 'files', 'tests'];
 
 /**
  * Resolves the row limit for the `slow` analytics subcommand from `--limit N` or a
- * positional numeric argument, mirroring the local DuckDB slow query.
+ * positional numeric argument.
  *
  * @param {string[]} subArgs - Raw CLI arguments for the slow subcommand.
  * @returns {number} Positive row limit (default: 10).
@@ -40,14 +32,63 @@ export function resolveSlowLimit(subArgs) {
 }
 
 /**
- * Builds the pass-rate or duration trend table from remote runs, mirroring the column
- * shapes of the local TREND_SQL / DURATION_TREND_SQL queries.
+ * Builds the runs display table from `HistoryRun` rows, shared by the local SQLite
+ * analytics path and the remote `/api/v1/history` payload. Rows are sorted newest
+ * first (matching the historic `ORDER BY started_at DESC` runs query).
+ *
+ * @param {object[]} runs - HistoryRun rows (any order).
+ * @returns {{ columns: string[], rows: object[] }} Runs table sorted by start time, newest first.
+ */
+export function buildRunsTable(runs) {
+  const sorted = [...(runs || [])].sort((a, b) => {
+    return new Date(b.started_at).getTime() - new Date(a.started_at).getTime();
+  });
+
+  const columns = [
+    'run_name',
+    'executed_by',
+    'branch',
+    'mode',
+    'started_at',
+    'duration_ms',
+    'files',
+    'tests',
+    'passed',
+    'flaky',
+    'failed',
+    'skipped',
+    'timed_out',
+    'interrupted',
+    'pass_rate',
+  ];
+  const rows = sorted.map((r) => ({
+    run_name: r.run_name,
+    executed_by: r.executor_name || r.executor_email || '',
+    branch: r.git_branch || '',
+    mode: r.run_workers && r.run_workers > 1 ? `Parallel (${r.run_workers})` : 'Serial',
+    started_at: r.started_at,
+    duration_ms: r.run_duration_ms,
+    files: r.run_files ?? 0,
+    tests: r.run_total ?? 0,
+    passed: r.run_passed ?? 0,
+    flaky: r.run_flaky ?? 0,
+    failed: r.run_failed ?? 0,
+    skipped: r.run_skipped ?? 0,
+    timed_out: r.run_timed_out ?? 0,
+    interrupted: r.run_interrupted ?? 0,
+    pass_rate: r.pass_rate !== null && r.pass_rate !== undefined ? `${r.pass_rate}%` : '0%',
+  }));
+  return { columns, rows };
+}
+
+/**
+ * Builds the pass-rate or duration trend table from run rows.
  *
  * @param {string} metric - Trend metric: "passrate" or "duration".
- * @param {object[]} runs - Remote HistoryRun rows (any order).
+ * @param {object[]} runs - HistoryRun rows (any order).
  * @returns {{ columns: string[], rows: object[] }} Trend table sorted by start time.
  */
-function buildRemoteTrendsTable(metric, runs) {
+function buildTrendsTable(metric, runs) {
   const sorted = [...runs].sort((a, b) => {
     const delta = new Date(a.started_at).getTime() - new Date(b.started_at).getTime();
     return delta !== 0 ? delta : String(a.run_id ?? '').localeCompare(String(b.run_id ?? ''));
@@ -102,18 +143,25 @@ function buildRemoteTrendsTable(metric, runs) {
 }
 
 /**
- * Aggregates remote per-run file rows into the cross-run per-file summary that the local
- * `files` subcommand produces, applying optional `--file`/`--run-id` filters.
+ * Aggregates per-run file rows into the cross-run per-file summary, applying optional
+ * `--file`, `--run-id`, and `--project-name` filters.
  *
- * @param {object[]} rows - Remote HistoryFileRow entries (one per run per file).
- * @param {string[]} subArgs - Raw CLI arguments (scanned for --file and --run-id).
+ * @param {object[]} rows - HistoryFileRow entries (one per run per file).
+ * @param {string[]} subArgs - Raw CLI arguments (scanned for --file, --run-id, --project-name).
  * @returns {{ columns: string[], rows: object[] }} Per-file summary sorted by total tests.
  */
-function buildRemoteFilesTable(rows, subArgs) {
-  const { file: fileFilter, runId: runIdFilter } = parseDatasetFilters(subArgs);
+function buildFilesTable(rows, subArgs) {
+  const {
+    file: fileFilter,
+    runId: runIdFilter,
+    projectName: projectNameFilter,
+  } = parseDatasetFilters(subArgs);
   let filtered = rows;
   if (fileFilter !== undefined) filtered = filtered.filter((row) => row.file === fileFilter);
   if (runIdFilter !== undefined) filtered = filtered.filter((row) => row.run_id === runIdFilter);
+  if (projectNameFilter !== undefined) {
+    filtered = filtered.filter((row) => row.project === projectNameFilter);
+  }
 
   const byFile = new Map();
   for (const row of filtered) {
@@ -172,18 +220,25 @@ function buildRemoteFilesTable(rows, subArgs) {
 }
 
 /**
- * Aggregates remote per-run test rows into the cross-run per-test summary that the local
- * `tests` subcommand produces, applying optional `--file`/`--run-id` filters.
+ * Aggregates per-run test rows into the cross-run per-test summary, applying optional
+ * `--file`, `--run-id`, and `--project-name` filters.
  *
- * @param {object[]} rows - Remote HistoryTestRow entries (one per run per test).
- * @param {string[]} subArgs - Raw CLI arguments (scanned for --file and --run-id).
+ * @param {object[]} rows - HistoryTestRow entries (one per run per test).
+ * @param {string[]} subArgs - Raw CLI arguments (scanned for --file, --run-id, --project-name).
  * @returns {{ columns: string[], rows: object[] }} Per-test summary sorted by executions.
  */
-function buildRemoteTestsTable(rows, subArgs) {
-  const { file: fileFilter, runId: runIdFilter } = parseDatasetFilters(subArgs);
+function buildTestsTable(rows, subArgs) {
+  const {
+    file: fileFilter,
+    runId: runIdFilter,
+    projectName: projectNameFilter,
+  } = parseDatasetFilters(subArgs);
   let filtered = rows;
   if (fileFilter !== undefined) filtered = filtered.filter((row) => row.file === fileFilter);
   if (runIdFilter !== undefined) filtered = filtered.filter((row) => row.run_id === runIdFilter);
+  if (projectNameFilter !== undefined) {
+    filtered = filtered.filter((row) => row.project === projectNameFilter);
+  }
 
   const byTest = new Map();
   for (const row of filtered) {
@@ -215,7 +270,8 @@ function buildRemoteTestsTable(rows, subArgs) {
     agg.timed_out += row.timed_out ?? 0;
     agg.interrupted += row.interrupted ?? 0;
     agg.skipped += row.skipped ?? 0;
-    agg.durationWeighted += (row.avg_duration_ms ?? 0) * (row.total ?? 0);
+    // Weight by non-skipped executions; avg_duration_ms already excludes skipped tests.
+    agg.durationWeighted += (row.avg_duration_ms ?? 0) * ((row.total ?? 0) - (row.skipped ?? 0));
   }
 
   const columns = [
@@ -247,7 +303,10 @@ function buildRemoteTestsTable(rows, subArgs) {
     timed_out: agg.timed_out,
     interrupted: agg.interrupted,
     skipped: agg.skipped,
-    avg_duration_ms: agg.total > 0 ? Math.round((agg.durationWeighted / agg.total) * 10) / 10 : 0,
+    avg_duration_ms:
+      agg.total - agg.skipped > 0
+        ? Math.round((agg.durationWeighted / (agg.total - agg.skipped)) * 10) / 10
+        : 0,
     pass_rate:
       agg.total > 0 ? Math.round(((100 * (agg.passed + agg.flaky)) / agg.total) * 10) / 10 : 0,
   }));
@@ -256,17 +315,17 @@ function buildRemoteTestsTable(rows, subArgs) {
 }
 
 /**
- * Builds a display table for a remote analytics subcommand from the aggregated
- * `/api/v1/history` payload, mirroring the column shapes the local DuckDB analytics
- * queries produce.
+ * Builds a display table for an analytics subcommand from an aggregated `HistoryData`
+ * payload, whether it came from the remote `/api/v1/history` endpoint or the local
+ * SQLite history store.
  *
  * @param {string} sub - Analytics subcommand (flaky, regressions, slow, trend, trends, files, tests).
- * @param {object} analytics - Aggregated HistoryData from the remote server.
+ * @param {object} analytics - Aggregated HistoryData payload.
  * @param {string[]} subArgs - Raw CLI arguments (used for slow limit and files/tests filters).
  * @param {number} [slowLimit] - Row limit for the slow subcommand.
  * @returns {{ columns: string[], rows: object[] } | null} Display table, or null for unmapped subcommands.
  */
-export function buildRemoteAnalyticsTable(sub, analytics, subArgs, slowLimit) {
+export function buildAnalyticsTable(sub, analytics, subArgs, slowLimit) {
   if (sub === 'flaky') {
     const columns = [
       'suite',
@@ -346,26 +405,25 @@ export function buildRemoteAnalyticsTable(sub, analytics, subArgs, slowLimit) {
   }
   if (sub === 'trend' || sub === 'trends') {
     const metric = extractPositionalArgs(subArgs.slice(1))[0] || 'passrate';
-    return buildRemoteTrendsTable(metric, analytics.runs || []);
+    return buildTrendsTable(metric, analytics.runs || []);
   }
   if (sub === 'files') {
-    return buildRemoteFilesTable(analytics.files || [], subArgs);
+    return buildFilesTable(analytics.files || [], subArgs);
   }
   if (sub === 'tests') {
-    return buildRemoteTestsTable(analytics.tests || [], subArgs);
+    return buildTestsTable(analytics.tests || [], subArgs);
   }
   return null;
 }
 
 /**
- * Returns the empty-state message and export entity name for a remote analytics
- * subcommand, matching the local DuckDB analytics wording.
+ * Returns the empty-state message and export entity name for an analytics subcommand.
  *
  * @param {string} sub - Analytics subcommand.
  * @param {string} [trendMetric] - Resolved trend metric ("passrate" or "duration").
  * @returns {{ emptyMessage: string, entityName: string }} Display strings for handleDataset.
  */
-export function remoteAnalyticsDisplayMeta(sub, trendMetric) {
+export function analyticsDisplayMeta(sub, trendMetric) {
   switch (sub) {
     case 'flaky':
       return { emptyMessage: 'No flaky tests found.', entityName: 'flaky tests' };

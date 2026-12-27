@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import type {
+  HistoryAnalyticsLimits,
   HistoryData,
   HistoryFilterOptions,
   RemoteProjectSummary,
@@ -188,14 +189,16 @@ export class SqliteHistoryStore implements HistoryStore {
    *
    * @param windowSize - Maximum number of recent runs in the shared window.
    * @param projectIdOrFilters - Optional project ID string or filter options scoping every section.
+   * @param limits - Optional per-section row caps; omitted sections fall back to the dashboard defaults.
    * @returns Aggregated history dataset.
    */
   async getHistoryData(
     windowSize = this.windowSize,
-    projectIdOrFilters?: string | HistoryFilterOptions
+    projectIdOrFilters?: string | HistoryFilterOptions,
+    limits?: HistoryAnalyticsLimits
   ): Promise<HistoryData> {
     const db = await this.readyDb();
-    return queryHistoryData(db, windowSize, projectIdOrFilters);
+    return queryHistoryData(db, windowSize, projectIdOrFilters, limits);
   }
 
   /**

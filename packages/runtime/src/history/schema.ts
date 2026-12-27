@@ -1,7 +1,7 @@
 /**
  * Relational schema definitions for SQLite and PostgreSQL.
  * Provides normalized tables for test runs and test case executions,
- * along with a unified view matching RUN_ROW_FIELDS for analytical queries.
+ * along with a unified view for analytical queries.
  */
 
 export const CREATE_RUNS_TABLE_SQL = `

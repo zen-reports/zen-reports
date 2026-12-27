@@ -7,7 +7,7 @@ The Zen Reports CLI includes a built-in, zero-dependency **Model Context Protoco
 When started, `zr mcp` automatically selects the backend based on your Zen configuration:
 
 - **Remote mode:** If `history.serverUrl` and `history.apiKey` (or `ZEN_SERVER_URL` and `ZEN_SERVER_API_KEY`) are configured, queries are forwarded to your remote Zen Server (`GET /api/v1/schema` and `POST /api/v1/query`).
-- **Local mode:** Otherwise, queries run locally against `<outputDir>/history.db` using DuckDB in read-only mode.
+- **Local mode:** Otherwise, queries run locally against `<outputDir>/history.db` using Node's built-in `node:sqlite` in read-only mode.
 
 You can override auto-detection with `--local` or `--remote`. If a local `history.db` exists and you want to guarantee queries go to the remote server, pass `--remote` explicitly:
 
@@ -21,7 +21,7 @@ npx zr mcp --remote
 ### Tools
 
 - **`get_schema`**: Returns the available tables, column names, data types, and nullability. AI agents call this first to understand the database structure.
-- **`query_reports`**: Executes a single read-only `SELECT` or `WITH` SQL query with a bounded row limit (default `100`, max `500`). Write, DDL, and multi-statement queries are rejected.
+- **`query_reports`**: Executes a single read-only `SELECT` or `WITH` SQL query with a bounded row limit (default `100`, max `500`). Write, DDL, and multi-statement queries are rejected. Local mode runs the SQLite SQL dialect; remote mode runs PostgreSQL dialect SQL against the Zen Server.
 
 ### Prompts
 

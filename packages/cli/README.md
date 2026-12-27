@@ -1,8 +1,8 @@
 # @zen-reports/zen-cli
 
-`@zen-reports/zen-cli` provides the standalone terminal dashboard, command-line interface (`zr` and `zen-reporter`), DuckDB/SQLite local history querying engine, and static HTTP viewer for Zen Reports.
+`@zen-reports/zen-cli` provides the standalone terminal dashboard, command-line interface (`zr` and `zen-reporter`), SQLite local history querying engine, and static HTTP viewer for Zen Reports.
 
-It is a thin interactive layer over [`@zen-reports/zen-runtime`](../runtime/README.md), which owns the runner-agnostic logic (config resolution, `node:sqlite` history persistence, report launching). `@clack/prompts`, `picocolors`, and the optional `@duckdb/node-api` peer dependency (used for terminal analytics and MCP SQL queries) are exclusive to this package.
+It is a thin interactive layer over [`@zen-reports/zen-runtime`](../runtime/README.md), which owns the runner-agnostic logic (config resolution, `node:sqlite` history persistence, report launching). `@clack/prompts` and `picocolors` are exclusive to this package; terminal analytics and MCP SQL querying use Node's built-in `node:sqlite`.
 
 ## Overview
 
@@ -11,7 +11,7 @@ It is a thin interactive layer over [`@zen-reports/zen-runtime`](../runtime/READ
 ### Key Features
 
 - **CLI Binaries**: Provides `zr` and `zen-reporter` commands, usable globally or locally via `npx`.
-- **History Queries**: DuckDB embedded queries over the SQLite history database written by `zen-runtime`.
+- **History Queries**: Embedded SQLite queries via Node's `node:sqlite` over the history database written by `zen-runtime`.
 - **Report Serving**: Serves generated static HTML reports via `zr show`.
 - **Diagnostics & Data**: Commands for environment inspection (`zr env`), Markdown summary generation (`zr summary`), history queries (`zr history`), and CSV exports.
 

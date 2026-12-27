@@ -35,7 +35,7 @@ Dark mode:
 - **Dual History & Multi-Cloud Architecture**:
   - **Local Mode (SQLite & Disk)**: Single-developer and local CI environments store execution history in embedded SQLite (`history.db`) and artifacts on disk.
   - **Remote Zen Server / Team Hosting Mode (Postgres & Multi-Cloud Object Storage)**: Optional ingestion server ([`@zen-reports/zen-server`](https://github.com/zen-reports/zen-server), maintained in a separate repository under the [FSL-1.1-MIT](https://github.com/zen-reports/zen-server/blob/main/LICENSE) license) streaming test runs into PostgreSQL with direct binary uploads via presigned URLs to **AWS S3** (or MinIO/R2), **Google Cloud Storage (GCS)**, and **Microsoft Azure Blob Storage**.
-- **DuckDB-Powered Test Intelligence**: Embedded analytics engine for advanced test suite intelligence:
+- **SQLite-Powered Test Intelligence**: Embedded analytics engine for advanced test suite intelligence:
   - **Flaky Intelligence**: Detect tests fluctuating between pass and fail across historical runs.
   - **Regression Tracking**: Identify tests that previously passed but regressed to failed in the latest run.
   - **Slowest Tests Analysis**: Rank top slowest test cases by average execution duration across runs.
@@ -255,7 +255,7 @@ npx zr history vacuum                # Reclaim unused disk space with VACUUM
 npx zr history migrate --clean       # Migrate legacy .jsonl runs into SQLite
 ```
 
-> 📖 **Full CLI Documentation**: For all subcommands, interactive menu workflows, SQL query examples (`zr history query`), and complete flag matrices, see the [CLI Reference Guide](docs/cli.md).
+> 📖 **Full CLI Documentation**: For all subcommands, interactive menu workflows, and complete flag matrices, see the [CLI Reference Guide](docs/cli.md).
 
 ---
 

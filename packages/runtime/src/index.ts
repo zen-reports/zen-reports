@@ -40,14 +40,7 @@ export { uploadLocalRunsToRemote } from './history/upload.js';
 export type { UploadLocalRunsOptions, UploadLocalRunsResult } from './history/upload.js';
 
 // --- Run history records ------------------------------------------------------------------
-export {
-  buildRunId,
-  deriveProjectId,
-  flattenRunRows,
-  normalizeRunner,
-  RUN_ROW_FIELDS,
-  slugify,
-} from './runHistory.js';
+export { buildRunId, deriveProjectId, normalizeRunner, slugify } from './runHistory.js';
 export { PENDING_RUNS_DIRNAME, resolveHistoryDbPath, writeRunHistory } from './runHistoryWriter.js';
 export type { ShardConfig, WriteRunHistoryOptions } from './runHistoryWriter.js';
 

@@ -1,5 +1,6 @@
 import { normalizeHistoryFilters } from '@zen-reports/zen-core';
 import type {
+  HistoryAnalyticsLimits,
   HistoryData,
   HistoryFileRow,
   HistoryFilterOptions,
@@ -10,6 +11,12 @@ import type {
   HistoryTestRow,
 } from '@zen-reports/zen-core';
 import type { SqliteDatabase } from './types.js';
+
+/** Default row cap for the flaky analytics section (dashboard payload hygiene). */
+const DEFAULT_FLAKY_LIMIT = 100;
+
+/** Default row cap for the slowest analytics section (dashboard payload hygiene). */
+const DEFAULT_SLOWEST_LIMIT = 20;
 
 /**
  * Raw `history_runs` row shape returned by the analytics runs query.
@@ -131,15 +138,19 @@ function toHistoryRun(r: AnalyticsRunRow): HistoryRun {
  * @param windowSize - Maximum number of recent runs in the shared window; the runs list and every
  * analytics section (flaky, slowest, regressions, files, tests, project trends) are limited to it.
  * @param projectIdOrFilters - Optional project ID string or filter options scoping every section.
+ * @param limits - Optional per-section row caps; omitted sections fall back to the dashboard defaults.
  * @returns Aggregated history dataset.
  */
 export function queryHistoryData(
   db: SqliteDatabase,
   windowSize: number,
-  projectIdOrFilters?: string | HistoryFilterOptions
+  projectIdOrFilters?: string | HistoryFilterOptions,
+  limits?: HistoryAnalyticsLimits
 ): HistoryData {
   const filters = normalizeHistoryFilters(projectIdOrFilters);
   const { whereSql, whereParams } = buildScope(filters);
+  const flakyLimit = limits?.flaky ?? DEFAULT_FLAKY_LIMIT;
+  const slowestLimit = limits?.slowest ?? DEFAULT_SLOWEST_LIMIT;
 
   const runsStmt = db.prepare(`
     WITH recent_runs AS (
@@ -199,9 +210,9 @@ export function queryHistoryData(
     GROUP BY t.suite, t.file, t.title, t.project
     HAVING (failed_runs > 0 AND passed_runs > 0) OR sum(t.passed_on_retry) > 0
     ORDER BY failed_runs DESC, passed_runs DESC
-    LIMIT 100
+    LIMIT ?
   `);
-  const flaky = flakyStmt.all<HistoryFlakyRow>(...whereParams, windowSize) || [];
+  const flaky = flakyStmt.all<HistoryFlakyRow>(...whereParams, windowSize, flakyLimit) || [];
 
   const slowestStmt = db.prepare(`
     WITH recent_runs AS (
@@ -258,9 +269,9 @@ export function queryHistoryData(
       ON ls.suite IS t.suite AND ls.file IS t.file AND ls.title IS t.title AND ls.project IS t.project
     GROUP BY t.suite, t.file, t.title, t.project
     ORDER BY avg(t.duration_ms) DESC
-    LIMIT 20
+    LIMIT ?
   `);
-  const slowest = slowestStmt.all<HistorySlowRow>(...whereParams, windowSize) || [];
+  const slowest = slowestStmt.all<HistorySlowRow>(...whereParams, windowSize, slowestLimit) || [];
 
   const regressionsStmt = db.prepare(`
     WITH recent_runs AS (
@@ -336,6 +347,7 @@ export function queryHistoryData(
       t.run_id,
       r.started_at,
       t.file,
+      t.project,
       count(*) AS total,
       count(CASE WHEN t.status = 'passed' AND coalesce(t.passed_on_retry, 0) = 0 THEN 1 END) AS passed,
       count(CASE WHEN t.status = 'passed' AND coalesce(t.passed_on_retry, 0) > 0 THEN 1 END) AS flaky,
@@ -346,7 +358,7 @@ export function queryHistoryData(
     FROM history_test_cases t
     JOIN recent_runs r ON t.run_id = r.run_id
     WHERE t.file IS NOT NULL AND t.file != ''
-    GROUP BY t.run_id, r.started_at, t.file
+    GROUP BY t.run_id, r.started_at, t.file, t.project
     ORDER BY r.started_at ASC, t.file ASC
   `);
   const files = filesStmt.all<HistoryFileRow>(...whereParams, windowSize) || [];
@@ -373,7 +385,7 @@ export function queryHistoryData(
       count(CASE WHEN t.status = 'timedOut' THEN 1 END) AS timed_out,
       count(CASE WHEN t.status = 'interrupted' THEN 1 END) AS interrupted,
       count(CASE WHEN t.status = 'skipped' THEN 1 END) AS skipped,
-      round(avg(t.duration_ms), 1) AS avg_duration_ms
+      round(avg(CASE WHEN t.status != 'skipped' THEN t.duration_ms END), 1) AS avg_duration_ms
     FROM history_test_cases t
     JOIN recent_runs r ON t.run_id = r.run_id
     WHERE t.title IS NOT NULL AND t.title != ''

@@ -106,6 +106,8 @@ export interface HistoryFileRow {
   run_id?: string;
   started_at?: string;
   file: string;
+  /** Runner project name the test executions belong to (present when the source groups by project). */
+  project?: string;
   total?: number;
   passed?: number;
   flaky?: number;
@@ -145,6 +147,14 @@ export interface HistoryData {
   project_trends?: { project: string }[];
   files?: HistoryFileRow[];
   tests?: HistoryTestRow[];
+}
+
+/** Optional per-section row caps for SQLite analytics queries; omitted sections use store defaults. */
+export interface HistoryAnalyticsLimits {
+  /** Maximum number of flaky test rows (default: 100). */
+  flaky?: number;
+  /** Maximum number of slowest test rows (default: 20). */
+  slowest?: number;
 }
 
 /** Local SQLite file-based history configuration (zero-config, offline, standalone) */
