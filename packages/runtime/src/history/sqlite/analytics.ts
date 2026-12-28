@@ -243,11 +243,11 @@ export function queryHistoryData(
             t.duration_ms AS last_duration_ms,
             row_number() OVER (
               PARTITION BY t.suite, t.file, t.title, t.project
-              ORDER BY r.started_at DESC
+              ORDER BY r.started_at DESC, r.run_id DESC
             ) AS rn
           FROM history_test_cases t
           JOIN recent_runs r ON t.run_id = r.run_id
-          WHERE t.duration_ms IS NOT NULL
+          WHERE t.duration_ms IS NOT NULL AND t.status != 'skipped'
         )
         WHERE rn = 1
       ),
@@ -259,7 +259,7 @@ export function queryHistoryData(
             t.status AS last_run_status,
             row_number() OVER (
               PARTITION BY t.suite, t.file, t.title, t.project
-              ORDER BY r.started_at DESC
+              ORDER BY r.started_at DESC, r.run_id DESC
             ) AS rn
           FROM history_test_cases t
           JOIN recent_runs r ON t.run_id = r.run_id
@@ -269,11 +269,11 @@ export function queryHistoryData(
       SELECT
         t.suite, t.file, t.title, t.project,
         round(avg(CASE WHEN t.status != 'skipped' THEN t.duration_ms END), 1) AS avg_duration_ms,
-        max(t.duration_ms) AS max_duration_ms,
+        max(CASE WHEN t.status != 'skipped' THEN t.duration_ms END) AS max_duration_ms,
         ld.last_duration_ms,
         max(r.started_at) AS last_run_at,
         ls.last_run_status,
-        count(*) AS runs
+        count(CASE WHEN t.status != 'skipped' THEN 1 END) AS runs
       FROM history_test_cases t
       JOIN recent_runs r ON t.run_id = r.run_id
       LEFT JOIN last_duration ld

@@ -54,10 +54,13 @@ const serveReportAssets: Plugin = {
               Number.isFinite(parsedWindowSize) && parsedWindowSize > 0
                 ? parsedWindowSize
                 : undefined;
-            const history = await store.getHistoryData(windowSize, {
-              projectId: searchParams.get('projectId') || undefined,
-              executionEnvironment: searchParams.get('executionEnvironment') || undefined,
-              testEnvironment: searchParams.get('testEnvironment') || undefined,
+            const history = await store.getHistoryData({
+              windowSize,
+              filters: {
+                projectId: searchParams.get('projectId') || undefined,
+                executionEnvironment: searchParams.get('executionEnvironment') || undefined,
+                testEnvironment: searchParams.get('testEnvironment') || undefined,
+              },
             });
             res.statusCode = 200;
             res.setHeader('content-type', 'application/json; charset=utf-8');

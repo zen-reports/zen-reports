@@ -36,6 +36,7 @@ describe('configGeneratorHelpers', () => {
       expect(buildLocalHistoryConfig('', '', '')).toEqual({
         hasCustom: false,
         mode: 'local',
+        projectId: '',
         dbFilename: 'history.db',
         maxRuns: 1000,
         windowSize: 50,
@@ -46,6 +47,14 @@ describe('configGeneratorHelpers', () => {
       expect(buildLocalHistoryConfig('custom.db', '50', '1000').hasCustom).toBe(true);
       expect(buildLocalHistoryConfig('history.db', '25', '1000').hasCustom).toBe(true);
       expect(buildLocalHistoryConfig('history.db', '50', '500').hasCustom).toBe(true);
+      expect(buildLocalHistoryConfig('history.db', '50', '1000', '  my-proj  ')).toEqual({
+        hasCustom: true,
+        mode: 'local',
+        projectId: 'my-proj',
+        dbFilename: 'history.db',
+        maxRuns: 1000,
+        windowSize: 50,
+      });
     });
   });
 

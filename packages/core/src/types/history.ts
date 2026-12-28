@@ -161,6 +161,18 @@ export interface HistoryAnalyticsLimits {
   slowest?: number;
 }
 
+/** Options for querying aggregated historical data from a `HistoryStore`. */
+export interface HistoryQueryOptions {
+  /** Maximum number of recent runs to include in the trend window. */
+  windowSize?: number;
+  /** Optional filter criteria scoping every section (project ID, execution/test environment). */
+  filters?: HistoryFilterOptions;
+  /** Optional per-section row caps. Honored by `SqliteHistoryStore`; ignored by `RemoteHistoryStore`. */
+  limits?: HistoryAnalyticsLimits;
+  /** Optional subset of analytics sections to compute. Honored by `SqliteHistoryStore`; ignored by `RemoteHistoryStore`. */
+  sections?: readonly HistoryAnalyticsSection[];
+}
+
 /** Local SQLite file-based history configuration (zero-config, offline, standalone) */
 export interface LocalHistoryConfig {
   mode?: 'local';

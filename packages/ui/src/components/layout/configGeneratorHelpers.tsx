@@ -208,20 +208,34 @@ export function buildRemoteHistoryConfig(input: {
  * @param dbFilename - Candidate database filename.
  * @param windowSize - Candidate report window size (string from form input).
  * @param maxRuns - Candidate retention limit (string from form input).
+ * @param projectId - Optional local project identifier used to group and scope history runs.
  * @returns Resolved local history config plus a `hasCustom` flag.
  */
 export function buildLocalHistoryConfig(
   dbFilename: string,
   windowSize: string,
-  maxRuns: string
-): { hasCustom: boolean; mode: 'local'; dbFilename: string; maxRuns: number; windowSize: number } {
+  maxRuns: string,
+  projectId = ''
+): {
+  hasCustom: boolean;
+  mode: 'local';
+  projectId: string;
+  dbFilename: string;
+  maxRuns: number;
+  windowSize: number;
+} {
+  const resolvedProjectId = projectId.trim();
   const resolvedDbFilename = dbFilename || 'history.db';
   const resolvedMaxRuns = parseNumberOrDefault(maxRuns, 1000);
   const resolvedWindowSize = parseNumberOrDefault(windowSize, 50);
   return {
     hasCustom:
-      resolvedDbFilename !== 'history.db' || resolvedMaxRuns !== 1000 || resolvedWindowSize !== 50,
+      resolvedProjectId.length > 0 ||
+      resolvedDbFilename !== 'history.db' ||
+      resolvedMaxRuns !== 1000 ||
+      resolvedWindowSize !== 50,
     mode: 'local',
+    projectId: resolvedProjectId,
     dbFilename: resolvedDbFilename,
     maxRuns: resolvedMaxRuns,
     windowSize: resolvedWindowSize,

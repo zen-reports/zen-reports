@@ -114,6 +114,7 @@ export function ConfigGeneratorModal({
         } else {
           // Explicit local mode object: surface the customizable option so its settings stay editable.
           historyVal = 'enabled';
+          if (activeHistory.projectId) initProjectId = String(activeHistory.projectId);
           if ('dbFilename' in activeHistory && activeHistory.dbFilename) {
             initDbFilename = String(activeHistory.dbFilename);
           } else if ('dbPath' in activeHistory && activeHistory.dbPath) {
@@ -268,7 +269,8 @@ export function ConfigGeneratorModal({
         uploadTimeoutMs !== initialConfig.uploadTimeoutMs ||
         maxAttachmentSizeMib !== initialConfig.maxAttachmentSizeMib)) ||
     (historyMode === 'enabled' &&
-      (dbFilename !== initialConfig.dbFilename ||
+      (projectId !== initialConfig.projectId ||
+        dbFilename !== initialConfig.dbFilename ||
         windowSize !== initialConfig.windowSize ||
         maxRuns !== initialConfig.maxRuns));
   const isConsoleProgressChanged = consoleProgress !== initialConfig.consoleProgress;
@@ -549,13 +551,19 @@ export function ConfigGeneratorModal({
         isChanged: isHistoryModeChanged,
       });
     } else if (historyMode === 'enabled') {
-      const localHistory = buildLocalHistoryConfig(dbFilename, windowSize, maxRuns);
+      const localHistory = buildLocalHistoryConfig(dbFilename, windowSize, maxRuns, projectId);
 
       if (localHistory.hasCustom) {
         lines.push({ text: `        history: {`, isChanged: isHistoryModeChanged });
         lines.push({ text: `          mode: 'local',`, isChanged: isHistoryModeChanged });
+        if (localHistory.projectId.length > 0) {
+          lines.push({
+            text: `          projectId: '${escapeSnippetString(localHistory.projectId)}',`,
+            isChanged: isHistoryModeChanged,
+          });
+        }
         lines.push({
-          text: `          dbFilename: '${localHistory.dbFilename}',`,
+          text: `          dbFilename: '${escapeSnippetString(localHistory.dbFilename)}',`,
           isChanged: isHistoryModeChanged,
         });
         lines.push({

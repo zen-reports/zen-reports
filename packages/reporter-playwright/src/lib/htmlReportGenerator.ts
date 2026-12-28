@@ -58,7 +58,11 @@ export async function refreshHistory(outputDir: string, history?: HistoryConfig)
           : undefined;
       const store = new SqliteHistoryStore({ dbPath, autoMigrate: false });
       try {
-        historyPayload = await store.getHistoryData(localHistoryOpts?.windowSize);
+        historyPayload = await store.getHistoryData(
+          localHistoryOpts?.windowSize !== undefined
+            ? { windowSize: localHistoryOpts.windowSize }
+            : undefined
+        );
       } finally {
         await store.close();
       }

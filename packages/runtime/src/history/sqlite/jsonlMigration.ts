@@ -16,6 +16,88 @@ interface LegacyRunRecord extends Record<string, unknown> {
 /** Chunk size used when peeking at a legacy JSONL file's first valid run record. */
 const HEADER_READ_CHUNK_BYTES = 64 * 1024;
 
+/** Key prefix used to persist per-directory JSONL skip caches in `history_meta`. */
+const JSONL_SKIP_CACHE_KEY_PREFIX = 'jsonl_skip_cache:';
+
+/** Cached metadata for a single already-imported JSONL file. */
+interface JsonlSkipCacheEntry {
+  size: number;
+  mtimeMs: number;
+  runId: string;
+}
+
+/** Map of JSONL filename to cached file stats and run ID. */
+type JsonlSkipCache = Record<string, JsonlSkipCacheEntry>;
+
+/**
+ * Builds the `history_meta` key scoping the JSONL skip cache to a resolved runs directory.
+ *
+ * @param runsDir - Directory containing legacy JSONL files.
+ * @returns Namespaced metadata key string.
+ */
+function buildSkipCacheKey(runsDir: string): string {
+  return `${JSONL_SKIP_CACHE_KEY_PREFIX}${path.resolve(runsDir)}`;
+}
+
+/**
+ * Loads the persisted JSONL skip cache for a runs directory, ignoring missing or malformed payloads.
+ *
+ * @param db - Open SQLite database connection.
+ * @param cacheKey - Namespaced `history_meta` key for the runs directory.
+ * @returns Validated filename-to-entry cache map (empty when absent or invalid).
+ */
+function loadJsonlSkipCache(db: SqliteDatabase, cacheKey: string): JsonlSkipCache {
+  try {
+    const row = db.prepare('SELECT value FROM history_meta WHERE key = ?').get(cacheKey) as
+      { value?: unknown } | undefined;
+    if (typeof row?.value !== 'string') return {};
+    const parsed = JSON.parse(row.value) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+
+    const cache: JsonlSkipCache = Object.create(null);
+    for (const [filename, raw] of Object.entries(parsed as Record<string, unknown>)) {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+      const entry = raw as Record<string, unknown>;
+      if (
+        typeof entry.size === 'number' &&
+        Number.isFinite(entry.size) &&
+        typeof entry.mtimeMs === 'number' &&
+        Number.isFinite(entry.mtimeMs) &&
+        typeof entry.runId === 'string' &&
+        entry.runId.length > 0
+      ) {
+        cache[filename] = {
+          size: entry.size,
+          mtimeMs: entry.mtimeMs,
+          runId: entry.runId,
+        };
+      }
+    }
+    return cache;
+  } catch {
+    return Object.create(null);
+  }
+}
+
+/**
+ * Persists or clears the JSONL skip cache in `history_meta`.
+ *
+ * @param db - Open SQLite database connection.
+ * @param cacheKey - Namespaced `history_meta` key for the runs directory.
+ * @param cache - Updated filename-to-entry cache map.
+ * @returns {void}
+ */
+function saveJsonlSkipCache(db: SqliteDatabase, cacheKey: string, cache: JsonlSkipCache): void {
+  if (Object.keys(cache).length === 0) {
+    db.prepare('DELETE FROM history_meta WHERE key = ?').run(cacheKey);
+    return;
+  }
+  db.prepare('INSERT OR REPLACE INTO history_meta (key, value) VALUES (?, ?)').run(
+    cacheKey,
+    JSON.stringify(cache)
+  );
+}
+
 /** Buffered corrupted-line warning captured while scanning for a file header. */
 interface BufferedParseWarning {
   lineNumber: number;
@@ -222,7 +304,13 @@ export function migrateLegacyRunsDir(
   }
 
   const files = fs.readdirSync(runsDir).filter((f) => f.endsWith('.jsonl'));
+  const cacheKey = buildSkipCacheKey(runsDir);
   if (files.length === 0) {
+    // Clear any stale skip-cache row left after external deletion of all JSONL files without writing when absent.
+    const hasStaleCache = db.prepare('SELECT 1 FROM history_meta WHERE key = ?').get(cacheKey);
+    if (hasStaleCache) {
+      saveJsonlSkipCache(db, cacheKey, Object.create(null));
+    }
     return {
       totalFiles: 0,
       migratedRuns: 0,
@@ -234,6 +322,9 @@ export function migrateLegacyRunsDir(
 
   const existingRows = db.prepare('SELECT run_id FROM history_runs').all() as { run_id: string }[];
   const existingRunIds = new Set(existingRows.map((r) => r.run_id));
+  const previousCache = loadJsonlSkipCache(db, cacheKey);
+  const nextCache: JsonlSkipCache = Object.create(null);
+  let cacheDirty = false;
 
   const insertRunStmt = db.prepare(`
     INSERT OR IGNORE INTO history_runs (
@@ -274,11 +365,46 @@ export function migrateLegacyRunsDir(
   let latestMigratedProjectId: string | undefined;
   const filesToDelete: string[] = [];
 
-  db.exec('BEGIN TRANSACTION;');
+  let inTransaction = false;
+  /** Opens the SQLite transaction lazily so steady-state cache hits avoid empty write transactions. */
+  const ensureTransaction = () => {
+    if (!inTransaction) {
+      db.exec('BEGIN TRANSACTION;');
+      inTransaction = true;
+    }
+  };
 
   try {
     for (const file of files) {
       const filePath = path.join(runsDir, file);
+      let stat: fs.Stats;
+      try {
+        stat = fs.statSync(filePath);
+      } catch {
+        continue;
+      }
+      if (!stat.isFile()) {
+        continue;
+      }
+      const cached = Object.hasOwn(previousCache, file) ? previousCache[file] : undefined;
+
+      // Fast path: skip header reads when file stats are unchanged and the cached run_id is still present in SQLite.
+      if (
+        cached &&
+        cached.size === stat.size &&
+        cached.mtimeMs === stat.mtimeMs &&
+        existingRunIds.has(cached.runId)
+      ) {
+        skippedRuns++;
+        if (deleteSourceFiles) {
+          filesToDelete.push(filePath);
+          cacheDirty = true;
+        } else {
+          nextCache[file] = cached;
+        }
+        continue;
+      }
+
       // Peek at the first valid run_id before reading the entire file so already-migrated runs skip cheaply.
       const header = readFirstRunRecord(filePath);
 
@@ -303,6 +429,17 @@ export function migrateLegacyRunsDir(
         skippedRuns++;
         if (deleteSourceFiles) {
           filesToDelete.push(filePath);
+          if (cached) cacheDirty = true;
+        } else {
+          nextCache[file] = { size: stat.size, mtimeMs: stat.mtimeMs, runId };
+          if (
+            !cached ||
+            cached.size !== stat.size ||
+            cached.mtimeMs !== stat.mtimeMs ||
+            cached.runId !== runId
+          ) {
+            cacheDirty = true;
+          }
         }
         continue;
       }
@@ -319,6 +456,7 @@ export function migrateLegacyRunsDir(
         optString(firstRow.project_id) || deriveProjectId(migratedProjectName);
       const migratedStartedAt = String(firstRow.started_at || new Date().toISOString());
 
+      ensureTransaction();
       insertLegacyRun(insertRunStmt, runId, firstRow, migratedProjectId);
 
       existingRunIds.add(runId);
@@ -359,18 +497,41 @@ export function migrateLegacyRunsDir(
 
       if (deleteSourceFiles) {
         filesToDelete.push(filePath);
+        if (cached) cacheDirty = true;
+      } else {
+        nextCache[file] = { size: stat.size, mtimeMs: stat.mtimeMs, runId };
+        cacheDirty = true;
       }
     }
 
+    if (!cacheDirty) {
+      for (const key of Object.keys(previousCache)) {
+        if (!Object.hasOwn(nextCache, key)) {
+          cacheDirty = true;
+          break;
+        }
+      }
+    }
+
+    if (cacheDirty) {
+      ensureTransaction();
+      saveJsonlSkipCache(db, cacheKey, nextCache);
+    }
+
     if (latestMigratedProjectId) {
+      ensureTransaction();
       db.prepare("INSERT OR IGNORE INTO history_meta (key, value) VALUES ('project_id', ?)").run(
         latestMigratedProjectId
       );
     }
 
-    db.exec('COMMIT;');
+    if (inTransaction) {
+      db.exec('COMMIT;');
+    }
   } catch (err) {
-    db.exec('ROLLBACK;');
+    if (inTransaction) {
+      db.exec('ROLLBACK;');
+    }
     throw err;
   }
 

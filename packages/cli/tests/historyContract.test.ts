@@ -207,7 +207,7 @@ afterEach(() => {
 test.describe('Cross-store HistoryFilterOptions contract', () => {
   const filterCases: Array<{
     name: string;
-    filter: string | HistoryFilterOptions | undefined;
+    filter: HistoryFilterOptions | undefined;
     expectedRunNames: string[];
   }> = [
     {
@@ -221,12 +221,12 @@ test.describe('Cross-store HistoryFilterOptions contract', () => {
       ],
     },
     {
-      name: 'legacy string projectId',
-      filter: 'alpha',
+      name: 'object projectId (alpha)',
+      filter: { projectId: 'alpha' },
       expectedRunNames: ['Alpha Local Dev', 'Alpha CI Staging'],
     },
     {
-      name: 'object projectId',
+      name: 'object projectId (beta)',
       filter: { projectId: 'beta' },
       expectedRunNames: ['Beta Local Staging', 'Beta CI Prod'],
     },
@@ -266,8 +266,8 @@ test.describe('Cross-store HistoryFilterOptions contract', () => {
       try {
         await seedSqliteRuns(sqliteStore, tempDir);
 
-        const sqliteData = await sqliteStore.getHistoryData(50, tc.filter);
-        const remoteData = await remoteStore.getHistoryData(50, tc.filter);
+        const sqliteData = await sqliteStore.getHistoryData({ windowSize: 50, filters: tc.filter });
+        const remoteData = await remoteStore.getHistoryData({ windowSize: 50, filters: tc.filter });
 
         const sqliteNames = sqliteData.runs.map((r) => r.run_name).sort();
         const remoteNames = remoteData.runs.map((r) => r.run_name).sort();
@@ -297,8 +297,8 @@ test.describe('Cross-store HistoryFilterOptions contract', () => {
     try {
       await seedSqliteRuns(sqliteStore, tempDir);
 
-      const sqliteData = await sqliteStore.getHistoryData(50);
-      const remoteData = await remoteStore.getHistoryData(50);
+      const sqliteData = await sqliteStore.getHistoryData({ windowSize: 50 });
+      const remoteData = await remoteStore.getHistoryData({ windowSize: 50 });
 
       expect(sqliteData.runs.map((r) => r.run_name).sort()).toEqual(
         FIXTURE_RUNS.map((r) => r.runName).sort()

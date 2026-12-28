@@ -1,10 +1,4 @@
-import type {
-  HistoryAnalyticsLimits,
-  HistoryAnalyticsSection,
-  HistoryData,
-  HistoryFilterOptions,
-  RemoteProjectSummary,
-} from '@zen-reports/zen-core';
+import type { HistoryData, HistoryQueryOptions, RemoteProjectSummary } from '@zen-reports/zen-core';
 import type { WriteRunHistoryOptions } from '../runHistoryWriter.js';
 
 /**
@@ -38,7 +32,7 @@ export interface HistoryStore {
    * Queries aggregated historical metrics for HTML report embedding or CLI display.
    *
    * Note on `projectId` scoping: `RemoteHistoryStore` falls back to its configured `projectId`
-   * (from options or `ZEN_PROJECT_ID`) when `projectIdOrFilters` omits `projectId`, because remote
+   * (from options or `ZEN_PROJECT_ID`) when `options.filters` omits `projectId`, because remote
    * servers are multi-project. `SqliteHistoryStore` remains unscoped by default unless an explicit
    * `projectId` is passed, because local `history.db` is typically single-project.
    *
@@ -46,18 +40,10 @@ export interface HistoryStore {
    * project-scope errors or fallback errors) or `RemoteNetworkError` on timeout, unreachable host,
    * malformed JSON, or invalid response shape.
    *
-   * @param windowSize - Maximum number of recent runs to include in the trend window.
-   * @param projectIdOrFilters - Optional project ID string or filter options scoping the query.
-   * @param limits - Optional per-section row caps. Honored by `SqliteHistoryStore`; ignored by `RemoteHistoryStore` (remote servers may apply their own caps).
-   * @param sections - Optional subset of analytics sections to compute. Honored by `SqliteHistoryStore`; ignored by `RemoteHistoryStore` (which returns the full server payload).
+   * @param options - Query options controlling window size, filters, per-section limits, and sections.
    * @returns Formatted historical dataset containing runs, flaky tests, regressions, and slowest tests.
    */
-  getHistoryData(
-    windowSize?: number,
-    projectIdOrFilters?: string | HistoryFilterOptions,
-    limits?: HistoryAnalyticsLimits,
-    sections?: readonly HistoryAnalyticsSection[]
-  ): Promise<HistoryData>;
+  getHistoryData(options?: HistoryQueryOptions): Promise<HistoryData>;
 
   /**
    * Lists projects that have recorded runs, newest activity first.

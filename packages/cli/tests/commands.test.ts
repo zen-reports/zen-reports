@@ -1436,17 +1436,23 @@ test.describe('Local SQLite --project Scoping', () => {
       });
       const unbounded = Number.MAX_SAFE_INTEGER;
       // Scope runs and files to a single project in SQLite mode.
-      const alphaData = await store.getHistoryData(unbounded, { projectId: 'alpha-id' });
+      const alphaData = await store.getHistoryData({
+        windowSize: unbounded,
+        filters: { projectId: 'alpha-id' },
+      });
       expect(alphaData.runs).toHaveLength(1);
       expect(alphaData.runs[0].run_name).toBe('Alpha Run');
 
-      const betaData = await store.getHistoryData(unbounded, { projectId: 'beta-id' });
+      const betaData = await store.getHistoryData({
+        windowSize: unbounded,
+        filters: { projectId: 'beta-id' },
+      });
       const betaFiles = betaData.files ?? [];
       expect(betaFiles).toHaveLength(1);
       expect(betaFiles[0].file).toBe('beta.spec.ts');
 
       // An unscoped query sees runs from both projects.
-      const allData = await store.getHistoryData(unbounded);
+      const allData = await store.getHistoryData({ windowSize: unbounded });
       expect(allData.runs).toHaveLength(2);
 
       await store.close();
@@ -1678,7 +1684,7 @@ test.describe('Local SQLite Legacy Migration', () => {
 
       // The valid run was migrated into SQLite and is queryable.
       const unbounded = Number.MAX_SAFE_INTEGER;
-      const data = await store.getHistoryData(unbounded);
+      const data = await store.getHistoryData({ windowSize: unbounded });
       expect(data.runs.some((run) => run.run_name === 'Legacy JSONL Run')).toBe(true);
 
       // Auto-migrate never deletes the legacy source files.

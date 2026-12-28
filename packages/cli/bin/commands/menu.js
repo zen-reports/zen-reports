@@ -184,15 +184,13 @@ async function checkRemoteServerAvailability(rawServerUrl) {
 }
 
 /**
- * Handles the interactive History submenu.
+ * Checks whether local SQLite history or legacy JSONL run files exist on disk.
  *
  * @param {string} cwd - Working directory.
- * @returns {Promise<void>}
+ * @param {string} historyDir - Report output directory name.
+ * @returns {{ hasDb: boolean, hasLegacyJsonl: boolean, hasLocal: boolean }} Local history presence flags.
  */
-async function interactiveHistoryMenu(cwd) {
-  const historyDir = getReportOutputDir();
-  const remoteConfig = resolveRemoteHistoryConfig(cwd, historyDir);
-  const hasRemote = Boolean(remoteConfig);
+export function detectLocalHistory(cwd, historyDir) {
   const hasDb = existsSync(resolve(cwd, historyDir, 'history.db'));
   let hasLegacyJsonl = false;
   if (!hasDb) {
@@ -204,7 +202,58 @@ async function interactiveHistoryMenu(cwd) {
       /* runs dir missing */
     }
   }
-  const hasLocal = hasDb || hasLegacyJsonl;
+  return { hasDb, hasLegacyJsonl, hasLocal: hasDb || hasLegacyJsonl };
+}
+
+/**
+ * Ensures `history.db` exists before running a non-auto-migrating local action.
+ * When only legacy JSONL run files are present, prompts the user to migrate them
+ * to SQLite first while keeping the underlying CLI subcommands `autoMigrate: false`.
+ *
+ * @param {string} cwd - Working directory.
+ * @param {string} historyDir - Report output directory name.
+ * @param {string} actionLabel - Human-readable label for the requested action.
+ * @returns {Promise<boolean>} True when the action may proceed, false when cancelled or declined.
+ */
+export async function ensureLocalDbOrPromptMigrate(cwd, historyDir, actionLabel) {
+  const { hasDb, hasLegacyJsonl } = detectLocalHistory(cwd, historyDir);
+  if (hasDb || !hasLegacyJsonl) {
+    return true;
+  }
+
+  const shouldMigrate = await clack.confirm({
+    message: `Legacy JSONL runs found, but "${historyDir}/history.db" does not exist yet. Migrate to SQLite before running ${actionLabel}? ${pc.dim('(Esc to go back)')}`,
+    initialValue: true,
+  });
+  if (clack.isCancel(shouldMigrate) || !shouldMigrate) {
+    clack.log.info(
+      `Skipped ${actionLabel}. Run "Migrate JSONL" first to create ${historyDir}/history.db.`
+    );
+    return false;
+  }
+
+  const cleanChoice = await clack.confirm({
+    message: `Delete source JSONL files after successful migration? ${pc.dim('(Esc to go back)')}`,
+    initialValue: false,
+  });
+  if (clack.isCancel(cleanChoice)) {
+    return false;
+  }
+
+  await handleHistory(cleanChoice ? ['migrate', '--clean'] : ['migrate'], cwd);
+  return detectLocalHistory(cwd, historyDir).hasDb;
+}
+
+/**
+ * Handles the interactive History submenu.
+ *
+ * @param {string} cwd - Working directory.
+ * @returns {Promise<void>}
+ */
+async function interactiveHistoryMenu(cwd) {
+  const historyDir = getReportOutputDir();
+  const remoteConfig = resolveRemoteHistoryConfig(cwd, historyDir);
+  const hasRemote = Boolean(remoteConfig);
   // The configured history mode drives the default source: remote mode with
   // resolvable credentials opens the menu on Remote; otherwise Local.
   let useLocal = !hasRemote;
@@ -232,6 +281,11 @@ async function interactiveHistoryMenu(cwd) {
   };
 
   while (true) {
+    // Re-check local history availability each turn so migrations or cleanup reflect immediately.
+    const { hasLocal } = detectLocalHistory(cwd, historyDir);
+    if (useLocal && !hasLocal && hasRemote) {
+      useLocal = false;
+    }
     const sourceLabel = useLocal ? 'Local' : 'Remote';
     // Show the active remote project scope in the menu header once known.
     let scopeNote = '';
@@ -344,6 +398,7 @@ async function interactiveHistoryMenu(cwd) {
         if (remoteArgs === null) continue;
         await handleHistory(['runs', '--interactive', ...remoteArgs], cwd);
       } else if (action === 'upload') {
+        if (!(await ensureLocalDbOrPromptMigrate(cwd, historyDir, 'Upload'))) continue;
         await handleHistory(['upload'], cwd);
       } else if (action === 'check-server') {
         await checkRemoteServerAvailability(remoteConfig.serverUrl);
@@ -405,6 +460,9 @@ async function interactiveHistoryMenu(cwd) {
         // Keep the trend metric positional first so extractPositionalArgs picks it up.
         await handleHistory(['trends', trendType, '--interactive', ...remoteArgs], cwd);
       } else if (action === 'report') {
+        if (useLocal && !(await ensureLocalDbOrPromptMigrate(cwd, historyDir, 'Generate Report'))) {
+          continue;
+        }
         const remoteArgs = await remoteQueryArgs();
         if (remoteArgs === null) continue;
         const reportArgs = ['report', ...remoteArgs];
@@ -417,8 +475,10 @@ async function interactiveHistoryMenu(cwd) {
         await handleHistory(reportArgs, cwd);
         s.stop('History report generated successfully.');
       } else if (action === 'clean') {
+        if (!(await ensureLocalDbOrPromptMigrate(cwd, historyDir, 'Clean History'))) continue;
         await interactiveCleanMenu(cwd);
       } else if (action === 'vacuum') {
+        if (!(await ensureLocalDbOrPromptMigrate(cwd, historyDir, 'Vacuum Database'))) continue;
         const s = clack.spinner();
         s.start('Optimizing and repacking history.db (VACUUM)...');
         await handleHistory(['vacuum'], cwd);

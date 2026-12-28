@@ -54,8 +54,8 @@ Zen Reports performs automatic migrations silently in the background when initia
 1. When a reporter (Playwright or Vitest) completes a test run, its history writer initializes `SqliteHistoryStore`.
 2. It checks if a legacy `runs/` directory exists immediately adjacent to `history.db` (e.g., `<outputDir>/runs`).
 3. If `.jsonl` files are found:
-   - Existing run IDs in `history_runs` are retrieved to avoid duplicate insertions.
-   - Any un-migrated `.jsonl` files are parsed and inserted into `history_runs` and `history_test_cases` inside a single atomic SQLite transaction.
+   - Existing run IDs in `history_runs` are retrieved to avoid duplicate insertions. A per-directory skip cache persisted in `history_meta` (`jsonl_skip_cache:<resolvedRunsDir>`) records `{ size, mtimeMs, runId }` for already-imported files so unchanged files skip header reads on subsequent runs; entries are invalidated when file `size`/`mtimeMs` changes, when the cached `run_id` is no longer present in `history_runs`, when files are removed from disk, or when `--clean` deletes source files.
+   - Any un-migrated `.jsonl` files are parsed and inserted into `history_runs` and `history_test_cases` inside a single atomic SQLite transaction (opened lazily so warm cache-hit startups perform no write transaction).
    - Upon completion, Zen Reports displays an informational console notice:
 
      ```text
@@ -174,8 +174,9 @@ If you prefer terminal-driven menus, you can execute the migration interactively
      ← Back
    ```
 
-   _(A **Switch Source** entry is shown at the top when both a remote history configuration and a local `history.db` exist.)_
+   _(A **Switch Source** entry is shown at the top when both a remote history configuration and local history — `history.db` or legacy `runs/*.jsonl` — exist.)_
    _(A **Check Server Availability** entry is shown when a remote history configuration exists.)_
+   _(When only legacy `runs/*.jsonl` files exist without `history.db`, selecting **Generate Report** (in Local mode), **Upload**, **Clean History**, or **Vacuum Database** prompts to run migration first while keeping the underlying CLI subcommands `autoMigrate: false`.)_
 
 4. Confirm whether you want to delete source `.jsonl` files when prompted:
 

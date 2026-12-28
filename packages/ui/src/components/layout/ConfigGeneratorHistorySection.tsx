@@ -137,7 +137,10 @@ export function ConfigGeneratorHistorySection({
           {/* Project ID and Run ID */}
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-text-ink dark:text-text-on-primary">
+              <label
+                htmlFor="cfg-remote-project-id"
+                className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-text-ink dark:text-text-on-primary"
+              >
                 <span>Project ID</span>
                 <InfoTooltip
                   text="Must match your API key's project scope — the server rejects ingestion with 403 when they differ. Leave blank to fall back to process.env.ZEN_PROJECT_ID."
@@ -145,6 +148,7 @@ export function ConfigGeneratorHistorySection({
                 />
               </label>
               <input
+                id="cfg-remote-project-id"
                 type="text"
                 value={projectId}
                 onChange={(e) => setProjectId(e.target.value)}
@@ -205,7 +209,8 @@ export function ConfigGeneratorHistorySection({
                   uploadTimeoutMs !== initialConfig.uploadTimeoutMs ||
                   maxAttachmentSizeMib !== initialConfig.maxAttachmentSizeMib ||
                   fallbackToLocal !== initialConfig.fallbackToLocal
-                : dbFilename !== initialConfig.dbFilename ||
+                : projectId !== initialConfig.projectId ||
+                  dbFilename !== initialConfig.dbFilename ||
                   windowSize !== initialConfig.windowSize ||
                   maxRuns !== initialConfig.maxRuns) && <ModifiedDot />}
             </span>
@@ -312,61 +317,83 @@ export function ConfigGeneratorHistorySection({
                   </div>
                 </>
               ) : (
-                <div className="grid grid-cols-3 gap-2">
+                <>
                   <div>
-                    <label className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-text-ink dark:text-text-on-primary">
-                      <span>Database File</span>
-                      {dbFilename === 'history.db' && (
-                        <span className="text-[10px] font-normal text-text-muted">
-                          (Using default)
-                        </span>
-                      )}
+                    <label
+                      htmlFor="cfg-local-project-id"
+                      className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-text-ink dark:text-text-on-primary"
+                    >
+                      <span>Project ID (Optional)</span>
+                      <InfoTooltip
+                        text="Groups local history runs and scopes queries to one project. Recommended so renaming the repository or package does not split your history."
+                        position="top"
+                      />
                     </label>
                     <input
+                      id="cfg-local-project-id"
                       type="text"
-                      value={dbFilename}
-                      onChange={(e) => setDbFilename(e.target.value)}
-                      placeholder="history.db"
+                      value={projectId}
+                      onChange={(e) => setProjectId(e.target.value)}
+                      placeholder="frontend-e2e"
                       className="w-full rounded-md border border-border-default bg-canvas px-2 py-1 text-xs text-text-ink focus:border-accent-blue focus:outline-hidden dark:text-text-on-primary"
                     />
                   </div>
-                  <div>
-                    <label className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-text-ink dark:text-text-on-primary">
-                      <span>Report Runs</span>
-                      {windowSize === '50' && (
-                        <span className="text-[10px] font-normal text-text-muted">
-                          (Using default)
-                        </span>
-                      )}
-                    </label>
-                    <input
-                      type="number"
-                      min="1"
-                      value={windowSize}
-                      onChange={(e) => setWindowSize(e.target.value)}
-                      placeholder="50"
-                      className="w-full rounded-md border border-border-default bg-canvas px-2 py-1 text-xs text-text-ink focus:border-accent-blue focus:outline-hidden dark:text-text-on-primary"
-                    />
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    <div>
+                      <label className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-text-ink dark:text-text-on-primary">
+                        <span>Database File</span>
+                        {dbFilename === 'history.db' && (
+                          <span className="text-[10px] font-normal text-text-muted">
+                            (Using default)
+                          </span>
+                        )}
+                      </label>
+                      <input
+                        type="text"
+                        value={dbFilename}
+                        onChange={(e) => setDbFilename(e.target.value)}
+                        placeholder="history.db"
+                        className="w-full rounded-md border border-border-default bg-canvas px-2 py-1 text-xs text-text-ink focus:border-accent-blue focus:outline-hidden dark:text-text-on-primary"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-text-ink dark:text-text-on-primary">
+                        <span>Report Runs</span>
+                        {windowSize === '50' && (
+                          <span className="text-[10px] font-normal text-text-muted">
+                            (Using default)
+                          </span>
+                        )}
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        value={windowSize}
+                        onChange={(e) => setWindowSize(e.target.value)}
+                        placeholder="50"
+                        className="w-full rounded-md border border-border-default bg-canvas px-2 py-1 text-xs text-text-ink focus:border-accent-blue focus:outline-hidden dark:text-text-on-primary"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-text-ink dark:text-text-on-primary">
+                        <span>Retention Limit</span>
+                        {maxRuns === '1000' && (
+                          <span className="text-[10px] font-normal text-text-muted">
+                            (Using default)
+                          </span>
+                        )}
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={maxRuns}
+                        onChange={(e) => setMaxRuns(e.target.value)}
+                        placeholder="1000"
+                        className="w-full rounded-md border border-border-default bg-canvas px-2 py-1 text-xs text-text-ink focus:border-accent-blue focus:outline-hidden dark:text-text-on-primary"
+                      />
+                    </div>
                   </div>
-                  <div>
-                    <label className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-text-ink dark:text-text-on-primary">
-                      <span>Retention Limit</span>
-                      {maxRuns === '1000' && (
-                        <span className="text-[10px] font-normal text-text-muted">
-                          (Using default)
-                        </span>
-                      )}
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      value={maxRuns}
-                      onChange={(e) => setMaxRuns(e.target.value)}
-                      placeholder="1000"
-                      className="w-full rounded-md border border-border-default bg-canvas px-2 py-1 text-xs text-text-ink focus:border-accent-blue focus:outline-hidden dark:text-text-on-primary"
-                    />
-                  </div>
-                </div>
+                </>
               )}
             </div>
           )}

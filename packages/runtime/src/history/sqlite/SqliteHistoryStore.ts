@@ -1,10 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import type {
-  HistoryAnalyticsLimits,
-  HistoryAnalyticsSection,
   HistoryData,
-  HistoryFilterOptions,
+  HistoryQueryOptions,
   RemoteProjectSummary,
   ReportData,
 } from '@zen-reports/zen-core';
@@ -185,23 +183,16 @@ export class SqliteHistoryStore implements HistoryStore {
    * Generates aggregated historical data from the SQLite database.
    *
    * Unlike `RemoteHistoryStore`, this store does not fall back to a configured default `projectId`
-   * when `projectIdOrFilters` omits it; local queries remain unscoped unless an explicit
+   * when `options.filters` omits it; local queries remain unscoped unless an explicit
    * `projectId` is provided.
    *
-   * @param windowSize - Maximum number of recent runs in the shared window.
-   * @param projectIdOrFilters - Optional project ID string or filter options scoping every section.
-   * @param limits - Optional per-section row caps; omitted sections fall back to the dashboard defaults.
-   * @param sections - Optional subset of analytics sections to compute; omitted sections return empty arrays.
+   * @param options - Query options controlling window size, filters, per-section limits, and sections.
    * @returns Aggregated history dataset.
    */
-  async getHistoryData(
-    windowSize = this.windowSize,
-    projectIdOrFilters?: string | HistoryFilterOptions,
-    limits?: HistoryAnalyticsLimits,
-    sections?: readonly HistoryAnalyticsSection[]
-  ): Promise<HistoryData> {
+  async getHistoryData(options: HistoryQueryOptions = {}): Promise<HistoryData> {
     const db = await this.readyDb();
-    return queryHistoryData(db, windowSize, projectIdOrFilters, limits, sections);
+    const windowSize = options.windowSize ?? this.windowSize;
+    return queryHistoryData(db, windowSize, options.filters, options.limits, options.sections);
   }
 
   /**

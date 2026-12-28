@@ -216,4 +216,79 @@ describe('ConfigGeneratorModal', () => {
     );
     expect(screen.getByRole('button', { name: /Advanced History Settings/i })).toBeInTheDocument();
   });
+
+  it('seeds and emits local history.projectId and escapes special characters', async () => {
+    Object.assign(navigator, {
+      clipboard: { writeText: vi.fn(() => Promise.resolve()) },
+    });
+
+    render(
+      <ConfigGeneratorModal
+        isOpen
+        onClose={() => {}}
+        runner="playwright"
+        activeConfig={{
+          outputDir: './zen-report',
+          projectName: 'My App',
+          history: { mode: 'local', projectId: "team's-app" },
+        }}
+      />
+    );
+
+    expect(screen.getByRole('button', { name: 'History recording mode' })).toHaveTextContent(
+      'Local SQLite (customizable)'
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Advanced History Settings/i }));
+    const projectInput = screen.getByLabelText(/Project ID \(Optional\)/i);
+    expect(projectInput).toHaveValue("team's-app");
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Copy/i }));
+    });
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
+      expect.stringContaining("projectId: 'team\\'s-app'")
+    );
+
+    fireEvent.change(projectInput, { target: { value: 'renamed-app' } });
+    expect(screen.getByText(/1 setting modified/i)).toBeInTheDocument();
+  });
+
+  it('adds local history.projectId from default mode and escapes dbFilename', async () => {
+    Object.assign(navigator, {
+      clipboard: { writeText: vi.fn(() => Promise.resolve()) },
+    });
+
+    render(
+      <ConfigGeneratorModal
+        isOpen
+        onClose={() => {}}
+        runner="playwright"
+        activeConfig={{
+          outputDir: './zen-report',
+          projectName: 'My App',
+        }}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'History recording mode' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Local SQLite (customizable)' }));
+    fireEvent.click(screen.getByRole('button', { name: /Advanced History Settings/i }));
+
+    fireEvent.change(screen.getByLabelText(/Project ID \(Optional\)/i), {
+      target: { value: 'fresh-proj' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('history.db'), {
+      target: { value: "team's.db" },
+    });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Copy/i }));
+    });
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
+      expect.stringContaining("projectId: 'fresh-proj'")
+    );
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
+      expect.stringContaining("dbFilename: 'team\\'s.db'")
+    );
+  });
 });

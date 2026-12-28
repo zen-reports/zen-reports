@@ -97,10 +97,13 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
       try {
         const { projectId, windowSize, executionEnvironment, testEnvironment } =
           parseHistoryQueryOptions(subArgs);
-        const historyData = await remoteStore.getHistoryData(windowSize, {
-          projectId,
-          executionEnvironment,
-          testEnvironment,
+        const historyData = await remoteStore.getHistoryData({
+          windowSize,
+          filters: {
+            projectId,
+            executionEnvironment,
+            testEnvironment,
+          },
         });
         syncHistoryArtifacts(historyData, historyDir, cwd);
         return;
@@ -133,10 +136,13 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
     try {
       const { projectId, windowSize, executionEnvironment, testEnvironment } =
         parseHistoryQueryOptions(subArgs);
-      const historyData = await store.getHistoryData(windowSize, {
-        projectId,
-        executionEnvironment,
-        testEnvironment,
+      const historyData = await store.getHistoryData({
+        windowSize,
+        filters: {
+          projectId,
+          executionEnvironment,
+          testEnvironment,
+        },
       });
       syncHistoryArtifacts(historyData, historyDir, cwd);
       return;
@@ -758,10 +764,13 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
       try {
         const { projectId, windowSize, executionEnvironment, testEnvironment } =
           parseHistoryQueryOptions(subArgs);
-        const history = await remoteStore.getHistoryData(windowSize, {
-          projectId,
-          executionEnvironment,
-          testEnvironment,
+        const history = await remoteStore.getHistoryData({
+          windowSize,
+          filters: {
+            projectId,
+            executionEnvironment,
+            testEnvironment,
+          },
         });
         const runsTable = buildRunsTable(history.runs || []);
         await handleDataset(runsTable, 'No historic test runs found.', 'runs', {
@@ -1064,15 +1073,15 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
     // shows every flaky/slow row instead of the dashboard's 100/20-row defaults.
     const analyticsWindow = windowSize ?? UNBOUNDED_WINDOW;
     const slowLimit = sub === 'slow' ? resolveSlowLimit(subArgs) : undefined;
-    const historyData = await store.getHistoryData(
-      analyticsWindow,
-      scopeFilters,
-      {
+    const historyData = await store.getHistoryData({
+      windowSize: analyticsWindow,
+      filters: scopeFilters,
+      limits: {
         flaky: UNBOUNDED_WINDOW,
         slowest: slowLimit,
       },
-      SECTION_FOR_SUB[sub]
-    );
+      sections: SECTION_FOR_SUB[sub],
+    });
 
     switch (sub) {
       case 'runs': {

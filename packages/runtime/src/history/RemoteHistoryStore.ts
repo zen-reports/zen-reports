@@ -23,6 +23,7 @@ import type {
   FailedAttempt,
   HistoryData,
   HistoryFilterOptions,
+  HistoryQueryOptions,
   ReportData,
   RemoteHistoryConfig,
   RemoteProjectSummary,
@@ -1134,24 +1135,21 @@ export class RemoteHistoryStore implements HistoryStore {
    * and/or execution/test environment.
    *
    * Falls back to this store's configured `projectId` (from options or `ZEN_PROJECT_ID`) when
-   * `projectIdOrFilters` omits `projectId`.
+   * `options.filters` omits `projectId`.
    *
    * Shares a single `timeoutMs` deadline across the primary `/api/v1/history` request and the
    * legacy `/api/v1/runs` fallback. A timeout or network error on `/api/v1/history` aborts
    * immediately without attempting the fallback.
    *
-   * Optional `HistoryStore` `limits` and `sections` arguments are not accepted or forwarded here;
-   * the remote server returns its full `/api/v1/history` payload subject to server-side caps.
+   * Optional `limits` and `sections` fields are ignored here; the remote server returns its full
+   * `/api/v1/history` payload subject to server-side caps.
    *
-   * @param windowSize - Maximum number of runs to fetch (default: 50).
-   * @param projectIdOrFilters - Optional project ID string or filter options; projectId defaults to the store's configured projectId.
+   * @param options - Query options (uses `windowSize` default `50` and `filters`; ignores `limits` and `sections`).
    * @returns Historical run dataset.
    */
-  async getHistoryData(
-    windowSize = 50,
-    projectIdOrFilters?: string | HistoryFilterOptions
-  ): Promise<HistoryData> {
-    const filters = normalizeHistoryFilters(projectIdOrFilters);
+  async getHistoryData(options: HistoryQueryOptions = {}): Promise<HistoryData> {
+    const windowSize = options.windowSize ?? 50;
+    const filters = options.filters ?? {};
     const historyParams = this.buildHistoryQueryParams(windowSize, filters);
     const deadline = Date.now() + this.timeoutMs;
 

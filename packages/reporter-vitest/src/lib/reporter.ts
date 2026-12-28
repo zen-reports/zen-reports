@@ -727,7 +727,11 @@ export class ZenVitestReporter {
           if (fs.existsSync(dbPath)) {
             const store = new SqliteHistoryStore({ dbPath });
             try {
-              historyPayload = await store.getHistoryData(localHistoryOpts?.windowSize);
+              historyPayload = await store.getHistoryData(
+                localHistoryOpts?.windowSize !== undefined
+                  ? { windowSize: localHistoryOpts.windowSize }
+                  : undefined
+              );
             } finally {
               await store.close();
             }

@@ -363,7 +363,7 @@ async function fetchLatestRemoteReportData(cwd, outputDir) {
   const { RemoteHistoryStore } = await import('../../dist/index.js');
   const remoteStore = new RemoteHistoryStore({ ...remoteConfig, outputDir });
   try {
-    const history = await remoteStore.getHistoryData(1);
+    const history = await remoteStore.getHistoryData({ windowSize: 1 });
     const runs = history.runs || [];
     if (runs.length === 0) {
       throw new Error('No remote runs found for the configured project and API key.');

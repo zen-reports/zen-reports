@@ -383,7 +383,7 @@ test.describe('RemoteHistoryStore Client', () => {
     expect(savedRunId).toBeTruthy();
 
     // 3. Query history data
-    const historyData = await store.getHistoryData(10);
+    const historyData = await store.getHistoryData({ windowSize: 10 });
     expect(historyData.runs.length).toBeGreaterThan(0);
     const foundRun = historyData.runs.find((r) => r.run_id === savedRunId);
     expect(foundRun).toBeTruthy();
@@ -628,12 +628,12 @@ test.describe('RemoteHistoryStore projectId scoping', () => {
       ]);
 
       // First query hits /api/v1/history?projectId=proj-alpha
-      const historyA = await storeA.getHistoryData(10);
+      const historyA = await storeA.getHistoryData({ windowSize: 10 });
       expect(historyA.runs.map((r) => r.run_name)).toEqual(['Alpha Run']);
       expect(capturedHistoryQueries[0]).toBe('proj-alpha');
 
       // Second query triggers 404 fallback to /api/v1/runs?projectId=proj-beta
-      const historyB = await storeB.getHistoryData(10);
+      const historyB = await storeB.getHistoryData({ windowSize: 10 });
       expect(historyB.runs.map((r) => r.run_name)).toEqual(['Beta Run']);
       expect(capturedRunsQueries[0]).toBe('proj-beta');
     } finally {
@@ -672,8 +672,8 @@ test.describe('RemoteHistoryStore projectId scoping', () => {
         projectId: 'proj-b',
       });
 
-      await expect(store.getHistoryData(10)).rejects.toThrow(RemoteHistoryError);
-      await expect(store.getHistoryData(10)).rejects.toThrow(/proj-a/);
+      await expect(store.getHistoryData({ windowSize: 10 })).rejects.toThrow(RemoteHistoryError);
+      await expect(store.getHistoryData({ windowSize: 10 })).rejects.toThrow(/proj-a/);
       await expect(store.getRunReport('other-run')).rejects.toThrow(/another project/);
 
       const missingProjectStore = new RemoteHistoryStore({
@@ -750,7 +750,7 @@ test.describe('RemoteHistoryStore fetch and parse error handling', () => {
       serverUrl: 'https://user:secret@unreachable.example.test',
     });
 
-    const err = await store.getHistoryData(10).catch((e: unknown) => e);
+    const err = await store.getHistoryData({ windowSize: 10 }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(RemoteNetworkError);
     expect((err as RemoteNetworkError).kind).toBe('unreachable');
     expect((err as Error).message).not.toMatch(/user:secret/);
@@ -781,7 +781,7 @@ test.describe('RemoteHistoryStore fetch and parse error handling', () => {
       timeoutMs: 25,
     });
 
-    await expect(store.getHistoryData(10)).rejects.toMatchObject({
+    await expect(store.getHistoryData({ windowSize: 10 })).rejects.toMatchObject({
       name: 'RemoteNetworkError',
       kind: 'timeout',
     });
@@ -800,7 +800,7 @@ test.describe('RemoteHistoryStore fetch and parse error handling', () => {
       serverUrl: 'https://proxy.example.test',
     });
 
-    await expect(store.getHistoryData(10)).rejects.toMatchObject({
+    await expect(store.getHistoryData({ windowSize: 10 })).rejects.toMatchObject({
       name: 'RemoteNetworkError',
       kind: 'invalid-json',
     });
@@ -821,7 +821,7 @@ test.describe('RemoteHistoryStore fetch and parse error handling', () => {
       serverUrl: 'https://legacy.example.test',
     });
 
-    await expect(store.getHistoryData(10)).rejects.toMatchObject({
+    await expect(store.getHistoryData({ windowSize: 10 })).rejects.toMatchObject({
       name: 'RemoteNetworkError',
       kind: 'invalid-response',
     });
@@ -841,7 +841,7 @@ test.describe('RemoteHistoryStore fetch and parse error handling', () => {
       timeoutMs: 25,
     });
 
-    const err = await store.getHistoryData(10).catch((e: unknown) => e);
+    const err = await store.getHistoryData({ windowSize: 10 }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(RemoteNetworkError);
     expect((err as RemoteNetworkError).kind).toBe('timeout');
     expect((err as Error).message).toMatch(/timed out before starting/);
@@ -895,7 +895,7 @@ test.describe('RemoteHistoryStore fetch and parse error handling', () => {
       serverUrl: 'https://legacy.example.test',
     });
 
-    const history = await store.getHistoryData(10);
+    const history = await store.getHistoryData({ windowSize: 10 });
     expect(history.runs).toEqual([]);
   });
 
@@ -928,15 +928,15 @@ test.describe('RemoteHistoryStore fetch and parse error handling', () => {
         )
       );
 
-    await expect(store.getHistoryData(10)).rejects.toMatchObject({
+    await expect(store.getHistoryData({ windowSize: 10 })).rejects.toMatchObject({
       name: 'RemoteNetworkError',
       kind: 'invalid-response',
     });
-    await expect(store.getHistoryData(10)).rejects.toMatchObject({
+    await expect(store.getHistoryData({ windowSize: 10 })).rejects.toMatchObject({
       name: 'RemoteNetworkError',
       kind: 'invalid-response',
     });
-    await expect(store.getHistoryData(10)).rejects.toMatchObject({
+    await expect(store.getHistoryData({ windowSize: 10 })).rejects.toMatchObject({
       name: 'RemoteNetworkError',
       kind: 'invalid-response',
     });
@@ -984,7 +984,7 @@ test.describe('RemoteHistoryStore fetch and parse error handling', () => {
       serverUrl: 'https://legacy.example.test',
     });
 
-    const history = await store.getHistoryData(10);
+    const history = await store.getHistoryData({ windowSize: 10 });
     expect(history.runs.map((r) => r.run_id)).toEqual(['run-invalid', 'run-valid']);
     expect(history.runs[0]?.started_at).toBe('1970-01-01T00:00:00.000Z');
     expect(Number.isNaN(new Date(history.runs[0]!.started_at).getTime())).toBe(false);

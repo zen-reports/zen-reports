@@ -165,7 +165,7 @@ export async function handleShow(cwd = process.cwd()) {
       }
       historyNote = `History: remote (${remoteConfig.serverUrl})`;
       remoteHistoryPromise = historyStore
-        .getHistoryData(initialProjectId ? { projectId: initialProjectId } : undefined)
+        .getHistoryData(initialProjectId ? { filters: { projectId: initialProjectId } } : undefined)
         .then((remoteHistory) => {
           remoteHistoryError = null;
           writeFileSync(join(reportDir, 'history.json'), JSON.stringify(remoteHistory, null, 2));
@@ -276,7 +276,7 @@ export async function handleShow(cwd = process.cwd()) {
       if (pathname === '/api/runs' && req.method === 'GET') {
         try {
           const { windowSize, filters } = parseHistoryQueryFilters(urlObj.searchParams);
-          const history = await historyStore.getHistoryData(windowSize, filters);
+          const history = await historyStore.getHistoryData({ windowSize, filters });
           res.writeHead(200);
           // Returns the full filtered HistoryData (runs, trends, slowest, regressions).
           // `runs` remains a top-level field, so callers reading `.runs` are unaffected.

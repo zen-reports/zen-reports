@@ -739,7 +739,7 @@ test.describe('SqliteHistoryStore Tests', () => {
     });
 
     // Sanity check: unscoped analytics mix both projects.
-    const unscoped = await store.getHistoryData(10);
+    const unscoped = await store.getHistoryData({ windowSize: 10 });
     expect(unscoped.flaky.map((row) => row.title)).toEqual(
       expect.arrayContaining(['flaky-a', 'flaky-b'])
     );
@@ -747,7 +747,7 @@ test.describe('SqliteHistoryStore Tests', () => {
     expect(unscoped.slowest.map((row) => row.title)).toContain('slow-b');
 
     // Every section is scoped to proj-a, matching the remote history endpoint.
-    const scoped = await store.getHistoryData(10, { projectId: 'proj-a' });
+    const scoped = await store.getHistoryData({ windowSize: 10, filters: { projectId: 'proj-a' } });
     expect(scoped.runs.map((run) => run.run_name)).toEqual(['A run 1', 'A run 2']);
     expect(scoped.flaky.map((row) => row.title)).toContain('flaky-a');
     expect(scoped.flaky.map((row) => row.title)).not.toContain('flaky-b');
@@ -945,7 +945,7 @@ test.describe('SqliteHistoryStore getProjects', () => {
     await store.close();
   });
 
-  test('queryHistoryData supports section selection and excludes skipped tests from slowest avg', async () => {
+  test('queryHistoryData supports section selection and excludes skipped tests from slowest metrics', async () => {
     const tmpDir = makeTempDir('sqlite-sections-');
     const dbPath = path.join(tmpDir, 'history.db');
     const store = new SqliteHistoryStore({ dbPath, autoMigrate: false });
@@ -1017,7 +1017,7 @@ test.describe('SqliteHistoryStore getProjects', () => {
       ],
     });
 
-    const slowOnly = await store.getHistoryData(50, undefined, undefined, ['slowest']);
+    const slowOnly = await store.getHistoryData({ windowSize: 50, sections: ['slowest'] });
     expect(slowOnly.runs).toEqual([]);
     expect(slowOnly.flaky).toEqual([]);
     expect(slowOnly.regressions).toEqual([]);
@@ -1027,8 +1027,12 @@ test.describe('SqliteHistoryStore getProjects', () => {
     expect(slowOnly.slowest).toHaveLength(1);
     expect(slowOnly.slowest[0].title).toBe('steady test');
     expect(slowOnly.slowest[0].avg_duration_ms).toBe(1000);
+    expect(slowOnly.slowest[0].max_duration_ms).toBe(1000);
+    expect(slowOnly.slowest[0].last_duration_ms).toBe(1000);
+    expect(slowOnly.slowest[0].runs).toBe(1);
+    expect(slowOnly.slowest[0].last_run_status).toBe('skipped');
 
-    const runsOnly = await store.getHistoryData(50, undefined, undefined, ['runs']);
+    const runsOnly = await store.getHistoryData({ windowSize: 50, sections: ['runs'] });
     expect(runsOnly.runs).toHaveLength(2);
     expect(runsOnly.slowest).toEqual([]);
     expect(runsOnly.runs[0].project_durations).toBeUndefined();
@@ -1125,6 +1129,155 @@ test.describe('SqliteHistoryStore getProjects', () => {
       expect(second.migratedRuns).toBe(0);
       expect(second.skippedRuns).toBe(1);
       expect(warnCalls).toEqual([]);
+    } finally {
+      console.warn = origWarn;
+    }
+
+    await store.close();
+  });
+
+  test('migrateFromRunsDir caches skipped JSONL files in history_meta and invalidates on change or DB deletion', async () => {
+    const tmpDir = makeTempDir('sqlite-migrate-cache-');
+    const dbPath = path.join(tmpDir, 'history.db');
+    const runsDir = path.join(tmpDir, 'runs');
+    fs.mkdirSync(runsDir, { recursive: true });
+
+    const record = JSON.stringify({
+      run_id: 'run-cache-1',
+      run_name: 'Cached Run',
+      project_name: 'Proj',
+      started_at: '2026-11-04T10:00:00.000Z',
+      ended_at: '2026-11-04T10:01:00.000Z',
+      file: 'tests/cache.spec.ts',
+      title: 'cached test',
+      status: 'passed',
+    });
+    const filePath = path.join(runsDir, 'run-cache-1.jsonl');
+    fs.writeFileSync(filePath, `${record}\n`);
+    const fixedTime = new Date('2026-11-04T10:02:00.000Z');
+    fs.utimesSync(filePath, fixedTime, fixedTime);
+
+    const store = new SqliteHistoryStore({ dbPath, autoMigrate: false });
+    await store.init();
+
+    // First pass imports the run and persists its skip-cache entry in history_meta.
+    const first = store.migrateFromRunsDir(runsDir);
+    expect(first.migratedRuns).toBe(1);
+
+    const originalStat = fs.statSync(filePath);
+    const corruptedSameSize = 'x'.repeat(originalStat.size);
+
+    const warnCalls: string[] = [];
+    const origWarn = console.warn;
+    console.warn = (...args: unknown[]) => {
+      warnCalls.push(args.map(String).join(' '));
+    };
+    try {
+      // Overwrite content while preserving exact size and mtime: second pass must hit cache and skip without warning.
+      fs.writeFileSync(filePath, corruptedSameSize);
+      fs.utimesSync(filePath, fixedTime, fixedTime);
+      const second = store.migrateFromRunsDir(runsDir);
+      expect(second.migratedRuns).toBe(0);
+      expect(second.skippedRuns).toBe(1);
+      expect(warnCalls).toEqual([]);
+
+      // Changing file size invalidates the cache entry, so the corrupted content is re-read and warns.
+      fs.appendFileSync(filePath, '\n');
+      const third = store.migrateFromRunsDir(runsDir);
+      expect(third.migratedRuns).toBe(0);
+      expect(third.skippedRuns).toBe(0);
+      expect(warnCalls.length).toBeGreaterThan(0);
+
+      // Restore valid content and delete the run from SQLite: cache must not mask missing DB rows.
+      fs.writeFileSync(filePath, `${record}\n`);
+      await store.cleanHistory({ runId: 'run-cache-1' });
+      const fourth = store.migrateFromRunsDir(runsDir);
+      expect(fourth.migratedRuns).toBe(1);
+      expect(fourth.skippedRuns).toBe(0);
+    } finally {
+      console.warn = origWarn;
+    }
+
+    await store.close();
+  });
+
+  test('migrateFromRunsDir handles mtime-only invalidation, malformed cache, non-files, and cleanup', async () => {
+    const tmpDir = makeTempDir('sqlite-migrate-cache-edge-');
+    const dbPath = path.join(tmpDir, 'history.db');
+    const runsDir = path.join(tmpDir, 'runs');
+    fs.mkdirSync(runsDir, { recursive: true });
+    // Non-file directory ending in .jsonl must be skipped without throwing.
+    fs.mkdirSync(path.join(runsDir, 'subdir.jsonl'));
+
+    const record = JSON.stringify({
+      run_id: 'run-cache-edge-1',
+      run_name: 'Cache Edge Run',
+      project_name: 'Proj',
+      started_at: '2026-11-05T10:00:00.000Z',
+      ended_at: '2026-11-05T10:01:00.000Z',
+      file: 'tests/edge.spec.ts',
+      title: 'edge test',
+      status: 'passed',
+    });
+    const filePath = path.join(runsDir, 'run-cache-edge-1.jsonl');
+    fs.writeFileSync(filePath, `${record}\n`);
+    const t1 = new Date('2026-11-05T10:02:00.000Z');
+    const t2 = new Date('2026-11-05T10:03:00.000Z');
+    fs.utimesSync(filePath, t1, t1);
+
+    const store = new SqliteHistoryStore({ dbPath, autoMigrate: false });
+    await store.init();
+    const { DatabaseSync } = await import('node:sqlite');
+    const cacheKey = `jsonl_skip_cache:${path.resolve(runsDir)}`;
+
+    const warnCalls: string[] = [];
+    const origWarn = console.warn;
+    console.warn = (...args: unknown[]) => {
+      warnCalls.push(args.map(String).join(' '));
+    };
+    try {
+      // Seed malformed cache payload; migration must ignore it and succeed.
+      const inspectDb = new DatabaseSync(dbPath);
+      inspectDb
+        .prepare('INSERT OR REPLACE INTO history_meta (key, value) VALUES (?, ?)')
+        .run(cacheKey, '{not-json');
+      inspectDb.close();
+
+      expect(store.migrateFromRunsDir(runsDir).migratedRuns).toBe(1);
+
+      // Overwrite with same byte size, change mtime only -> cache invalidates and warns.
+      const size = fs.statSync(filePath).size;
+      fs.writeFileSync(filePath, 'z'.repeat(size));
+      fs.utimesSync(filePath, t2, t2);
+      const afterMtimeChange = store.migrateFromRunsDir(runsDir);
+      expect(afterMtimeChange.skippedRuns).toBe(0);
+      expect(warnCalls.length).toBeGreaterThan(0);
+
+      // Restore valid record, re-cache, then migrate with deleteSourceFiles=true to clear cache entry.
+      fs.writeFileSync(filePath, `${record}\n`);
+      fs.utimesSync(filePath, t1, t1);
+      expect(store.migrateFromRunsDir(runsDir).skippedRuns).toBe(1);
+      store.migrateFromRunsDir(runsDir, true);
+
+      const afterCleanDb = new DatabaseSync(dbPath);
+      expect(
+        afterCleanDb.prepare('SELECT value FROM history_meta WHERE key = ?').get(cacheKey)
+      ).toBeUndefined();
+
+      // Seed a stale cache entry for an empty runs dir and confirm early return clears it.
+      fs.rmSync(path.join(runsDir, 'subdir.jsonl'), { recursive: true });
+      afterCleanDb
+        .prepare('INSERT OR REPLACE INTO history_meta (key, value) VALUES (?, ?)')
+        .run(cacheKey, JSON.stringify({ 'gone.jsonl': { size: 1, mtimeMs: 1, runId: 'old' } }));
+      afterCleanDb.close();
+
+      expect(store.migrateFromRunsDir(runsDir).totalFiles).toBe(0);
+
+      const afterEmptyDb = new DatabaseSync(dbPath);
+      expect(
+        afterEmptyDb.prepare('SELECT value FROM history_meta WHERE key = ?').get(cacheKey)
+      ).toBeUndefined();
+      afterEmptyDb.close();
     } finally {
       console.warn = origWarn;
     }
