@@ -196,4 +196,24 @@ describe('ConfigGeneratorModal', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('maps explicit local history config to customizable mode with settings accessible', () => {
+    render(
+      <ConfigGeneratorModal
+        isOpen
+        onClose={() => {}}
+        runner="playwright"
+        activeConfig={{
+          outputDir: './zen-report',
+          projectName: 'My App',
+          history: { mode: 'local', dbFilename: 'custom.db', windowSize: 25, maxRuns: 500 },
+        }}
+      />
+    );
+
+    expect(screen.getByRole('button', { name: 'History recording mode' })).toHaveTextContent(
+      'Local SQLite (customizable)'
+    );
+    expect(screen.getByRole('button', { name: /Advanced History Settings/i })).toBeInTheDocument();
+  });
 });

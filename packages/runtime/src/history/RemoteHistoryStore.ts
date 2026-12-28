@@ -1140,6 +1140,9 @@ export class RemoteHistoryStore implements HistoryStore {
    * legacy `/api/v1/runs` fallback. A timeout or network error on `/api/v1/history` aborts
    * immediately without attempting the fallback.
    *
+   * Optional `HistoryStore` `limits` and `sections` arguments are not accepted or forwarded here;
+   * the remote server returns its full `/api/v1/history` payload subject to server-side caps.
+   *
    * @param windowSize - Maximum number of runs to fetch (default: 50).
    * @param projectIdOrFilters - Optional project ID string or filter options; projectId defaults to the store's configured projectId.
    * @returns Historical run dataset.

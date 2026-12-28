@@ -41,6 +41,18 @@ export {
   syncHistoryArtifacts,
 };
 
+/** Maps each local history CLI subcommand to the SQLite analytics section it requires. */
+const SECTION_FOR_SUB = {
+  runs: ['runs'],
+  flaky: ['flaky'],
+  regressions: ['regressions'],
+  slow: ['slowest'],
+  trend: ['runs'],
+  trends: ['runs'],
+  files: ['files'],
+  tests: ['tests'],
+};
+
 /**
  * Sentinel window size for local analytics when `--window-size` is omitted: SQLite analytics
  * scan the full history instead of the store's 50-run default.
@@ -49,14 +61,15 @@ const UNBOUNDED_WINDOW = Number.MAX_SAFE_INTEGER;
 
 /**
  * Handles all `zr history` subcommands (runs, projects, health, flaky, regressions, slow, trend, files, tests, report, clean).
- * The `runs`, `report`, and `projects` subcommands support `--remote`, which queries the
- * configured remote server (credentials from `--server-url`/`--api-key` flags, env vars, or
- * Zen config) without requiring a local `history.db`; when `--remote` is requested but
- * credentials are missing, a warning is printed and local history is used. Local analytics are
- * served by the SQLite history store (legacy `runs/*.jsonl` directories are auto-migrated on
- * first use). When the remote analytics request fails at the transport level (timeout,
- * unreachable host, or malformed response), a warning is printed and local history is used
- * instead; HTTP project-scope rejections (400/403) are re-thrown.
+ * The `runs`, `report`, `projects`, `flaky`, `regressions`, `slow`, `trends`, `files`, and
+ * `tests` subcommands support `--remote`, which queries the configured remote server
+ * (credentials from `--server-url`/`--api-key` flags, env vars, or Zen config) without requiring
+ * a local `history.db`; when `--remote` is requested but credentials are missing, a warning is
+ * printed and local history is used. Local analytics are served by the SQLite history store
+ * (legacy `runs/*.jsonl` directories are auto-migrated on first use). When the remote analytics
+ * request fails at the transport level (timeout, unreachable host, or malformed response), a
+ * warning is printed and local history is used instead; HTTP project-scope rejections (400/403)
+ * are re-thrown.
  *
  * @param {string[]} subArgs - Command line sub-arguments passed to history.
  * @param {string} [cwd=process.cwd()] - Current working directory.
@@ -1019,9 +1032,10 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
   }
 
   // Unknown subcommands print help instead of running the full analytics scan or tripping
-  // the empty-workspace guard.
+  // the empty-workspace guard, and exit non-zero so removed/invalid commands fail in CI.
   if (sub !== 'runs' && !ANALYTICS_SUBS.includes(sub)) {
     printHelp();
+    process.exitCode = 1;
     return;
   }
 
@@ -1050,10 +1064,15 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
     // shows every flaky/slow row instead of the dashboard's 100/20-row defaults.
     const analyticsWindow = windowSize ?? UNBOUNDED_WINDOW;
     const slowLimit = sub === 'slow' ? resolveSlowLimit(subArgs) : undefined;
-    const historyData = await store.getHistoryData(analyticsWindow, scopeFilters, {
-      flaky: UNBOUNDED_WINDOW,
-      slowest: slowLimit,
-    });
+    const historyData = await store.getHistoryData(
+      analyticsWindow,
+      scopeFilters,
+      {
+        flaky: UNBOUNDED_WINDOW,
+        slowest: slowLimit,
+      },
+      SECTION_FOR_SUB[sub]
+    );
 
     switch (sub) {
       case 'runs': {
@@ -1134,9 +1153,6 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
         });
         break;
       }
-
-      default:
-        printHelp();
     }
   } finally {
     await store.close();

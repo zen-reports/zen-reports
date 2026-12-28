@@ -112,8 +112,8 @@ export function ConfigGeneratorModal({
             );
           }
         } else {
-          // local mode or unspecified mode
-          historyVal = 'auto';
+          // Explicit local mode object: surface the customizable option so its settings stay editable.
+          historyVal = 'enabled';
           if ('dbFilename' in activeHistory && activeHistory.dbFilename) {
             initDbFilename = String(activeHistory.dbFilename);
           } else if ('dbPath' in activeHistory && activeHistory.dbPath) {

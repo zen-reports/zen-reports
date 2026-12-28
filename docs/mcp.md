@@ -7,7 +7,7 @@ The Zen Reports CLI includes a built-in, zero-dependency **Model Context Protoco
 When started, `zr mcp` automatically selects the backend based on your Zen configuration:
 
 - **Remote mode:** If `history.serverUrl` and `history.apiKey` (or `ZEN_SERVER_URL` and `ZEN_SERVER_API_KEY`) are configured, queries are forwarded to your remote Zen Server (`GET /api/v1/schema` and `POST /api/v1/query`).
-- **Local mode:** Otherwise, queries run locally against `<outputDir>/history.db` using Node's built-in `node:sqlite` in read-only mode.
+- **Local mode:** Otherwise, queries run locally against `<outputDir>/history.db` using Node's built-in `node:sqlite` in read-only mode. Local MCP mode requires an existing `history.db` and does not auto-migrate legacy `runs/*.jsonl` files (run `npx zr history migrate` or a local analytics command first).
 
 You can override auto-detection with `--local` or `--remote`. If a local `history.db` exists and you want to guarantee queries go to the remote server, pass `--remote` explicitly:
 

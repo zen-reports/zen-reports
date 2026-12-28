@@ -149,6 +149,10 @@ export interface HistoryData {
   tests?: HistoryTestRow[];
 }
 
+/** Individual analytics sections that can be selectively queried from the SQLite history store. */
+export type HistoryAnalyticsSection =
+  'runs' | 'flaky' | 'regressions' | 'slowest' | 'files' | 'tests' | 'project_trends';
+
 /** Optional per-section row caps for SQLite analytics queries; omitted sections use store defaults. */
 export interface HistoryAnalyticsLimits {
   /** Maximum number of flaky test rows (default: 100). */

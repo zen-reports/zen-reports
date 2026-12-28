@@ -1,4 +1,4 @@
-import { existsSync } from 'fs';
+import { existsSync, readdirSync } from 'fs';
 import { resolve } from 'path';
 import * as clack from '@clack/prompts';
 import pc from 'picocolors';
@@ -193,7 +193,18 @@ async function interactiveHistoryMenu(cwd) {
   const historyDir = getReportOutputDir();
   const remoteConfig = resolveRemoteHistoryConfig(cwd, historyDir);
   const hasRemote = Boolean(remoteConfig);
-  const hasLocal = existsSync(resolve(cwd, historyDir, 'history.db'));
+  const hasDb = existsSync(resolve(cwd, historyDir, 'history.db'));
+  let hasLegacyJsonl = false;
+  if (!hasDb) {
+    try {
+      hasLegacyJsonl = readdirSync(resolve(cwd, historyDir, 'runs')).some((f) =>
+        f.endsWith('.jsonl')
+      );
+    } catch {
+      /* runs dir missing */
+    }
+  }
+  const hasLocal = hasDb || hasLegacyJsonl;
   // The configured history mode drives the default source: remote mode with
   // resolvable credentials opens the menu on Remote; otherwise Local.
   let useLocal = !hasRemote;

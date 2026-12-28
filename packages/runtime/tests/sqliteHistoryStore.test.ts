@@ -944,4 +944,191 @@ test.describe('SqliteHistoryStore getProjects', () => {
 
     await store.close();
   });
+
+  test('queryHistoryData supports section selection and excludes skipped tests from slowest avg', async () => {
+    const tmpDir = makeTempDir('sqlite-sections-');
+    const dbPath = path.join(tmpDir, 'history.db');
+    const store = new SqliteHistoryStore({ dbPath, autoMigrate: false });
+    await store.init();
+
+    await store.saveRun({
+      startTime: '2026-11-01T10:00:00.000Z',
+      testRunName: 'Run 1',
+      projectId: 'proj',
+      projectName: 'Proj',
+      outputDir: tmpDir,
+      summary: summary({
+        startTime: '2026-11-01T10:00:00.000Z',
+        endTime: '2026-11-01T10:01:00.000Z',
+        total: 2,
+        passed: 1,
+        skipped: 1,
+      }),
+      endedAt: '2026-11-01T10:01:00.000Z',
+      testCases: [
+        {
+          title: 'steady test',
+          parent: 'Suite',
+          describePath: ['Suite'],
+          project: 'chromium',
+          fileName: 'steady.spec.ts',
+          status: 'passed',
+          duration: 1000,
+          attempts: 1,
+        },
+      ],
+    });
+
+    await store.saveRun({
+      startTime: '2026-11-02T10:00:00.000Z',
+      testRunName: 'Run 2',
+      projectId: 'proj',
+      projectName: 'Proj',
+      outputDir: tmpDir,
+      summary: summary({
+        startTime: '2026-11-02T10:00:00.000Z',
+        endTime: '2026-11-02T10:01:00.000Z',
+        total: 2,
+        passed: 1,
+        skipped: 1,
+      }),
+      endedAt: '2026-11-02T10:01:00.000Z',
+      testCases: [
+        {
+          title: 'steady test',
+          parent: 'Suite',
+          describePath: ['Suite'],
+          project: 'chromium',
+          fileName: 'steady.spec.ts',
+          status: 'skipped',
+          duration: 0,
+          attempts: 1,
+        },
+        {
+          title: 'only skipped test',
+          parent: 'Suite',
+          describePath: ['Suite'],
+          project: 'chromium',
+          fileName: 'skipped.spec.ts',
+          status: 'skipped',
+          duration: 0,
+          attempts: 1,
+        },
+      ],
+    });
+
+    const slowOnly = await store.getHistoryData(50, undefined, undefined, ['slowest']);
+    expect(slowOnly.runs).toEqual([]);
+    expect(slowOnly.flaky).toEqual([]);
+    expect(slowOnly.regressions).toEqual([]);
+    expect(slowOnly.files).toEqual([]);
+    expect(slowOnly.tests).toEqual([]);
+    expect(slowOnly.project_trends).toEqual([]);
+    expect(slowOnly.slowest).toHaveLength(1);
+    expect(slowOnly.slowest[0].title).toBe('steady test');
+    expect(slowOnly.slowest[0].avg_duration_ms).toBe(1000);
+
+    const runsOnly = await store.getHistoryData(50, undefined, undefined, ['runs']);
+    expect(runsOnly.runs).toHaveLength(2);
+    expect(runsOnly.slowest).toEqual([]);
+    expect(runsOnly.runs[0].project_durations).toBeUndefined();
+
+    await store.close();
+  });
+
+  test('migrateFromRunsDir skips already-migrated files and ignores empty files', async () => {
+    const tmpDir = makeTempDir('sqlite-migrate-skip-');
+    const dbPath = path.join(tmpDir, 'history.db');
+    const runsDir = path.join(tmpDir, 'runs');
+    fs.mkdirSync(runsDir, { recursive: true });
+
+    fs.writeFileSync(path.join(runsDir, 'empty.jsonl'), '');
+    const record = JSON.stringify({
+      run_id: 'run-skip-1',
+      run_name: 'Already Migrated',
+      project_name: 'Proj',
+      started_at: '2026-11-02T10:00:00.000Z',
+      ended_at: '2026-11-02T10:01:00.000Z',
+      file: 'tests/a.spec.ts',
+      title: 'works',
+      status: 'passed',
+    });
+    fs.writeFileSync(path.join(runsDir, 'run-skip-1.jsonl'), `\n${record}\n`);
+
+    const store = new SqliteHistoryStore({ dbPath, autoMigrate: false });
+    await store.init();
+    const first = store.migrateFromRunsDir(runsDir);
+    expect(first.migratedRuns).toBe(1);
+    expect(first.migratedTestCases).toBe(1);
+
+    // Append malformed trailing data after migration; skipping via header peek must not read or warn on it.
+    fs.appendFileSync(path.join(runsDir, 'run-skip-1.jsonl'), '{not-valid-json\n');
+    const warnCalls: string[] = [];
+    const origWarn = console.warn;
+    console.warn = (...args: unknown[]) => {
+      warnCalls.push(args.map(String).join(' '));
+    };
+    try {
+      const second = store.migrateFromRunsDir(runsDir);
+      expect(second.migratedRuns).toBe(0);
+      expect(second.skippedRuns).toBe(1);
+      expect(warnCalls).toEqual([]);
+    } finally {
+      console.warn = origWarn;
+    }
+
+    await store.close();
+  });
+
+  test('migrateFromRunsDir locates a valid header spanning past the 64 KB chunk boundary', async () => {
+    const tmpDir = makeTempDir('sqlite-migrate-chunk-');
+    const dbPath = path.join(tmpDir, 'history.db');
+    const runsDir = path.join(tmpDir, 'runs');
+    fs.mkdirSync(runsDir, { recursive: true });
+
+    // Place a 3-byte UTF-8 character ('€') straddling the 65,536-byte chunk boundary inside a corrupted line.
+    const line1 = '{corrupt-line-1\n';
+    const padLen = 65_536 - Buffer.byteLength(line1, 'utf8') - 2;
+    const line2 = `{${'x'.repeat(padLen - 1)}€-tail\n`;
+    const header = JSON.stringify({
+      run_id: 'run-chunk-1',
+      run_name: 'Chunk Boundary Run',
+      project_name: 'Proj',
+      started_at: '2026-11-03T10:00:00.000Z',
+      ended_at: '2026-11-03T10:01:00.000Z',
+      file: 'tests/chunk.spec.ts',
+      title: 'survives chunk boundary',
+      status: 'passed',
+    });
+    const filePath = path.join(runsDir, 'run-chunk-1.jsonl');
+    fs.writeFileSync(filePath, `${line1}${line2}${header}\n`);
+
+    const store = new SqliteHistoryStore({ dbPath, autoMigrate: false });
+    await store.init();
+
+    const warnCalls: string[] = [];
+    const origWarn = console.warn;
+    console.warn = (...args: unknown[]) => {
+      warnCalls.push(args.map(String).join(' '));
+    };
+    try {
+      const first = store.migrateFromRunsDir(runsDir);
+      expect(first.migratedRuns).toBe(1);
+      expect(first.migratedTestCases).toBe(1);
+      // Only the two corrupted header-prefix lines should warn (once each).
+      expect(warnCalls).toHaveLength(2);
+
+      // Verify a second pass skips the already-migrated run without re-warning on prefix lines or reading line 4.
+      fs.appendFileSync(filePath, '{trailing-corrupt\n');
+      warnCalls.length = 0;
+      const second = store.migrateFromRunsDir(runsDir);
+      expect(second.migratedRuns).toBe(0);
+      expect(second.skippedRuns).toBe(1);
+      expect(warnCalls).toEqual([]);
+    } finally {
+      console.warn = origWarn;
+    }
+
+    await store.close();
+  });
 });

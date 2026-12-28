@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { StringDecoder } from 'node:string_decoder';
 import { deriveProjectId } from '../../runHistory.js';
 import type { MigrationResult } from '../migration.js';
 import { optNumber, optString, warnCorruptedLine } from './coerce.js';
@@ -12,29 +13,103 @@ interface LegacyRunRecord extends Record<string, unknown> {
   run_id: string;
 }
 
+/** Chunk size used when peeking at a legacy JSONL file's first valid run record. */
+const HEADER_READ_CHUNK_BYTES = 64 * 1024;
+
+/** Buffered corrupted-line warning captured while scanning for a file header. */
+interface BufferedParseWarning {
+  lineNumber: number;
+  error: unknown;
+}
+
+/** Result of peeking at a legacy JSONL file for its first valid run record. */
+type HeaderReadResult =
+  | { status: 'empty' }
+  | { status: 'missing'; warnings: BufferedParseWarning[] }
+  | {
+      status: 'found';
+      record: LegacyRunRecord;
+      lineIndex: number;
+      warnings: BufferedParseWarning[];
+    };
+
 /**
- * Finds the first parseable JSONL line carrying a `run_id` in a legacy run file.
+ * Attempts to parse a single JSONL line as a run header carrying a `run_id`.
  *
- * @param lines - Raw lines of the file.
- * @param fileName - File name used for corrupted-line warnings.
- * @returns The parsed record, its line index, or null when the file holds no usable header.
+ * @param rawLine - Raw line text read from disk.
+ * @param lineIndex - Zero-based line index used for buffered warnings.
+ * @param warnings - Warning buffer appended to when JSON parsing fails.
+ * @returns Parsed `LegacyRunRecord` when present, otherwise `null`.
  */
-function findFirstRunRecord(
-  lines: string[],
-  fileName: string
-): { record: LegacyRunRecord; lineIndex: number } | null {
-  for (let i = 0; i < lines.length; i++) {
-    if (!lines[i].trim()) continue;
-    try {
-      const parsed = JSON.parse(lines[i]);
-      if (parsed && typeof parsed === 'object' && parsed.run_id) {
-        return { record: parsed as LegacyRunRecord, lineIndex: i };
-      }
-    } catch (parseErr) {
-      warnCorruptedLine(fileName, i + 1, parseErr);
+function parseHeaderLine(
+  rawLine: string,
+  lineIndex: number,
+  warnings: BufferedParseWarning[]
+): LegacyRunRecord | null {
+  const trimmed = rawLine.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = JSON.parse(trimmed);
+    if (parsed && typeof parsed === 'object' && parsed.run_id) {
+      return parsed as LegacyRunRecord;
     }
+  } catch (parseErr) {
+    warnings.push({ lineNumber: lineIndex + 1, error: parseErr });
   }
   return null;
+}
+
+/**
+ * Reads a legacy JSONL file incrementally until it finds the first parseable line carrying a
+ * `run_id`, avoiding a full-file read for runs that are already present in SQLite.
+ *
+ * Parse warnings for corrupted lines before the header are buffered so callers can suppress
+ * them when skipping an already-migrated run.
+ *
+ * @param filePath - Absolute path to the legacy JSONL file.
+ * @returns Header scan outcome (`empty`, `missing`, or `found`) with any buffered warnings.
+ */
+function readFirstRunRecord(filePath: string): HeaderReadResult {
+  const fd = fs.openSync(filePath, 'r');
+  try {
+    const buf = Buffer.allocUnsafe(HEADER_READ_CHUNK_BYTES);
+    const decoder = new StringDecoder('utf8');
+    const warnings: BufferedParseWarning[] = [];
+    let remainder = '';
+    let lineIndex = 0;
+    let sawBytes = false;
+
+    while (true) {
+      const bytesRead = fs.readSync(fd, buf, 0, HEADER_READ_CHUNK_BYTES, null);
+      if (bytesRead === 0) break;
+      sawBytes = true;
+
+      const chunk = remainder + decoder.write(buf.subarray(0, bytesRead));
+      const parts = chunk.split('\n');
+      remainder = parts.pop() ?? '';
+
+      for (const line of parts) {
+        const record = parseHeaderLine(line, lineIndex, warnings);
+        if (record) {
+          return { status: 'found', record, lineIndex, warnings };
+        }
+        lineIndex++;
+      }
+    }
+
+    if (!sawBytes) {
+      return { status: 'empty' };
+    }
+
+    const finalRecord = parseHeaderLine(remainder + decoder.end(), lineIndex, warnings);
+    if (finalRecord) {
+      return { status: 'found', record: finalRecord, lineIndex, warnings };
+    }
+
+    return { status: 'missing', warnings };
+  } finally {
+    fs.closeSync(fd);
+  }
 }
 
 /**
@@ -204,21 +279,24 @@ export function migrateLegacyRunsDir(
   try {
     for (const file of files) {
       const filePath = path.join(runsDir, file);
-      const content = fs.readFileSync(filePath, 'utf8');
-      const lines = content.trim().split('\n');
-      if (lines.length === 0 || !lines[0]) continue;
+      // Peek at the first valid run_id before reading the entire file so already-migrated runs skip cheaply.
+      const header = readFirstRunRecord(filePath);
 
-      // Scan for the first parseable line that contains a valid run_id
-      const header = findFirstRunRecord(lines, file);
+      if (header.status === 'empty') {
+        continue;
+      }
 
-      if (!header) {
+      if (header.status === 'missing') {
+        for (const w of header.warnings) {
+          warnCorruptedLine(file, w.lineNumber, w.error);
+        }
         console.warn(
           `\x1b[33m⚠\x1b[0m [history migrate] Could not find any valid test record with a run_id in "${file}". Skipping entire file.`
         );
         continue;
       }
 
-      const { record: firstRow, lineIndex: firstRowIndex } = header;
+      const { record: firstRow, lineIndex: firstRowIndex, warnings: headerWarnings } = header;
       const runId = String(firstRow.run_id);
 
       if (existingRunIds.has(runId)) {
@@ -228,6 +306,13 @@ export function migrateLegacyRunsDir(
         }
         continue;
       }
+
+      for (const w of headerWarnings) {
+        warnCorruptedLine(file, w.lineNumber, w.error);
+      }
+
+      const content = fs.readFileSync(filePath, 'utf8');
+      const lines = content.split('\n');
 
       const migratedProjectName = String(firstRow.project_name || 'Project');
       const migratedProjectId =

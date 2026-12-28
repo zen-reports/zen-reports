@@ -16,7 +16,7 @@ Usage:
   npx zr version, -v, --version         Print CLI version
   npx zr help, -h, --help               Print this help message
   npx zr history [--remote]             List historic runs (default 25; use --all, --limit <N>, --remote)
-                                          [--project <ID>] [--window-size <N> with --remote]
+                                          [--project <ID>] [--window-size <N>]
   npx zr history runs                   Same as above
   npx zr history projects [--remote]    List projects with recorded runs (run count, last run, status)
   npx zr history health [--timeout N]   Check remote server availability (pings /health; exit 0 if available, else 1)
@@ -50,14 +50,16 @@ History Display Options:
   --limit <N>                           Limit output to N records
   -e, --export [filename]               Export table dataset to RFC 4180 CSV file (defaults to <historyDir>/<name>.csv)
 
+History Scope Options (local and remote: runs, report, flaky, regressions, slow, trends, files, tests):
+  --project <ID>                        Scope the query to a project ID (local or remote; discover IDs with "zr history projects")
+  --execution-env <NAME>                Filter runs by execution environment (local or remote)
+  --test-env <NAME>                     Filter runs by test environment (local or remote)
+  --window-size <N>                     Number of recent runs to include in the query (local and remote; local analytics scan all runs when omitted)
+
 Remote History Options (--remote: runs, report, projects, show, flaky, regressions, slow, trends, files, tests):
   --server-url <URL>                    Remote server URL (overrides ZEN_SERVER_URL and Zen config)
   --api-key <KEY>                       Remote API key (overrides ZEN_SERVER_API_KEY and Zen config)
   --project-id <ID>                     Project binding for the API key (overrides ZEN_PROJECT_ID and Zen config)
-  --project <ID>                        Scope the query to a project ID (local or remote; discover IDs with "zr history projects")
-  --execution-env <NAME>                Filter runs by execution environment (local or remote)
-  --test-env <NAME>                     Filter runs by test environment (local or remote)
-  --window-size <N>                     Number of recent runs to include in the query (remote and "history report")
 
 Notes:
   - Analytics (flaky, regressions, slow, files, tests, trends) accept --remote to query the remote server's /api/v1/history aggregates; they fall back to local SQLite history when --remote is omitted or the server lacks that endpoint.

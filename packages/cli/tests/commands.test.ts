@@ -1824,4 +1824,164 @@ test.describe('Local Analytics & Remote Isolation Coverage', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  test('sets non-zero exitCode for unknown or removed subcommands (e.g. history query)', async () => {
+    const { handleHistory } = await import('../bin/commands/history.js');
+    const dir = mkdtempSync(join(tmpdir(), 'zen-unknown-sub-'));
+    const prevExitCode = process.exitCode;
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      process.exitCode = undefined;
+      await handleHistory(['query', 'SELECT 1'], dir);
+      expect(process.exitCode).toBe(1);
+    } finally {
+      process.exitCode = prevExitCode;
+      logSpy.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('serves local analytics subcommands against a real SQLite store and honors --window-size', async () => {
+    const { handleHistory } = await import('../bin/commands/history.js');
+    const { SqliteHistoryStore } = await import('@zen-reports/zen-runtime');
+    const dir = mkdtempSync(join(tmpdir(), 'zen-local-e2e-'));
+    const outputDir = join(dir, 'zen-report');
+    mkdirSync(outputDir, { recursive: true });
+    const dbPath = join(outputDir, 'history.db');
+    const store = new SqliteHistoryStore({ dbPath, autoMigrate: false });
+    const outputLines: string[] = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => {
+      outputLines.push(args.map(String).join(' '));
+    });
+
+    try {
+      await store.init();
+      await store.saveRun({
+        startTime: '2026-11-01T10:00:00.000Z',
+        testRunName: 'Run One',
+        projectId: 'proj',
+        projectName: 'Proj',
+        outputDir,
+        summary: {
+          total: 2,
+          passed: 2,
+          failed: 0,
+          skipped: 0,
+          timedOut: 0,
+          startTime: '2026-11-01T10:00:00.000Z',
+          endTime: '2026-11-01T10:01:00.000Z',
+          duration: 60000,
+          numberOfProjects: 1,
+        },
+        endedAt: '2026-11-01T10:01:00.000Z',
+        testCases: [
+          {
+            title: 'regressing test',
+            parent: 'Suite',
+            describePath: ['Suite'],
+            project: 'chromium',
+            fileName: 'auth.spec.ts',
+            status: 'passed',
+            duration: 500,
+            attempts: 1,
+          },
+          {
+            title: 'slow test',
+            parent: 'Suite',
+            describePath: ['Suite'],
+            project: 'chromium',
+            fileName: 'perf.spec.ts',
+            status: 'passed',
+            duration: 2000,
+            attempts: 1,
+          },
+        ],
+      });
+
+      await store.saveRun({
+        startTime: '2026-11-02T10:00:00.000Z',
+        testRunName: 'Run Two',
+        projectId: 'proj',
+        projectName: 'Proj',
+        outputDir,
+        summary: {
+          total: 2,
+          passed: 1,
+          failed: 1,
+          skipped: 0,
+          timedOut: 0,
+          startTime: '2026-11-02T10:00:00.000Z',
+          endTime: '2026-11-02T10:01:00.000Z',
+          duration: 30000,
+          numberOfProjects: 1,
+        },
+        endedAt: '2026-11-02T10:01:00.000Z',
+        testCases: [
+          {
+            title: 'regressing test',
+            parent: 'Suite',
+            describePath: ['Suite'],
+            project: 'chromium',
+            fileName: 'auth.spec.ts',
+            status: 'failed',
+            duration: 600,
+            attempts: 1,
+          },
+          {
+            title: 'slow test',
+            parent: 'Suite',
+            describePath: ['Suite'],
+            project: 'chromium',
+            fileName: 'perf.spec.ts',
+            status: 'skipped',
+            duration: 0,
+            attempts: 1,
+          },
+        ],
+      });
+      await store.close();
+
+      /**
+       * Runs `handleHistory` against the fixture workspace and returns captured stdout.
+       *
+       * @param args - Subcommand arguments passed to `handleHistory`.
+       * @returns Captured console output.
+       */
+      const runSub = async (args: string[]) => {
+        outputLines.length = 0;
+        await handleHistory(args, dir);
+        return outputLines.join('\n');
+      };
+
+      const runsOut = await runSub(['runs', '--all']);
+      expect(runsOut).toContain('Run One');
+      expect(runsOut).toContain('Run Two');
+
+      const windowedOut = await runSub(['runs', '--window-size', '1', '--all']);
+      expect(windowedOut).toContain('Run Two');
+      expect(windowedOut).not.toContain('Run One');
+
+      expect(await runSub(['flaky', '--all'])).toContain('regressing test');
+      expect(await runSub(['regressions', '--all'])).toContain('regressing test');
+
+      const slowOut = await runSub(['slow', '--limit', '5']);
+      expect(slowOut).toContain('slow test');
+      expect(slowOut).toMatch(/\b2s\b/);
+
+      expect(await runSub(['trends', 'passrate', '--all'])).toContain('Run Two');
+      expect(await runSub(['trends', 'duration', '--all'])).toContain('Run Two');
+
+      const filesOut = await runSub(['files', '--all']);
+      expect(filesOut).toContain('auth.spec.ts');
+      expect(filesOut).toContain('perf.spec.ts');
+
+      const testsOut = await runSub(['tests', '--all']);
+      expect(testsOut).toContain('regressing test');
+      expect(testsOut).toContain('slow test');
+    } finally {
+      await store.close();
+      logSpy.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
