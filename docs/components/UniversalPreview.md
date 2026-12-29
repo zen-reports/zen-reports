@@ -1,6 +1,6 @@
 # Universal Preview Modal
 
-A full-screen modal for inspecting a test attempt's artifacts — logs, code files, screenshots, and videos — with a unified carousel. It opens from the [test case detail](./Suites.md#test-case-detail) when you click an attachment, a stdout/stderr block, or a previewable item.
+A full-screen modal for inspecting a test attempt's artifacts — logs, code files, screenshots, and videos — with a unified carousel. It opens from the [test case detail](./Suites.md#test-case-detail) when you click an attachment, a stdout/stderr block, or any item with a preview.
 
 ---
 
@@ -17,7 +17,7 @@ Each item is classified by content type:
 | Type             | Rendering                                                             |
 | :--------------- | :-------------------------------------------------------------------- |
 | Text             | Plain-text logs and code files with per-language syntax highlighting. |
-| Image            | Zoomable image viewer (see below).                                    |
+| Image            | Image viewer with zoom controls (see below).                          |
 | Video            | In-modal video player.                                                |
 | Archive / binary | Not rendered inline; available via the Download button.               |
 
