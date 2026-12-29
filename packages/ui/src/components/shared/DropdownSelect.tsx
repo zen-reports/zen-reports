@@ -1,4 +1,62 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+
+/** Vertical gap in pixels between the trigger button and popover menu (matches Tailwind spacing 1.5). */
+const MENU_OFFSET_PX = 6;
+
+/** Vertical placement options for the DropdownSelect popover menu. */
+export type DropdownSelectPlacement = 'bottom' | 'top' | 'auto';
+
+/**
+ * Determines whether an open popover menu should render above or below its trigger
+ * based on available vertical space inside clipping scroll ancestors and the viewport.
+ *
+ * @param container - Wrapper element containing the trigger and menu.
+ * @param trigger - Trigger button element the menu is anchored to.
+ * @param menu - Rendered popover menu element used to measure height.
+ * @returns `'top'` when the menu would be clipped below and has more room above, otherwise `'bottom'`.
+ */
+function resolveVerticalPlacement(
+  container: HTMLElement,
+  trigger: HTMLElement,
+  menu: HTMLElement
+): 'top' | 'bottom' {
+  const menuHeight = menu.offsetHeight;
+  if (menuHeight <= 0) return 'bottom';
+
+  const { marginTop, marginBottom } = window.getComputedStyle(menu);
+  const menuOffset =
+    Math.max(parseFloat(marginTop) || 0, parseFloat(marginBottom) || 0) || MENU_OFFSET_PX;
+
+  let clipTop = 0;
+  let clipBottom = window.innerHeight;
+
+  let parent = container.parentElement;
+  while (parent && parent !== document.body && parent !== document.documentElement) {
+    const { overflowY, position } = window.getComputedStyle(parent);
+    if (
+      overflowY === 'auto' ||
+      overflowY === 'scroll' ||
+      overflowY === 'hidden' ||
+      overflowY === 'clip'
+    ) {
+      const rect = parent.getBoundingClientRect();
+      const innerTop = rect.top + parent.clientTop;
+      const innerBottom = innerTop + parent.clientHeight;
+      clipTop = Math.max(clipTop, innerTop);
+      clipBottom = Math.min(clipBottom, innerBottom);
+    }
+    // Fixed elements create a viewport-relative containing block, so outer scroll ancestors do not clip descendants.
+    if (position === 'fixed') break;
+    parent = parent.parentElement;
+  }
+
+  const triggerRect = trigger.getBoundingClientRect();
+  const requiredHeight = menuHeight + menuOffset;
+  const spaceBelow = clipBottom - triggerRect.bottom;
+  const spaceAbove = triggerRect.top - clipTop;
+
+  return spaceBelow < requiredHeight && spaceAbove > spaceBelow ? 'top' : 'bottom';
+}
 
 /** A single selectable entry rendered inside a DropdownSelect menu. */
 export interface DropdownSelectOption<T extends string = string> {
@@ -15,6 +73,8 @@ export interface DropdownSelectProps<T extends string = string> {
   isChanged?: boolean;
   /** Horizontal placement of the popover menu relative to the trigger ('left' or 'right'). */
   align?: 'left' | 'right';
+  /** Vertical placement of the popover menu relative to the trigger ('bottom', 'top', or 'auto'). */
+  placement?: DropdownSelectPlacement;
   /** Identifier forwarded to the trigger button. */
   id?: string;
   /** Accessible label announced for the trigger button and (by default) its popover menu. */
@@ -39,6 +99,7 @@ export interface DropdownSelectProps<T extends string = string> {
  * @param props.onChange - Callback invoked with the newly selected option value.
  * @param props.isChanged - When true, renders the accent border and ring used to flag modified fields.
  * @param props.align - Horizontal alignment of the popover menu relative to the trigger.
+ * @param props.placement - Vertical placement of the popover menu ('bottom', 'top', or 'auto' to flip above when clipped below).
  * @param props.id - Identifier forwarded to the trigger button.
  * @param props.ariaLabel - Accessible label announced for the trigger button and (by default) its popover menu.
  * @param props.menuAriaLabel - Optional accessible label override for the popover menu.
@@ -52,6 +113,7 @@ export default function DropdownSelect<T extends string = string>({
   onChange,
   isChanged = false,
   align = 'left',
+  placement = 'bottom',
   id,
   ariaLabel,
   menuAriaLabel,
@@ -59,9 +121,23 @@ export default function DropdownSelect<T extends string = string>({
   menuClassName = '',
 }: DropdownSelectProps<T>) {
   const [isOpen, setIsOpen] = useState(false);
+  const [resolvedPlacement, setResolvedPlacement] = useState<'top' | 'bottom'>('bottom');
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (!isOpen || placement !== 'auto') return;
+    if (!containerRef.current || !triggerRef.current || !menuRef.current) return;
+
+    const nextPlacement = resolveVerticalPlacement(
+      containerRef.current,
+      triggerRef.current,
+      menuRef.current
+    );
+    // Keep auto-placement synchronized before paint so the menu never flickers or clips on open.
+    setResolvedPlacement(nextPlacement);
+  }, [isOpen, placement, options.length]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -116,6 +192,11 @@ export default function DropdownSelect<T extends string = string>({
   }, [isOpen]);
 
   const selectedLabel = options.find((opt) => opt.value === value)?.label ?? value;
+  const effectivePlacement = placement === 'auto' ? resolvedPlacement : placement;
+  const verticalClassName =
+    effectivePlacement === 'top'
+      ? 'bottom-full mb-1.5 origin-bottom'
+      : 'top-full mt-1.5 origin-top';
 
   const triggerStateClassName = isOpen
     ? 'border-accent-blue bg-accent-blue/15 text-accent-blue'
@@ -154,7 +235,7 @@ export default function DropdownSelect<T extends string = string>({
           ref={menuRef}
           role="menu"
           aria-label={menuAriaLabel ?? ariaLabel}
-          className={`absolute top-full z-50 mt-1.5 ${
+          className={`absolute ${verticalClassName} z-50 ${
             align === 'left' ? 'left-0' : 'right-0'
           } animate-in rounded-lg border border-border-default bg-surface-50 py-1 text-xs shadow-xl duration-100 fade-in zoom-in-95 dark:bg-surface-100 ${menuClassName}`.trimEnd()}
         >

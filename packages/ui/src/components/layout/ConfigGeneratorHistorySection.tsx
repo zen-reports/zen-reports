@@ -114,6 +114,7 @@ export function ConfigGeneratorHistorySection({
           options={HISTORY_MODE_OPTIONS}
           isChanged={isHistoryModeChanged}
           ariaLabel="History recording mode"
+          placement="auto"
           menuClassName="min-w-full w-max"
         />
         {(historyMode === 'auto' || historyMode === 'enabled') && (
