@@ -110,6 +110,9 @@ describe('ConfigGeneratorModal', () => {
 
     expect(screen.getByText(/Server URL:/)).toBeInTheDocument();
     expect(screen.getByPlaceholderText('frontend-e2e')).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Local history is recorded to a SQLite database/i)
+    ).not.toBeInTheDocument();
 
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /Copy/i }));
@@ -290,5 +293,34 @@ describe('ConfigGeneratorModal', () => {
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
       expect.stringContaining("dbFilename: 'team\\'s.db'")
     );
+  });
+
+  it('shows the local SQLite note only for local history modes', () => {
+    render(
+      <ConfigGeneratorModal
+        isOpen
+        onClose={() => {}}
+        runner="playwright"
+        activeConfig={{
+          outputDir: './zen-report',
+          projectName: 'My App',
+        }}
+      />
+    );
+
+    const notePattern = /Local history is recorded to a SQLite database/i;
+    expect(screen.getByText(notePattern)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'History recording mode' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Local SQLite (customizable)' }));
+    expect(screen.getByText(notePattern)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'History recording mode' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Disabled (Single-run only)' }));
+    expect(screen.queryByText(notePattern)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'History recording mode' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remote Zen Server / Team Hosting' }));
+    expect(screen.queryByText(notePattern)).not.toBeInTheDocument();
   });
 });

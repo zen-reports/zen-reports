@@ -116,10 +116,12 @@ export function ConfigGeneratorHistorySection({
           ariaLabel="History recording mode"
           menuClassName="min-w-full w-max"
         />
-        <p className="text-[10px] text-text-muted">
-          Local history is recorded to a SQLite database (history.db). The customizable option lets
-          you change the database filename, run window, and retention limit.
-        </p>
+        {(historyMode === 'auto' || historyMode === 'enabled') && (
+          <p className="mt-1.5 text-[10px] leading-relaxed text-text-muted">
+            Local history is recorded to a SQLite database (history.db). The customizable option
+            lets you change the database filename, run window, and retention limit.
+          </p>
+        )}
       </div>
 
       {historyMode === 'remote' && (
