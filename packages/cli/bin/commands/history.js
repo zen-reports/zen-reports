@@ -21,6 +21,7 @@ import { printHelp } from './help.js';
 import {
   extractPositionalArgs,
   parseHistoryQueryOptions,
+  parsePositiveLimit,
   parseRangeSelection,
   syncHistoryArtifacts,
 } from './history/args.js';
@@ -31,6 +32,8 @@ import {
   buildRunsTable,
   remoteFallbackWarning,
   resolveSlowLimit,
+  validateTrendMetric,
+  warnMissingRemoteFilterFields,
 } from './history/analyticsTables.js';
 
 export {
@@ -53,11 +56,36 @@ const SECTION_FOR_SUB = {
   tests: ['tests'],
 };
 
+/** Subcommands that operate strictly on the local SQLite database and reject `--remote`. */
+const LOCAL_ONLY_MAINTENANCE_SUBS = new Set(['clean', 'vacuum', 'migrate']);
+
+/** Table-producing subcommands that accept and validate `--limit`. */
+const TABLE_LIMIT_SUBS = new Set(['projects', 'runs', ...ANALYTICS_SUBS]);
+
 /**
  * Sentinel window size for local analytics when `--window-size` is omitted: SQLite analytics
  * scan the full history instead of the store's 50-run default.
  */
 const UNBOUNDED_WINDOW = Number.MAX_SAFE_INTEGER;
+
+/**
+ * Re-throws non-network errors and logs a standardized fallback warning for `RemoteNetworkError`.
+ *
+ * @param {unknown} err - Error caught while querying remote history.
+ * @param {typeof Error} RemoteNetworkError - RemoteNetworkError constructor for `instanceof` check.
+ * @param {string} label - Dataset label used in the warning (e.g. `"runs"` or `"analytics"`).
+ * @returns {void}
+ */
+function warnRemoteNetworkFallback(err, RemoteNetworkError, label) {
+  if (err instanceof RemoteNetworkError || err?.name === 'RemoteNetworkError') {
+    const kind = err.kind ?? 'unknown';
+    console.warn(
+      `⚠ Failed to fetch remote history ${label} (${kind}): ${err.message} — falling back to local history.`
+    );
+    return;
+  }
+  throw err;
+}
 
 /**
  * Handles all `zr history` subcommands (runs, projects, health, flaky, regressions, slow, trend, files, tests, report, clean).
@@ -66,10 +94,11 @@ const UNBOUNDED_WINDOW = Number.MAX_SAFE_INTEGER;
  * (credentials from `--server-url`/`--api-key` flags, env vars, or Zen config) without requiring
  * a local `history.db`; when `--remote` is requested but credentials are missing, a warning is
  * printed and local history is used. Local analytics are served by the SQLite history store
- * (legacy `runs/*.jsonl` directories are auto-migrated on first use). When the remote analytics
- * request fails at the transport level (timeout, unreachable host, or malformed response), a
- * warning is printed and local history is used instead; HTTP project-scope rejections (400/403)
- * are re-thrown.
+ * (legacy `runs/*.jsonl` directories are auto-migrated on first use). When a remote `runs` or
+ * analytics request fails at the transport level (timeout, unreachable host, or malformed
+ * response), a warning is printed and local history is used instead; HTTP project-scope
+ * rejections (400/403) are re-thrown. Local-only maintenance commands (`clean`, `vacuum`,
+ * `migrate`) reject `--remote`.
  *
  * @param {string[]} subArgs - Command line sub-arguments passed to history.
  * @param {string} [cwd=process.cwd()] - Current working directory.
@@ -81,6 +110,12 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
   // Bare flags (e.g. `zr history --remote`, `zr history --all`) target the default `runs` subcommand.
   const firstArg = subArgs[0];
   const sub = !firstArg || firstArg.startsWith('-') ? 'runs' : firstArg;
+
+  if (LOCAL_ONLY_MAINTENANCE_SUBS.has(sub) && subArgs.includes('--remote')) {
+    throw new Error(
+      `${capitalizeFirst(sub)} is supported for local SQLite history only and does not support "--remote".`
+    );
+  }
 
   if (sub === 'report') {
     const useRemote = subArgs.includes('--remote');
@@ -106,6 +141,10 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
           },
         });
         syncHistoryArtifacts(historyData, historyDir, cwd);
+        const runCount = Array.isArray(historyData?.runs) ? historyData.runs.length : 0;
+        console.log(
+          `✓ Generated "${historyDir}/history.json" (${runCount} run${runCount === 1 ? '' : 's'}).`
+        );
         return;
       } finally {
         await remoteStore.close();
@@ -145,6 +184,10 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
         },
       });
       syncHistoryArtifacts(historyData, historyDir, cwd);
+      const runCount = Array.isArray(historyData?.runs) ? historyData.runs.length : 0;
+      console.log(
+        `✓ Generated "${historyDir}/history.json" (${runCount} run${runCount === 1 ? '' : 's'}).`
+      );
       return;
     } finally {
       await store.close();
@@ -163,11 +206,10 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
     const rawTimeout = getFlagValue(subArgs, '--timeout');
     let timeoutSeconds = 5;
     if (rawTimeout !== undefined) {
-      timeoutSeconds = Number.parseInt(rawTimeout, 10);
-      if (!Number.isFinite(timeoutSeconds) || timeoutSeconds <= 0) {
-        console.error(
-          `✗ Invalid value for --timeout: "${rawTimeout}". Expected a positive integer.`
-        );
+      try {
+        timeoutSeconds = parsePositiveLimit(rawTimeout, '--timeout');
+      } catch (err) {
+        console.error(`✗ ${err.message}`);
         process.exitCode = 1;
         return;
       }
@@ -201,18 +243,14 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
   }
 
   if (sub === 'clean') {
-    const dbPath = resolve(cwd, historyDir, 'history.db');
-    if (!existsSync(dbPath)) {
-      throw new Error(
-        `SQLite history database not found at "${historyDir}/history.db". Clean is supported for local SQLite engine only.`
-      );
-    }
-
     const isAll = subArgs.includes('--all');
     const isDryRun = subArgs.includes('--dry-run');
     const isYes = subArgs.includes('--yes') || subArgs.includes('-y');
     const isVacuumExplicit = subArgs.includes('--vacuum');
     const isNoVacuum = subArgs.includes('--no-vacuum');
+    if (isVacuumExplicit && isNoVacuum) {
+      throw new Error('"--vacuum" and "--no-vacuum" are mutually exclusive.');
+    }
     const vacuumOption = isVacuumExplicit ? true : isNoVacuum ? false : undefined;
 
     const recentIdx = subArgs.indexOf('--recent');
@@ -220,8 +258,23 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
     const runIdIdx = subArgs.indexOf('--run-id');
     const runNameIdx = subArgs.indexOf('--run-name');
 
-    let recent = recentIdx >= 0 ? parseInt(subArgs[recentIdx + 1], 10) : undefined;
-    let keep = keepIdx >= 0 ? parseInt(subArgs[keepIdx + 1], 10) : undefined;
+    const targetSelectors = [];
+    if (isAll) targetSelectors.push('--all');
+    if (recentIdx >= 0) targetSelectors.push('--recent');
+    if (keepIdx >= 0) targetSelectors.push('--keep');
+    if (runIdIdx >= 0) targetSelectors.push('--run-id');
+    if (runNameIdx >= 0) targetSelectors.push('--run-name');
+    if (targetSelectors.length > 1) {
+      const formatted =
+        targetSelectors.length === 2
+          ? `"${targetSelectors[0]}" and "${targetSelectors[1]}"`
+          : targetSelectors.map((s) => `"${s}"`).join(', ');
+      throw new Error(`${formatted} are mutually exclusive.`);
+    }
+
+    let recent =
+      recentIdx >= 0 ? parsePositiveLimit(subArgs[recentIdx + 1], '--recent') : undefined;
+    let keep = keepIdx >= 0 ? parsePositiveLimit(subArgs[keepIdx + 1], '--keep') : undefined;
     let runId = runIdIdx >= 0 ? subArgs[runIdIdx + 1] : undefined;
     let runName = runNameIdx >= 0 ? subArgs[runNameIdx + 1] : undefined;
     let selectedRunIds = undefined;
@@ -229,17 +282,18 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
     const srMap = {};
     const runDetailMap = new Map();
 
-    if (recent !== undefined && (isNaN(recent) || recent <= 0)) {
-      throw new Error('Invalid value for --recent: must be a positive integer.');
-    }
-    if (keep !== undefined && (isNaN(keep) || keep < 0)) {
-      throw new Error('Invalid value for --keep: must be a non-negative integer.');
-    }
     if (runId !== undefined && !runId.trim()) {
       throw new Error('Invalid value for --run-id: run ID cannot be empty.');
     }
     if (runName !== undefined && !runName.trim()) {
       throw new Error('Invalid value for --run-name: run name cannot be empty.');
+    }
+
+    const dbPath = resolve(cwd, historyDir, 'history.db');
+    if (!existsSync(dbPath)) {
+      throw new Error(
+        `SQLite history database not found at "${historyDir}/history.db". Clean is supported for local SQLite engine only.`
+      );
     }
 
     const { SqliteHistoryStore } = await import('../../dist/index.js');
@@ -652,7 +706,13 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
 
   const isAllFlag = subArgs.includes('--all');
   const limitArgIdx = subArgs.indexOf('--limit');
-  const explicitLimit = limitArgIdx >= 0 ? parseInt(subArgs[limitArgIdx + 1], 10) : undefined;
+  if (TABLE_LIMIT_SUBS.has(sub) && isAllFlag && limitArgIdx >= 0) {
+    throw new Error('"--all" and "--limit" are mutually exclusive.');
+  }
+  const explicitLimit =
+    TABLE_LIMIT_SUBS.has(sub) && limitArgIdx >= 0
+      ? parsePositiveLimit(subArgs[limitArgIdx + 1], '--limit')
+      : undefined;
   const isExplicitInteractive = subArgs.includes('--interactive');
   const isInteractiveSession =
     isExplicitInteractive ||
@@ -742,24 +802,39 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
     }
 
     const columns = ['project_id', 'project_name', 'run_count', 'last_run_at', 'last_run_status'];
-    const rows = projects.map((pr) => ({
+    const allRows = projects.map((pr) => ({
       project_id: pr.projectId,
       project_name: pr.projectName,
       run_count: pr.runCount,
       last_run_at: pr.lastRunAt,
       last_run_status: pr.lastRunStatus,
     }));
-    printTable({ columns, rows }, 'No projects found.', 'projects');
+    const rows =
+      !isAllFlag && explicitLimit !== undefined ? allRows.slice(0, explicitLimit) : allRows;
+    printTable({ columns, rows }, 'No projects found.', 'projects', {
+      totalCount: allRows.length,
+    });
     return;
   }
 
+  const trendMetric =
+    sub === 'trend' || sub === 'trends'
+      ? extractPositionalArgs(subArgs.slice(1))[0] || 'passrate'
+      : undefined;
+  if (trendMetric !== undefined) {
+    validateTrendMetric(trendMetric);
+  }
+  const slowLimit = sub === 'slow' ? resolveSlowLimit(subArgs) : undefined;
+
   // Remote runs query: served before the local SQLite store opens so remote-only setups (fresh
   // CI checkouts without a local history.db) can browse the server. When --remote is requested
-  // but credentials are missing, warn and fall through to the local path instead of failing silently.
+  // but credentials are missing, or the request fails at the transport level (timeout, unreachable
+  // host, or malformed response), warn and fall through to the local path; HTTP project-scope
+  // rejections (400/403) are re-thrown.
   if (sub === 'runs' && subArgs.includes('--remote')) {
     const { remoteConfig, missing } = resolveRemoteBrowseOnce(subArgs, cwd, historyDir);
     if (remoteConfig) {
-      const { RemoteHistoryStore } = await import('../../dist/index.js');
+      const { RemoteHistoryStore, RemoteNetworkError } = await import('../../dist/index.js');
       const remoteStore = new RemoteHistoryStore({ ...remoteConfig, outputDir: historyDir });
       try {
         const { projectId, windowSize, executionEnvironment, testEnvironment } =
@@ -771,6 +846,7 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
             executionEnvironment,
             testEnvironment,
           },
+          sections: SECTION_FOR_SUB.runs,
         });
         const runsTable = buildRunsTable(history.runs || []);
         await handleDataset(runsTable, 'No historic test runs found.', 'runs', {
@@ -778,12 +854,16 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
           limit: explicitLimit,
           interactive: isInteractiveSession && !isExport,
         });
+        return;
+      } catch (err) {
+        warnRemoteNetworkFallback(err, RemoteNetworkError, 'runs');
       } finally {
         await remoteStore.close();
       }
-      return;
+    } else {
+      console.warn(remoteFallbackWarning(missing));
     }
-    console.warn(remoteFallbackWarning(missing));
+    // Fall through to the local SQLite path.
   }
 
   // Remote analytics (flaky, regressions, slow, trends, files, tests): the remote server
@@ -798,18 +878,25 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
       try {
         const { projectId, windowSize, executionEnvironment, testEnvironment } =
           parseHistoryQueryOptions(subArgs);
-        const analytics = await remoteStore.getHistoryAnalytics(windowSize, {
-          projectId,
-          executionEnvironment,
-          testEnvironment,
-        });
+        const analytics = await remoteStore.getHistoryAnalytics(
+          windowSize,
+          {
+            projectId,
+            executionEnvironment,
+            testEnvironment,
+          },
+          SECTION_FOR_SUB[sub]
+        );
         if (analytics) {
-          const slowLimit = sub === 'slow' ? resolveSlowLimit(subArgs) : undefined;
-          const trendMetric =
-            sub === 'trend' || sub === 'trends'
-              ? extractPositionalArgs(subArgs.slice(1))[0] || 'passrate'
-              : undefined;
-          const remoteTable = buildAnalyticsTable(sub, analytics, subArgs, slowLimit);
+          if (sub === 'tests' && analytics.tests === undefined) {
+            console.warn(
+              '⚠ Remote server did not include per-test history ("tests") in /api/v1/history — upgrade Zen Server for remote test history.'
+            );
+          }
+          const filterRows =
+            sub === 'files' ? analytics.files : sub === 'tests' ? analytics.tests : undefined;
+          warnMissingRemoteFilterFields(sub, filterRows, subArgs);
+          const remoteTable = buildAnalyticsTable(sub, analytics, subArgs, slowLimit, trendMetric);
           if (remoteTable) {
             const { emptyMessage, entityName } = analyticsDisplayMeta(sub, trendMetric);
             await handleDataset(remoteTable, emptyMessage, entityName, {
@@ -825,13 +912,7 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
           );
         }
       } catch (err) {
-        if (err instanceof RemoteNetworkError || err?.name === 'RemoteNetworkError') {
-          console.warn(
-            `⚠ Failed to fetch remote history analytics (${err.kind}): ${err.message} — falling back to local history.`
-          );
-        } else {
-          throw err;
-        }
+        warnRemoteNetworkFallback(err, RemoteNetworkError, 'analytics');
       } finally {
         await remoteStore.close();
       }
@@ -890,6 +971,11 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
   }
 
   if (sub === 'upload') {
+    if (!process.stdin.isTTY) {
+      throw new Error(
+        'Interactive run selection requires a TTY. Run "zr history upload" in an interactive terminal.'
+      );
+    }
     const dbPath = resolve(cwd, historyDir, 'history.db');
     if (!existsSync(dbPath)) {
       console.log(`No local SQLite history database found at "${historyDir}/history.db".`);
@@ -1072,7 +1158,6 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
     // matching the historical unbounded-window behavior; section caps are lifted so the CLI
     // shows every flaky/slow row instead of the dashboard's 100/20-row defaults.
     const analyticsWindow = windowSize ?? UNBOUNDED_WINDOW;
-    const slowLimit = sub === 'slow' ? resolveSlowLimit(subArgs) : undefined;
     const historyData = await store.getHistoryData({
       windowSize: analyticsWindow,
       filters: scopeFilters,
@@ -1126,14 +1211,7 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
 
       case 'trend':
       case 'trends': {
-        const positionalArgs = extractPositionalArgs(subArgs.slice(1));
-        const trendMetric = positionalArgs[0] || 'passrate';
-        if (trendMetric !== 'passrate' && trendMetric !== 'duration') {
-          throw new Error(
-            `Unknown trend metric "${trendMetric}". Available metrics: "passrate", "duration".`
-          );
-        }
-        const trendTable = buildAnalyticsTable(sub, historyData, subArgs);
+        const trendTable = buildAnalyticsTable(sub, historyData, subArgs, undefined, trendMetric);
         const { emptyMessage, entityName } = analyticsDisplayMeta(sub, trendMetric);
         await handleDataset(trendTable, emptyMessage, entityName, {
           all: isAllFlag,

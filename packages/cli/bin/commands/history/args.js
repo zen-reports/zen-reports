@@ -79,6 +79,27 @@ export function parseRangeSelection(input, max) {
   return Array.from(selected).sort((a, b) => a - b);
 }
 
+/** Flags across history CLI commands whose next argument is a flag value rather than a positional argument. */
+const VALUE_FLAGS = new Set([
+  '--limit',
+  '--export',
+  '-e',
+  '--project',
+  '--project-id',
+  '--project-name',
+  '--window-size',
+  '--execution-env',
+  '--test-env',
+  '--file',
+  '--run-id',
+  '--run-name',
+  '--server-url',
+  '--api-key',
+  '--timeout',
+  '--keep',
+  '--recent',
+]);
+
 /**
  * Extracts positional arguments from a CLI argument list by excluding flags and option parameter values.
  *
@@ -89,9 +110,59 @@ export function extractPositionalArgs(args) {
   return args.filter((arg, idx, arr) => {
     if (arg.startsWith('-')) return false;
     const prev = arr[idx - 1];
-    if (prev && (prev === '--limit' || prev === '--export' || prev === '-e')) return false;
+    if (prev && VALUE_FLAGS.has(prev)) return false;
     return true;
   });
+}
+
+/**
+ * Parses and strictly validates an integer CLI option value against a lower bound, rejecting
+ * missing/flag-like values, negative values below `min`, non-numeric text, and trailing junk.
+ *
+ * @param {string | undefined} rawValue - Raw string argument following the flag.
+ * @param {string} flagName - Flag name included in error messages.
+ * @param {number} min - Minimum allowed integer value (inclusive).
+ * @param {string} expectedLabel - Human-readable description of the expected value.
+ * @returns {number} Validated integer value.
+ */
+function parseIntegerFlag(rawValue, flagName, min, expectedLabel) {
+  if (rawValue === undefined || rawValue.startsWith('--') || /^-[a-zA-Z]/.test(rawValue)) {
+    throw new Error(`Missing value for ${flagName}`);
+  }
+  if (!/^\d+$/.test(rawValue)) {
+    throw new Error(`Invalid value for ${flagName}: "${rawValue}". Expected ${expectedLabel}.`);
+  }
+  const parsed = Number.parseInt(rawValue, 10);
+  if (!Number.isSafeInteger(parsed) || parsed < min) {
+    throw new Error(`Invalid value for ${flagName}: "${rawValue}". Expected ${expectedLabel}.`);
+  }
+  return parsed;
+}
+
+/**
+ * Parses and strictly validates a positive integer CLI option value (such as `--limit`
+ * or `--window-size`), rejecting missing values, `0`, negative numbers, non-numeric text,
+ * and trailing junk.
+ *
+ * @param {string | undefined} rawValue - Raw string argument following the flag.
+ * @param {string} [flagName='--limit'] - Flag name included in error messages.
+ * @returns {number} Validated positive integer.
+ */
+export function parsePositiveLimit(rawValue, flagName = '--limit') {
+  return parseIntegerFlag(rawValue, flagName, 1, 'a positive integer');
+}
+
+/**
+ * Parses and strictly validates a non-negative integer CLI option value (such as
+ * `summary --limit`), rejecting missing values, negative numbers, non-numeric text,
+ * and trailing junk.
+ *
+ * @param {string | undefined} rawValue - Raw string argument following the flag.
+ * @param {string} [flagName='--limit'] - Flag name included in error messages.
+ * @returns {number} Validated non-negative integer.
+ */
+export function parseNonNegativeInt(rawValue, flagName = '--limit') {
+  return parseIntegerFlag(rawValue, flagName, 0, 'a non-negative integer');
 }
 
 /**
@@ -116,12 +187,7 @@ export function parseHistoryQueryOptions(args) {
     };
   }
 
-  const windowSize = Number.parseInt(rawWindowSize, 10);
-  if (!Number.isFinite(windowSize) || windowSize <= 0) {
-    throw new Error(
-      `Invalid value for --window-size: "${rawWindowSize}". Expected a positive integer.`
-    );
-  }
+  const windowSize = parsePositiveLimit(rawWindowSize, '--window-size');
 
   return {
     projectId: projectId || undefined,

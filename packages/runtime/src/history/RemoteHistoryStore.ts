@@ -21,6 +21,7 @@ import type {
   AttachmentNoticeCategory,
   AttachmentNoticeSeverity,
   FailedAttempt,
+  HistoryAnalyticsSection,
   HistoryData,
   HistoryFilterOptions,
   HistoryQueryOptions,
@@ -146,11 +147,24 @@ const EPOCH_ISO = '1970-01-01T00:00:00.000Z';
 /**
  * Validates that a parsed `/api/v1/history` payload matches the `HistoryData` shape.
  *
+ * When `sections` is provided, only requested core sections (`runs`, `flaky`, `regressions`,
+ * `slowest`; with `project_trends` mapped to `runs`) are required to be arrays; omitted or
+ * `null` unrequested core sections are normalized to `[]` so servers that omit unrequested keys
+ * remain compatible. Any present-but-non-array section (core or optional, whether requested or
+ * not) throws `RemoteNetworkError('invalid-response', ...)`. Omitted optional sections (`files`,
+ * `tests`, `project_trends`) are left `undefined` so callers can detect missing server support
+ * and warn instead of throwing.
+ *
  * @param payload - Raw parsed JSON response body.
  * @param url - Request URL used for redacted error context.
- * @returns The validated `HistoryData` object.
+ * @param sections - Optional subset of sections requested by the caller.
+ * @returns The validated (and normalized) `HistoryData` object.
  */
-function validateHistoryData(payload: unknown, url: string): HistoryData {
+function validateHistoryData(
+  payload: unknown,
+  url: string,
+  sections?: readonly HistoryAnalyticsSection[]
+): HistoryData {
   if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) {
     throw new RemoteNetworkError(
       'invalid-response',
@@ -158,7 +172,18 @@ function validateHistoryData(payload: unknown, url: string): HistoryData {
     );
   }
   const record = payload as Record<string, unknown>;
-  for (const field of ['runs', 'flaky', 'regressions', 'slowest'] as const) {
+  const coreFields = ['runs', 'flaky', 'regressions', 'slowest'] as const;
+  const requestedSet =
+    sections && sections.length > 0
+      ? new Set(sections.map((s) => (s === 'project_trends' ? 'runs' : s)))
+      : null;
+
+  for (const field of coreFields) {
+    const isRequired = requestedSet === null || requestedSet.has(field);
+    if (record[field] == null && !isRequired) {
+      record[field] = [];
+      continue;
+    }
     if (!Array.isArray(record[field])) {
       throw new RemoteNetworkError(
         'invalid-response',
@@ -174,7 +199,22 @@ function validateHistoryData(payload: unknown, url: string): HistoryData {
       );
     }
   }
-  return payload as HistoryData;
+  return record as unknown as HistoryData;
+}
+
+/**
+ * Logs a warning when the remote server signals truncated history sections via `X-Zen-Truncated`.
+ *
+ * @param res - Fetch response from `/api/v1/history`.
+ * @returns {void}
+ */
+function warnIfTruncated(res: Response): void {
+  const truncated = res.headers?.get?.('X-Zen-Truncated');
+  if (truncated) {
+    console.warn(
+      `[RemoteHistoryStore] Remote history response was truncated (${truncated}); newest runs were retained up to the server row cap. Narrow --window-size or add --project to see complete results.`
+    );
+  }
 }
 
 /**
@@ -1068,12 +1108,14 @@ export class RemoteHistoryStore implements HistoryStore {
    * @param windowSize - Maximum number of runs to request.
    * @param filters - Normalized history filter options.
    * @param limitParamName - Query parameter name for the run limit (`windowSize` or `limit`).
+   * @param sections - Optional subset of analytics sections to request on `/api/v1/history`.
    * @returns Populated `URLSearchParams` instance.
    */
   private buildHistoryQueryParams(
     windowSize: number,
     filters: HistoryFilterOptions,
-    limitParamName: 'windowSize' | 'limit' = 'windowSize'
+    limitParamName: 'windowSize' | 'limit' = 'windowSize',
+    sections?: readonly HistoryAnalyticsSection[]
   ): URLSearchParams {
     const effectiveProjectId = filters.projectId ?? this.projectId;
     const params = new URLSearchParams({ [limitParamName]: String(windowSize) });
@@ -1085,6 +1127,12 @@ export class RemoteHistoryStore implements HistoryStore {
     }
     if (filters.testEnvironment) {
       params.set('testEnvironment', filters.testEnvironment);
+    }
+    if (limitParamName === 'windowSize' && sections && sections.length > 0) {
+      // Remote servers do not expose a standalone `project_trends` section; per-run
+      // `project_durations` are returned inside `runs`, so map `project_trends` -> `runs`.
+      const mapped = new Set(sections.map((s) => (s === 'project_trends' ? 'runs' : s)));
+      params.set('sections', Array.from(mapped).join(','));
     }
     return params;
   }
@@ -1102,22 +1150,25 @@ export class RemoteHistoryStore implements HistoryStore {
    *
    * @param windowSize - Maximum number of runs to aggregate (default: 50).
    * @param projectIdOrFilters - Optional project ID string or filter options; projectId defaults to the store's configured projectId.
+   * @param sections - Optional subset of analytics sections to request via `?sections=`.
    * @returns The aggregated history payload, or `null` when the server does not expose `/api/v1/history`.
    */
   async getHistoryAnalytics(
     windowSize = 50,
-    projectIdOrFilters?: string | HistoryFilterOptions
+    projectIdOrFilters?: string | HistoryFilterOptions,
+    sections?: readonly HistoryAnalyticsSection[]
   ): Promise<HistoryData | null> {
     const filters = normalizeHistoryFilters(projectIdOrFilters);
-    const params = this.buildHistoryQueryParams(windowSize, filters);
+    const params = this.buildHistoryQueryParams(windowSize, filters, 'windowSize', sections);
 
     const historyUrl = `${this.serverUrl}/api/v1/history?${params.toString()}`;
     const res = await this.fetchWithTimeout(historyUrl, {
       headers: this.getHeaders(),
     });
     if (res.ok) {
+      warnIfTruncated(res);
       const payload = await this.parseJsonResponse<unknown>(res, historyUrl);
-      return validateHistoryData(payload, historyUrl);
+      return validateHistoryData(payload, historyUrl, sections);
     }
     if (res.status === 400 || res.status === 403) {
       const detail = await this.readErrorMessage(res);
@@ -1141,16 +1192,24 @@ export class RemoteHistoryStore implements HistoryStore {
    * legacy `/api/v1/runs` fallback. A timeout or network error on `/api/v1/history` aborts
    * immediately without attempting the fallback.
    *
-   * Optional `limits` and `sections` fields are ignored here; the remote server returns its full
-   * `/api/v1/history` payload subject to server-side caps.
+   * Optional `limits` is ignored here; optional `sections` is forwarded via `?sections=` (older
+   * servers ignore unknown query parameters and return the full payload). When the legacy
+   * `/api/v1/runs` fallback triggers (non-OK `/api/v1/history` response other than 400/403),
+   * `options.sections` is ignored and a runs-only payload is returned with all other sections
+   * set to `[]`.
    *
-   * @param options - Query options (uses `windowSize` default `50` and `filters`; ignores `limits` and `sections`).
+   * @param options - Query options (`windowSize` default `50`, `filters`, and optional `sections`; ignores `limits`).
    * @returns Historical run dataset.
    */
   async getHistoryData(options: HistoryQueryOptions = {}): Promise<HistoryData> {
     const windowSize = options.windowSize ?? 50;
     const filters = options.filters ?? {};
-    const historyParams = this.buildHistoryQueryParams(windowSize, filters);
+    const historyParams = this.buildHistoryQueryParams(
+      windowSize,
+      filters,
+      'windowSize',
+      options.sections
+    );
     const deadline = Date.now() + this.timeoutMs;
 
     const historyUrl = `${this.serverUrl}/api/v1/history?${historyParams.toString()}`;
@@ -1161,8 +1220,9 @@ export class RemoteHistoryStore implements HistoryStore {
     );
 
     if (res.ok) {
+      warnIfTruncated(res);
       const payload = await this.parseJsonResponse<unknown>(res, historyUrl);
-      return validateHistoryData(payload, historyUrl);
+      return validateHistoryData(payload, historyUrl, options.sections);
     }
 
     if (res.status === 400 || res.status === 403) {
@@ -1400,6 +1460,8 @@ export class RemoteHistoryStore implements HistoryStore {
       testRun: {
         projectName: run.projectName,
         testRunName: run.runName,
+        executorName: run.executorName ?? undefined,
+        executorEmail: run.executorEmail ?? undefined,
         runner,
         summary,
         suites: buildSuitesFromCases(testCases),

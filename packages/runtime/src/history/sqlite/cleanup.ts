@@ -62,17 +62,76 @@ function resolveContainedAttachmentPath(filePath: string, baseDir: string): stri
 }
 
 /**
+ * Resolves unique contained attachment file paths belonging to `targetRunIds` that are
+ * not referenced by any surviving run outside `targetRunIds`.
+ *
+ * @param db - Open SQLite database connection.
+ * @param targetRunIds - Run IDs being deleted (or previewed for deletion).
+ * @param baseDir - Absolute directory attachment paths are resolved against.
+ * @returns Deduplicated absolute paths safe to delete or count as removable.
+ */
+function collectUnreferencedAttachmentPaths(
+  db: SqliteDatabase,
+  targetRunIds: string[],
+  baseDir: string
+): string[] {
+  if (targetRunIds.length === 0) return [];
+  const candidates = new Set<string>();
+
+  if (targetRunIds.length <= IN_CHUNK_SIZE) {
+    const placeholders = targetRunIds.map(() => '?').join(',');
+    const targetRows = db
+      .prepare(
+        `SELECT DISTINCT file_path FROM history_attachments WHERE run_id IN (${placeholders})`
+      )
+      .all(...targetRunIds) as { file_path: string }[];
+    for (const row of targetRows) {
+      const fullPath = resolveContainedAttachmentPath(row.file_path, baseDir);
+      if (fullPath) candidates.add(fullPath);
+    }
+
+    if (candidates.size === 0) return [];
+
+    // Single SQL anti-set pass: avoids loading all run IDs or scanning per surviving chunk.
+    const survivingRows = db
+      .prepare(
+        `SELECT DISTINCT file_path FROM history_attachments WHERE run_id NOT IN (${placeholders})`
+      )
+      .all(...targetRunIds) as { file_path: string }[];
+    for (const row of survivingRows) {
+      const fullPath = resolveContainedAttachmentPath(row.file_path, baseDir);
+      if (fullPath) candidates.delete(fullPath);
+    }
+    return [...candidates];
+  }
+
+  // Bulk fallback (> IN_CHUNK_SIZE target runs): single scan without hitting SQLite's bound-parameter limit.
+  const targetRunSet = new Set(targetRunIds);
+  const surviving = new Set<string>();
+  const allRows = db
+    .prepare('SELECT DISTINCT run_id, file_path FROM history_attachments')
+    .all() as { run_id: string; file_path: string }[];
+  for (const row of allRows) {
+    const fullPath = resolveContainedAttachmentPath(row.file_path, baseDir);
+    if (!fullPath) continue;
+    if (targetRunSet.has(row.run_id)) candidates.add(fullPath);
+    else surviving.add(fullPath);
+  }
+  for (const fullPath of surviving) {
+    candidates.delete(fullPath);
+  }
+  return [...candidates];
+}
+
+/**
  * Deletes attachment files from disk, ignoring missing files and deletion errors.
  *
- * @param attachments - Rows carrying relative attachment file paths.
- * @param baseDir - Directory attachment paths are resolved against.
+ * @param filePaths - Deduplicated, containment-validated absolute attachment paths.
  * @returns Number of files successfully deleted.
  */
-function deleteAttachmentFiles(attachments: { file_path: string }[], baseDir: string): number {
+function deleteAttachmentFiles(filePaths: string[]): number {
   let deleted = 0;
-  for (const item of attachments) {
-    const fullPath = resolveContainedAttachmentPath(item.file_path, baseDir);
-    if (!fullPath) continue;
+  for (const fullPath of filePaths) {
     if (fs.existsSync(fullPath)) {
       try {
         fs.unlinkSync(fullPath);
@@ -86,17 +145,14 @@ function deleteAttachmentFiles(attachments: { file_path: string }[], baseDir: st
 }
 
 /**
- * Counts attachment files that would be deleted without removing them.
+ * Counts existing attachment files that would be deleted without removing them.
  *
- * @param attachments - Rows carrying relative attachment file paths.
- * @param baseDir - Directory attachment paths are resolved against.
- * @returns Number of existing contained files matching the cleanup target.
+ * @param filePaths - Deduplicated, containment-validated absolute attachment paths.
+ * @returns Number of existing files matching the cleanup target.
  */
-function countAttachmentFiles(attachments: { file_path: string }[], baseDir: string): number {
+function countAttachmentFiles(filePaths: string[]): number {
   let count = 0;
-  for (const item of attachments) {
-    const fullPath = resolveContainedAttachmentPath(item.file_path, baseDir);
-    if (!fullPath) continue;
+  for (const fullPath of filePaths) {
     if (fs.existsSync(fullPath)) {
       count++;
     }
@@ -263,18 +319,10 @@ export function cleanHistory(
     deletedTestCases += Number(testCasesCountRow?.count || 0);
   }
 
-  // Retrieve all attachment file paths for deletion (chunked likewise)
-  const attachmentsToPrune: { file_path: string }[] = [];
-  for (const runIdChunk of chunk(targetRunIds, IN_CHUNK_SIZE)) {
-    const placeholders = runIdChunk.map(() => '?').join(',');
-    attachmentsToPrune.push(
-      ...(db
-        .prepare(`SELECT file_path FROM history_attachments WHERE run_id IN (${placeholders})`)
-        .all(...runIdChunk) as { file_path: string }[])
-    );
-  }
-
   const baseDir = resolveAttachmentBaseDir(outputDir, dbPath);
+
+  // Resolve unique attachment file paths no longer referenced by any surviving run
+  const attachmentsToPrune = collectUnreferencedAttachmentPaths(db, targetRunIds, baseDir);
 
   let didVacuum = false;
 
@@ -308,8 +356,8 @@ export function cleanHistory(
 
   // Clean up physical attachment files, or count the ones a dry run would remove
   const deletedAttachments = !dryRun
-    ? deleteAttachmentFiles(attachmentsToPrune, baseDir)
-    : countAttachmentFiles(attachmentsToPrune, baseDir);
+    ? deleteAttachmentFiles(attachmentsToPrune)
+    : countAttachmentFiles(attachmentsToPrune);
 
   return {
     deletedRunIds: targetRunIds,
@@ -352,17 +400,12 @@ export function pruneRuns(
 
   const oldRunIds = oldRuns.map((r) => r.run_id);
 
-  // Find all attachment paths for these runs to delete files from disk (chunked to
-  // respect SQLite's bound-parameter limit for large prune sets)
-  const attachmentsToPrune: { file_path: string }[] = [];
-  for (const runIdChunk of chunk(oldRunIds, IN_CHUNK_SIZE)) {
-    const placeholders = runIdChunk.map(() => '?').join(',');
-    attachmentsToPrune.push(
-      ...(db
-        .prepare(`SELECT file_path FROM history_attachments WHERE run_id IN (${placeholders})`)
-        .all(...runIdChunk) as { file_path: string }[])
-    );
-  }
+  // Find unique attachment paths no longer referenced by any retained run
+  const attachmentsToPrune = collectUnreferencedAttachmentPaths(
+    db,
+    oldRunIds,
+    resolveAttachmentBaseDir(outputDir, dbPath)
+  );
 
   // Delete records from database inside a transaction (history_runs cascades to
   // test cases and attachments) so a mid-way failure cannot leave a partial prune.
@@ -380,7 +423,7 @@ export function pruneRuns(
 
   // Clean up physical attachment files on disk
   if (attachmentsToPrune.length > 0) {
-    deleteAttachmentFiles(attachmentsToPrune, resolveAttachmentBaseDir(outputDir, dbPath));
+    deleteAttachmentFiles(attachmentsToPrune);
   }
 }
 

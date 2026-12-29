@@ -1,6 +1,6 @@
 import { missingCredentialsClause } from '../common.js';
 import { formatDuration } from '@zen-reports/zen-core';
-import { extractPositionalArgs, parseDatasetFilters } from './args.js';
+import { extractPositionalArgs, parseDatasetFilters, parsePositiveLimit } from './args.js';
 
 /**
  * Builds the warning printed when `--remote` is requested but remote history
@@ -26,9 +26,11 @@ export const ANALYTICS_SUBS = ['flaky', 'regressions', 'slow', 'trend', 'trends'
  */
 export function resolveSlowLimit(subArgs) {
   const limitArgIdx = subArgs.indexOf('--limit');
+  if (limitArgIdx >= 0) {
+    return parsePositiveLimit(subArgs[limitArgIdx + 1], '--limit');
+  }
   const positional = extractPositionalArgs(subArgs.slice(1)).find((arg) => /^\d+$/.test(arg));
-  const rawLimit = limitArgIdx >= 0 ? subArgs[limitArgIdx + 1] : positional;
-  return Math.max(1, parseInt(rawLimit, 10) || 10);
+  return positional !== undefined ? parsePositiveLimit(positional, '--limit') : 10;
 }
 
 /**
@@ -143,6 +145,69 @@ function buildTrendsTable(metric, runs) {
 }
 
 /**
+ * Checks whether any row in a `files` payload uses the legacy compact remote schema
+ * (`test_count` / `fail_count` without per-status breakdown fields).
+ *
+ * @param {object[]} rows - HistoryFileRow entries from `/api/v1/history` or SQLite.
+ * @returns {boolean} True when at least one row uses compact legacy fields.
+ */
+export function hasCompactFileRows(rows) {
+  return (rows || []).some((row) => row.total === undefined && row.test_count !== undefined);
+}
+
+/**
+ * Emits warnings when remote `files` or `tests` rows omit fields required by active
+ * `--run-id` or `--project-name` filters, or when compact legacy file rows are returned.
+ *
+ * @param {string} sub - Analytics subcommand (`files` or `tests`).
+ * @param {object[]} rows - Remote analytics rows for the subcommand.
+ * @param {string[]} subArgs - Raw CLI arguments scanned for `--run-id` and `--project-name`.
+ * @param {(message: string) => void} [warn=console.warn] - Warning output sink.
+ * @returns {void}
+ */
+export function warnMissingRemoteFilterFields(sub, rows, subArgs, warn = console.warn) {
+  if (sub !== 'files' && sub !== 'tests') return;
+  const list = Array.isArray(rows) ? rows : [];
+  if (sub === 'files' && hasCompactFileRows(list)) {
+    warn(
+      '⚠ Remote server returned legacy compact file rows — passed/failed are derived from test_count/fail_count, and flaky/timed_out/interrupted/skipped breakdown counts are unavailable. Upgrade Zen Server for full file history.'
+    );
+  }
+  const { runId: runIdFilter, projectName: projectNameFilter } = parseDatasetFilters(subArgs);
+  const label = sub === 'files' ? 'file' : 'test';
+  if (
+    runIdFilter !== undefined &&
+    list.length > 0 &&
+    list.every((row) => row.run_id === undefined)
+  ) {
+    warn(
+      `⚠ Remote server ${label} history rows do not include "run_id" — --run-id filtering cannot match remote rows. Upgrade Zen Server for per-run ${label} history.`
+    );
+  }
+  if (
+    projectNameFilter !== undefined &&
+    list.length > 0 &&
+    list.every((row) => row.project === undefined)
+  ) {
+    warn(
+      `⚠ Remote server ${label} history rows do not include "project" — --project-name filtering cannot match remote rows. Upgrade Zen Server for per-project ${label} history.`
+    );
+  }
+}
+
+/**
+ * Validates that a requested trend metric is supported (`passrate` or `duration`).
+ *
+ * @param {string} metric - Trend metric argument provided by the user.
+ * @returns {void}
+ */
+export function validateTrendMetric(metric) {
+  if (metric !== 'passrate' && metric !== 'duration') {
+    throw new Error(`Unknown trend metric "${metric}". Available metrics: "passrate", "duration".`);
+  }
+}
+
+/**
  * Aggregates per-run file rows into the cross-run per-file summary, applying optional
  * `--file`, `--run-id`, and `--project-name` filters.
  *
@@ -170,6 +235,7 @@ function buildFilesTable(rows, subArgs) {
       agg = {
         file: row.file,
         runs: new Set(),
+        runCountFallback: 0,
         total: 0,
         passed: 0,
         flaky: 0,
@@ -181,10 +247,15 @@ function buildFilesTable(rows, subArgs) {
       byFile.set(row.file, agg);
     }
     if (row.run_id) agg.runs.add(row.run_id);
-    agg.total += row.total ?? 0;
-    agg.passed += row.passed ?? 0;
+    else if (row.run_count !== undefined) agg.runCountFallback += row.run_count;
+    const failedCount = row.failed ?? row.fail_count ?? 0;
+    agg.total += row.total ?? row.test_count ?? 0;
+    // Legacy compact rows omit status breakdowns, so deriving passed as (test_count - fail_count)
+    // is an approximation that folds skipped/flaky/timed_out/interrupted into passed/failed.
+    agg.passed +=
+      row.passed ?? (row.test_count !== undefined ? Math.max(0, row.test_count - failedCount) : 0);
     agg.flaky += row.flaky ?? 0;
-    agg.failed += row.failed ?? 0;
+    agg.failed += failedCount;
     agg.timed_out += row.timed_out ?? 0;
     agg.interrupted += row.interrupted ?? 0;
     agg.skipped += row.skipped ?? 0;
@@ -204,7 +275,7 @@ function buildFilesTable(rows, subArgs) {
   ];
   const result = [...byFile.values()].map((agg) => ({
     file: agg.file,
-    runs: agg.runs.size,
+    runs: agg.runs.size > 0 ? agg.runs.size : agg.runCountFallback,
     total_tests: agg.total,
     passed: agg.passed,
     flaky: agg.flaky,
@@ -323,9 +394,10 @@ function buildTestsTable(rows, subArgs) {
  * @param {object} analytics - Aggregated HistoryData payload.
  * @param {string[]} subArgs - Raw CLI arguments (used for slow limit and files/tests filters).
  * @param {number} [slowLimit] - Row limit for the slow subcommand.
+ * @param {string} [trendMetric] - Pre-validated trend metric ("passrate" or "duration").
  * @returns {{ columns: string[], rows: object[] } | null} Display table, or null for unmapped subcommands.
  */
-export function buildAnalyticsTable(sub, analytics, subArgs, slowLimit) {
+export function buildAnalyticsTable(sub, analytics, subArgs, slowLimit, trendMetric) {
   if (sub === 'flaky') {
     const columns = [
       'suite',
@@ -404,7 +476,7 @@ export function buildAnalyticsTable(sub, analytics, subArgs, slowLimit) {
     return { columns, rows };
   }
   if (sub === 'trend' || sub === 'trends') {
-    const metric = extractPositionalArgs(subArgs.slice(1))[0] || 'passrate';
+    const metric = trendMetric ?? (extractPositionalArgs(subArgs.slice(1))[0] || 'passrate');
     return buildTrendsTable(metric, analytics.runs || []);
   }
   if (sub === 'files') {

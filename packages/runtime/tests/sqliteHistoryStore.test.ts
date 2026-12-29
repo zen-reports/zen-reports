@@ -3,6 +3,8 @@ import * as os from 'node:os';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { SqliteHistoryStore } from '../src/history/sqlite/SqliteHistoryStore.js';
+import { pruneRuns } from '../src/history/sqlite/cleanup.js';
+import type { SqliteDatabase } from '../src/history/sqlite/types.js';
 import type { ResultSummary, TestCase } from '@zen-reports/zen-core';
 
 const tempDirs: string[] = [];
@@ -551,6 +553,156 @@ test.describe('SqliteHistoryStore Tests', () => {
     expect(result.deletedRunIds).toEqual([runId]);
     expect(result.deletedTestCases).toBe(1);
     expect(result.deletedAttachments).toBe(1);
+
+    await store.close();
+  });
+
+  test('preserves shared attachment files still referenced by surviving runs and deduplicates counts', async () => {
+    const tempDir = makeTempDir('clean-shared-attachments-');
+    const attDir = path.join(tempDir, 'attachments');
+    fs.mkdirSync(attDir, { recursive: true });
+    const sharedPath = path.join(attDir, 'shared.txt');
+    const oldOnlyPath = path.join(attDir, 'old-only.txt');
+    fs.writeFileSync(sharedPath, 'shared');
+    fs.writeFileSync(oldOnlyPath, 'old-only');
+
+    const dbPath = path.join(tempDir, 'history.db');
+    const store = new SqliteHistoryStore({ dbPath });
+    await store.init();
+
+    await store.saveRun({
+      startTime: '2026-11-01T10:00:00.000Z',
+      testRunName: 'Run 1',
+      projectId: 'suite',
+      projectName: 'Suite',
+      outputDir: tempDir,
+      summary: createSummary({ startTime: '2026-11-01T10:00:00.000Z' }),
+      endedAt: '2026-11-01T10:01:00.000Z',
+      testCases: [
+        createTestCase({
+          attachments: [
+            { name: 'shared', path: './attachments/shared.txt', contentType: 'text/plain' },
+            { name: 'old-only', path: './attachments/old-only.txt', contentType: 'text/plain' },
+          ],
+        }),
+      ],
+    });
+
+    await store.saveRun({
+      startTime: '2026-11-02T10:00:00.000Z',
+      testRunName: 'Run 2',
+      projectId: 'suite',
+      projectName: 'Suite',
+      outputDir: tempDir,
+      summary: createSummary({ startTime: '2026-11-02T10:00:00.000Z' }),
+      endedAt: '2026-11-02T10:01:00.000Z',
+      testCases: [
+        createTestCase({
+          attachments: [
+            { name: 'shared', path: './attachments/shared.txt', contentType: 'text/plain' },
+            { name: 'old-only', path: 'attachments/old-only.txt', contentType: 'text/plain' },
+          ],
+        }),
+      ],
+    });
+
+    // Latest run uses a non-prefixed path for the same shared file
+    await store.saveRun({
+      startTime: '2026-11-03T10:00:00.000Z',
+      testRunName: 'Run 3',
+      projectId: 'suite',
+      projectName: 'Suite',
+      outputDir: tempDir,
+      summary: createSummary({ startTime: '2026-11-03T10:00:00.000Z' }),
+      endedAt: '2026-11-03T10:01:00.000Z',
+      testCases: [
+        createTestCase({
+          attachments: [
+            { name: 'shared', path: 'attachments/shared.txt', contentType: 'text/plain' },
+          ],
+        }),
+      ],
+    });
+
+    // Dry run for --all deduplicates shared rows to the 2 distinct files on disk
+    const allDryRun = await store.cleanHistory({ all: true, dryRun: true, outputDir: tempDir });
+    expect(allDryRun.deletedAttachments).toBe(2);
+
+    // Dry run for --keep 1 only counts old-only.txt (shared.txt is still referenced by Run 3)
+    const keepDryRun = await store.cleanHistory({ keep: 1, dryRun: true, outputDir: tempDir });
+    expect(keepDryRun.deletedAttachments).toBe(1);
+    expect(fs.existsSync(sharedPath)).toBe(true);
+    expect(fs.existsSync(oldOnlyPath)).toBe(true);
+
+    // Deleting the oldest 2 runs removes old-only.txt and keeps shared.txt intact
+    const keepResult = await store.cleanHistory({ keep: 1, dryRun: false, outputDir: tempDir });
+    expect(keepResult.deletedRunIds).toHaveLength(2);
+    expect(keepResult.deletedAttachments).toBe(1);
+    expect(fs.existsSync(oldOnlyPath)).toBe(false);
+    expect(fs.existsSync(sharedPath)).toBe(true);
+
+    // Deleting the final run now removes shared.txt and reports 1 file deleted
+    const finalResult = await store.cleanHistory({ recent: 1, dryRun: false, outputDir: tempDir });
+    expect(finalResult.deletedRunIds).toHaveLength(1);
+    expect(finalResult.deletedAttachments).toBe(1);
+    expect(fs.existsSync(sharedPath)).toBe(false);
+
+    await store.close();
+  });
+
+  test('pruneRuns preserves shared attachment files still referenced by retained runs', async () => {
+    const tempDir = makeTempDir('prune-shared-attachments-');
+    const attDir = path.join(tempDir, 'attachments');
+    fs.mkdirSync(attDir, { recursive: true });
+    const sharedPath = path.join(attDir, 'shared.txt');
+    const oldOnlyPath = path.join(attDir, 'old-only.txt');
+    fs.writeFileSync(sharedPath, 'shared');
+    fs.writeFileSync(oldOnlyPath, 'old-only');
+
+    const dbPath = path.join(tempDir, 'history.db');
+    const store = new SqliteHistoryStore({ dbPath });
+    await store.init();
+
+    await store.saveRun({
+      startTime: '2026-11-01T10:00:00.000Z',
+      testRunName: 'Old Run',
+      projectId: 'suite',
+      projectName: 'Suite',
+      outputDir: tempDir,
+      summary: createSummary({ startTime: '2026-11-01T10:00:00.000Z' }),
+      endedAt: '2026-11-01T10:01:00.000Z',
+      testCases: [
+        createTestCase({
+          attachments: [
+            { name: 'shared', path: './attachments/shared.txt', contentType: 'text/plain' },
+            { name: 'old-only', path: './attachments/old-only.txt', contentType: 'text/plain' },
+          ],
+        }),
+      ],
+    });
+
+    await store.saveRun({
+      startTime: '2026-11-02T10:00:00.000Z',
+      testRunName: 'Latest Run',
+      projectId: 'suite',
+      projectName: 'Suite',
+      outputDir: tempDir,
+      summary: createSummary({ startTime: '2026-11-02T10:00:00.000Z' }),
+      endedAt: '2026-11-02T10:01:00.000Z',
+      testCases: [
+        createTestCase({
+          attachments: [
+            { name: 'shared', path: './attachments/shared.txt', contentType: 'text/plain' },
+          ],
+        }),
+      ],
+    });
+
+    const db = (store as unknown as { db: SqliteDatabase }).db;
+    pruneRuns(db, 1, dbPath, tempDir);
+
+    expect(fs.existsSync(oldOnlyPath)).toBe(false);
+    expect(fs.existsSync(sharedPath)).toBe(true);
 
     await store.close();
   });

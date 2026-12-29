@@ -533,6 +533,91 @@ test.describe('Summary Remote Fallback (--remote)', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  test('supports --server-url/--api-key flags and env vars without a remote config file', async () => {
+    const { handleSummary } = await import('../bin/commands/summary.js');
+    const dir = mkdtempSync(join(tmpdir(), 'zen-summary-flags-'));
+    mkdirSync(join(dir, 'zen-report'), { recursive: true });
+    vi.stubEnv('ZEN_SERVER_URL', '');
+    vi.stubEnv('ZEN_SERVER_API_KEY', '');
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: unknown) => {
+        if (String(url).includes('/api/v1/history')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              generated_at: '2026-02-01T00:00:00.000Z',
+              runs: [
+                {
+                  run_id: 'run-flag',
+                  run_name: 'Flag Run',
+                  started_at: '2026-02-01T00:00:00.000Z',
+                },
+              ],
+              flaky: [],
+              regressions: [],
+              slowest: [],
+              files: [],
+              tests: [],
+            }),
+          };
+        }
+        if (String(url).includes('/api/v1/runs/run-flag')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              run: {
+                id: 'run-flag',
+                runName: 'Flag Run',
+                projectName: 'Flag Project',
+                executorName: 'Flag Runner',
+                executorEmail: 'runner@example.com',
+                startedAt: '2026-02-01T00:00:00.000Z',
+                endedAt: '2026-02-01T00:00:30.000Z',
+                runDurationMs: 30000,
+                runTotal: 2,
+                runPassed: 2,
+                runFailed: 0,
+                runSkipped: 0,
+                runTimedOut: 0,
+                runInterrupted: 0,
+              },
+              testCases: [],
+            }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({}) };
+      })
+    );
+
+    const spy = vi.spyOn(console, 'log');
+    try {
+      await handleSummary(dir, [
+        '--remote',
+        '--server-url',
+        'https://flag.example.com',
+        '--api-key',
+        'flag-key',
+      ]);
+      const flagOut = spy.mock.calls.map((c) => c.join(' ')).join('\n');
+      expect(flagOut).toContain('### 📊 Test Run Summary: Flag Project — Flag Run');
+      expect(flagOut).toContain('**Executed by:** `Flag Runner`');
+
+      spy.mockClear();
+      vi.stubEnv('ZEN_SERVER_URL', 'https://env.example.com');
+      vi.stubEnv('ZEN_SERVER_API_KEY', 'env-key');
+      await handleSummary(dir, ['--remote']);
+      const envOut = spy.mock.calls.map((c) => c.join(' ')).join('\n');
+      expect(envOut).toContain('### 📊 Test Run Summary: Flag Project — Flag Run');
+    } finally {
+      spy.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 test.describe('History Report Remote Without Local Database', () => {
@@ -571,10 +656,13 @@ test.describe('History Report Remote Without Local Database', () => {
       }))
     );
 
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       await handleHistory(['report', '--remote'], dir);
       expect(existsSync(join(dir, 'zen-report', 'history.json'))).toBe(true);
+      expect(logSpy).toHaveBeenCalledWith('✓ Generated "zen-report/history.json" (0 runs).');
     } finally {
+      logSpy.mockRestore();
       rmSync(dir, { recursive: true, force: true });
     }
   });
@@ -1077,6 +1165,28 @@ test.describe('Analytics Table Builder', () => {
       runs: 1,
       total_tests: 5,
       pass_rate: 100,
+    });
+  });
+
+  test('supports compact remote file rows with run_count, test_count, and fail_count', async () => {
+    const build = await loadBuilder();
+    const files = [
+      {
+        file: '/tests/failures.spec.ts',
+        run_count: 6,
+        test_count: 72,
+        fail_count: 30,
+        avg_duration_ms: 6527,
+      },
+    ];
+    const table = build('files', { files }, ['files']);
+    expect(table?.rows[0]).toMatchObject({
+      file: '/tests/failures.spec.ts',
+      runs: 6,
+      total_tests: 72,
+      passed: 42,
+      failed: 30,
+      pass_rate: 58.3,
     });
   });
 
@@ -1984,9 +2094,409 @@ test.describe('Local Analytics & Remote Isolation Coverage', () => {
       const testsOut = await runSub(['tests', '--all']);
       expect(testsOut).toContain('regressing test');
       expect(testsOut).toContain('slow test');
+
+      const reportOut = await runSub(['report']);
+      expect(reportOut).toContain('✓ Generated "zen-report/history.json" (2 runs).');
     } finally {
       await store.close();
       logSpy.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('validates trend metric, warns on missing remote fields, and rejects non-TTY upload', async () => {
+    const { handleHistory } = await import('../bin/commands/history.js');
+    const dir = mkdtempSync(join(tmpdir(), 'zen-remote-guards-'));
+    mkdirSync(join(dir, 'zen-report'), { recursive: true });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          schemaVersion: 1,
+          windowSize: 50,
+          runs: [],
+          flaky: [],
+          regressions: [],
+          slowest: [],
+          files: [{ file: '/tests/a.spec.ts', run_count: 1, test_count: 2, fail_count: 0 }],
+        }),
+      }))
+    );
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const originalIsTTY = process.stdin.isTTY;
+    Object.defineProperty(process.stdin, 'isTTY', { value: false, configurable: true });
+    try {
+      await expect(
+        handleHistory(
+          [
+            'trends',
+            'bogus',
+            '--remote',
+            '--server-url',
+            'https://zen.example.com',
+            '--api-key',
+            'k',
+          ],
+          dir
+        )
+      ).rejects.toThrow(/Unknown trend metric "bogus"/);
+
+      await handleHistory(
+        ['tests', '--remote', '--server-url', 'https://zen.example.com', '--api-key', 'k'],
+        dir
+      );
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining('did not include per-test history')
+      );
+
+      warnSpy.mockClear();
+      await handleHistory(
+        [
+          'files',
+          '--remote',
+          '--run-id',
+          'run-1',
+          '--project-name',
+          'chromium',
+          '--server-url',
+          'https://zen.example.com',
+          '--api-key',
+          'k',
+        ],
+        dir
+      );
+      const warnings = warnSpy.mock.calls.map((c) => c.join(' ')).join('\n');
+      expect(warnings).toContain('do not include "run_id"');
+      expect(warnings).toContain('do not include "project"');
+
+      await expect(
+        handleHistory(['upload', '--server-url', 'https://zen.example.com', '--api-key', 'k'], dir)
+      ).rejects.toThrow(/requires a TTY/);
+    } finally {
+      Object.defineProperty(process.stdin, 'isTTY', { value: originalIsTTY, configurable: true });
+      warnSpy.mockRestore();
+      logSpy.mockRestore();
+      vi.unstubAllGlobals();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('validates --limit strictly, rejects --remote on local-only commands, and falls back on runs transport error', async () => {
+    const { handleHistory } = await import('../bin/commands/history.js');
+    const { resolveSlowLimit } = await import('../bin/commands/history/analyticsTables.js');
+    const dir = mkdtempSync(join(tmpdir(), 'zen-lower-priority-'));
+    mkdirSync(join(dir, 'zen-report'), { recursive: true });
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      for (const bad of ['0', '-1', 'abc', '2abc']) {
+        await expect(handleHistory(['runs', '--limit', bad], dir)).rejects.toThrow(
+          /Invalid value for --limit/
+        );
+        await expect(handleHistory(['slow', '--limit', bad], dir)).rejects.toThrow(
+          /Invalid value for --limit/
+        );
+      }
+      await expect(handleHistory(['runs', '--limit'], dir)).rejects.toThrow(
+        /Missing value for --limit/
+      );
+      expect(() => resolveSlowLimit(['slow', '0'])).toThrow(/Invalid value for --limit/);
+      expect(resolveSlowLimit(['slow', '5'])).toBe(5);
+      expect(resolveSlowLimit(['slow'])).toBe(10);
+
+      await expect(handleHistory(['clean', '--remote'], dir)).rejects.toThrow(
+        /does not support "--remote"/
+      );
+      await expect(handleHistory(['vacuum', '--remote'], dir)).rejects.toThrow(
+        /does not support "--remote"/
+      );
+      await expect(handleHistory(['migrate', '--remote'], dir)).rejects.toThrow(
+        /does not support "--remote"/
+      );
+
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => {
+          throw new TypeError('fetch failed');
+        })
+      );
+      await expect(
+        handleHistory(
+          ['runs', '--remote', '--server-url', 'https://zen.example.com', '--api-key', 'k'],
+          dir
+        )
+      ).rejects.toThrow(/No historic runs found/);
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining('Failed to fetch remote history runs (unreachable)')
+      );
+
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => ({
+          ok: false,
+          status: 403,
+          statusText: 'Forbidden',
+          text: async () => JSON.stringify({ error: 'project forbidden' }),
+        }))
+      );
+      await expect(
+        handleHistory(
+          ['runs', '--remote', '--server-url', 'https://zen.example.com', '--api-key', 'k'],
+          dir
+        )
+      ).rejects.toThrow(/Project scope error/);
+    } finally {
+      warnSpy.mockRestore();
+      vi.unstubAllGlobals();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('skips value-flag arguments in extractPositionalArgs, warns on compact/test rows, and forwards sections', async () => {
+    const { handleHistory, extractPositionalArgs } = await import('../bin/commands/history.js');
+    const { resolveSlowLimit, warnMissingRemoteFilterFields } =
+      await import('../bin/commands/history/analyticsTables.js');
+    const { parseNonNegativeInt, parsePositiveLimit } =
+      await import('../bin/commands/history/args.js');
+    const { handleSummary } = await import('../bin/commands/summary.js');
+
+    // Value flags must not leak into positional trend metric or slow limit parsing.
+    expect(
+      extractPositionalArgs([
+        '--remote',
+        '--api-key',
+        'super-secret',
+        '--server-url',
+        'https://zen.example.com',
+        '--project',
+        '123',
+        '--project-id',
+        'pid',
+        '--execution-env',
+        'ci',
+        '--test-env',
+        'staging',
+        'duration',
+      ])
+    ).toEqual(['duration']);
+    expect(resolveSlowLimit(['slow', '--project', '123'])).toBe(10);
+    expect(() => parsePositiveLimit('--all', '--limit')).toThrow(/Missing value for --limit/);
+    expect(() => parsePositiveLimit('-1', '--limit')).toThrow(/Invalid value for --limit/);
+    expect(parseNonNegativeInt('0', '--limit')).toBe(0);
+    expect(() => parseNonNegativeInt('2abc', '--limit')).toThrow(/Invalid value for --limit/);
+
+    const dir = mkdtempSync(join(tmpdir(), 'zen-review-fixes-'));
+    mkdirSync(join(dir, 'zen-report'), { recursive: true });
+    const capturedUrls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: unknown) => {
+        capturedUrls.push(String(url));
+        if (String(url).includes('/api/v1/projects')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              data: [
+                {
+                  projectId: 'p1',
+                  projectName: 'P1',
+                  runCount: 2,
+                  lastRunAt: '2026-01-01T00:00:00.000Z',
+                  lastRunStatus: 'passed',
+                },
+                {
+                  projectId: 'p2',
+                  projectName: 'P2',
+                  runCount: 1,
+                  lastRunAt: '2026-01-02T00:00:00.000Z',
+                  lastRunStatus: 'failed',
+                },
+              ],
+            }),
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            schemaVersion: 1,
+            windowSize: 50,
+            runs: [],
+            flaky: [],
+            regressions: [],
+            slowest: [],
+            files: [],
+            tests: [],
+          }),
+        };
+      })
+    );
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const prevExit = process.exitCode;
+    try {
+      await handleHistory(
+        [
+          'trends',
+          '--remote',
+          '--api-key',
+          'super-secret',
+          '--server-url',
+          'https://zen.example.com',
+          '--project',
+          'p1',
+        ],
+        dir
+      );
+      expect(capturedUrls.some((u) => u.includes('sections=runs'))).toBe(true);
+
+      await handleHistory(
+        [
+          'projects',
+          '--remote',
+          '--limit',
+          '1',
+          '--server-url',
+          'https://zen.example.com',
+          '--api-key',
+          'k',
+        ],
+        dir
+      );
+      const projOut = logSpy.mock.calls.map((c) => c.join(' ')).join('\n');
+      expect(projOut).toContain('Showing 1-1 of 2 projects');
+
+      await expect(handleSummary(dir, ['--limit', '2abc'])).rejects.toThrow(
+        /Invalid value for --limit/
+      );
+
+      process.exitCode = 0;
+      await handleHistory(
+        [
+          'health',
+          '--timeout',
+          '5abc',
+          '--server-url',
+          'https://zen.example.com',
+          '--api-key',
+          'k',
+        ],
+        dir
+      );
+      expect(process.exitCode).toBe(1);
+      expect(errSpy).toHaveBeenCalledWith(expect.stringContaining('Invalid value for --timeout'));
+
+      process.exitCode = 0;
+      await handleHistory(
+        ['health', '--timeout', '301', '--server-url', 'https://zen.example.com', '--api-key', 'k'],
+        dir
+      );
+      expect(process.exitCode).toBe(1);
+      expect(errSpy).toHaveBeenCalledWith(expect.stringContaining('300 seconds or less'));
+
+      const warnings: string[] = [];
+      warnMissingRemoteFilterFields(
+        'files',
+        [{ file: 'a.spec.ts', run_count: 1, test_count: 3, fail_count: 1 }],
+        [],
+        (msg) => warnings.push(msg)
+      );
+      warnMissingRemoteFilterFields(
+        'tests',
+        [{ file: 'a.spec.ts', title: 't1', total: 1 }],
+        ['--run-id', 'r1', '--project-name', 'chromium'],
+        (msg) => warnings.push(msg)
+      );
+      expect(warnings.some((w) => w.includes('legacy compact file rows'))).toBe(true);
+      expect(warnings.some((w) => w.includes('test history rows do not include "run_id"'))).toBe(
+        true
+      );
+      expect(warnings.some((w) => w.includes('test history rows do not include "project"'))).toBe(
+        true
+      );
+
+      // Non-table subcommands and unknown subcommands must not fail on --limit first.
+      process.exitCode = 0;
+      await handleHistory(['bogus', '--limit', '0'], dir);
+      expect(process.exitCode).toBe(1);
+      await expect(handleHistory(['upload', '--limit', '0'], dir)).rejects.toThrow(
+        /requires a TTY/
+      );
+
+      // --all and --limit are mutually exclusive on table-producing history commands.
+      await expect(handleHistory(['flaky', '--all', '--limit', '2'], dir)).rejects.toThrow(
+        /"--all" and "--limit" are mutually exclusive/
+      );
+      await expect(handleHistory(['projects', '--all', '--limit', '1'], dir)).rejects.toThrow(
+        /"--all" and "--limit" are mutually exclusive/
+      );
+
+      // history clean rejects --keep 0, conflicting target selectors, and conflicting vacuum flags.
+      await expect(handleHistory(['clean', '--keep', '0', '--dry-run'], dir)).rejects.toThrow(
+        /Invalid value for --keep: "0"\. Expected a positive integer/
+      );
+      await expect(
+        handleHistory(['clean', '--keep', '5', '--recent', '2', '--dry-run'], dir)
+      ).rejects.toThrow(/"--recent" and "--keep" are mutually exclusive/);
+      await expect(
+        handleHistory(['clean', '--all', '--keep', '5', '--dry-run'], dir)
+      ).rejects.toThrow(/"--all" and "--keep" are mutually exclusive/);
+      await expect(
+        handleHistory(['clean', '--keep', '5', '--vacuum', '--no-vacuum', '--dry-run'], dir)
+      ).rejects.toThrow(/"--vacuum" and "--no-vacuum" are mutually exclusive/);
+
+      // Positional slow limit is validated before invoking remote fetch.
+      const fetchSpy = vi.fn();
+      vi.stubGlobal('fetch', fetchSpy);
+      await expect(
+        handleHistory(
+          ['slow', '0', '--remote', '--server-url', 'https://zen.example.com', '--api-key', 'k'],
+          dir
+        )
+      ).rejects.toThrow(/Invalid value for --limit/);
+      expect(fetchSpy).not.toHaveBeenCalled();
+
+      // X-Zen-Truncated header surfaces a warning through the CLI remote path.
+      warnSpy.mockClear();
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(
+          async () =>
+            new Response(
+              JSON.stringify({
+                schemaVersion: 1,
+                windowSize: 50,
+                runs: [],
+                flaky: [],
+                regressions: [],
+                slowest: [],
+                files: [{ file: 'a.spec.ts', total: 1 }],
+              }),
+              {
+                status: 200,
+                headers: {
+                  'Content-Type': 'application/json',
+                  'X-Zen-Truncated': 'files',
+                },
+              }
+            )
+        )
+      );
+      await handleHistory(
+        ['files', '--remote', '--server-url', 'https://zen.example.com', '--api-key', 'k'],
+        dir
+      );
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('truncated (files)'));
+    } finally {
+      process.exitCode = prevExit;
+      logSpy.mockRestore();
+      warnSpy.mockRestore();
+      errSpy.mockRestore();
+      vi.unstubAllGlobals();
       rmSync(dir, { recursive: true, force: true });
     }
   });

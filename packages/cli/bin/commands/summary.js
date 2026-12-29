@@ -17,10 +17,11 @@ import {
   padCenter,
   printTable,
   resolveRemoteHistoryConfig,
-  resolveRemoteBrowseCredentials,
+  resolveRemoteBrowseOnce,
   capitalizeFirst,
   missingCredentialsClause,
 } from './common.js';
+import { parseNonNegativeInt } from './history/args.js';
 
 /**
  * Column names for the per-project breakdown table.
@@ -320,13 +321,7 @@ function parseSummaryFlags(args) {
   }
 
   const limitIdx = args.indexOf('--limit');
-  const limit = limitIdx >= 0 ? Number.parseInt(args[limitIdx + 1], 10) : undefined;
-
-  if (limitIdx >= 0 && (Number.isNaN(limit) || limit < 0)) {
-    throw new Error(
-      `Invalid --limit value: "${args[limitIdx + 1] || ''}". Expected a non-negative integer.`
-    );
-  }
+  const limit = limitIdx >= 0 ? parseNonNegativeInt(args[limitIdx + 1], '--limit') : undefined;
 
   let exportPath;
   const exportIdx = args.findIndex((a) => a === '--export' || a === '-e');
@@ -343,27 +338,31 @@ function parseSummaryFlags(args) {
 /**
  * Fetches the most recent run's report data from the configured remote history server.
  *
+ * Credentials resolve from CLI flags (`--server-url`, `--api-key`, `--project-id`),
+ * environment variables (`ZEN_SERVER_URL`, `ZEN_SERVER_API_KEY`, `ZEN_PROJECT_ID`),
+ * or the Zen config file — matching `zr show --remote` and `zr history --remote`.
+ *
  * @param {string} cwd - Current working directory.
  * @param {string} outputDir - Report output directory name used to resolve remote history config.
+ * @param {string[]} [args=[]] - CLI arguments passed to `summary` (scanned for credential flags).
  * @returns {Promise<object>} The reconstructed ReportData for the latest remote run.
  */
-async function fetchLatestRemoteReportData(cwd, outputDir) {
-  const remoteConfig = resolveRemoteHistoryConfig(cwd, outputDir);
+async function fetchLatestRemoteReportData(cwd, outputDir, args = []) {
+  const { remoteConfig, missing } = resolveRemoteBrowseOnce(args, cwd, outputDir);
   if (!remoteConfig) {
-    const { missing } = resolveRemoteBrowseCredentials([], cwd, outputDir);
     const detail =
       missing.length > 0
         ? capitalizeFirst(missingCredentialsClause(missing))
         : 'Remote history is not configured for this project';
     throw new Error(
-      `${detail}. Set "history.serverUrl" and "history.apiKey" in your Zen config, or the ZEN_SERVER_URL and ZEN_SERVER_API_KEY environment variables, to use "zr summary --remote".`
+      `${detail}. Set "history.serverUrl" and "history.apiKey" in your Zen config, or the ZEN_SERVER_URL and ZEN_SERVER_API_KEY environment variables, or pass --server-url and --api-key to use "zr summary --remote".`
     );
   }
 
   const { RemoteHistoryStore } = await import('../../dist/index.js');
   const remoteStore = new RemoteHistoryStore({ ...remoteConfig, outputDir });
   try {
-    const history = await remoteStore.getHistoryData({ windowSize: 1 });
+    const history = await remoteStore.getHistoryData({ windowSize: 1, sections: ['runs'] });
     const runs = history.runs || [];
     if (runs.length === 0) {
       throw new Error('No remote runs found for the configured project and API key.');
@@ -396,7 +395,7 @@ export async function handleSummary(cwd = process.cwd(), args = []) {
 
   let reportData;
   if (flags.remote) {
-    reportData = await fetchLatestRemoteReportData(cwd, outputDir);
+    reportData = await fetchLatestRemoteReportData(cwd, outputDir, args);
   } else if (existsSync(reportJsonPath)) {
     try {
       const rawData = readFileSync(reportJsonPath, 'utf8');

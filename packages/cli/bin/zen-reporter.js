@@ -11,7 +11,7 @@ import { printVersion } from './commands/version.js';
 const cwd = process.cwd();
 const args = process.argv.slice(2);
 const isInteractive = args.length === 0 && Boolean(process.stdin.isTTY && process.stdout.isTTY);
-const command = args[0] || (isInteractive ? null : 'show');
+const command = args[0] || (isInteractive ? null : 'help');
 
 /**
  * Central CLI entrypoint dispatching commands and handling top-level errors.

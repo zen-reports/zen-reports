@@ -18,7 +18,7 @@ Usage:
   npx zr history [--remote]             List historic runs (default 25; use --all, --limit <N>, --remote)
                                           [--project <ID>] [--window-size <N>]
   npx zr history runs                   Same as above
-  npx zr history projects [--remote]    List projects with recorded runs (run count, last run, status)
+  npx zr history projects [--remote]    List projects with recorded runs (supports --all, --limit <N>)
   npx zr history health [--timeout N]   Check remote server availability (pings /health; exit 0 if available, else 1)
   npx zr history flaky                  Tests that failed in some runs and passed in others
   npx zr history regressions            Tests that passed in one run, failed in the next (latest regression per test)
@@ -33,21 +33,22 @@ Usage:
                                           [--project <ID>] [--window-size <N>]
   npx zr history clean [options]        Clean SQLite history runs and delete orphaned disk attachments
                                           --all                 Remove all historical runs
-                                          --recent <N>          Delete the most recent N runs
-                                          --keep <N>            Retain latest N runs, deleting older ones
+                                          --recent <N>          Delete the most recent N runs (positive integer)
+                                          --keep <N>            Retain latest N runs, deleting older ones (positive integer; use --all to delete all)
                                           --run-id <ID>         Delete a specific run by ID
                                           --run-name <NAME>     Delete run by unique name (warns if ambiguous)
                                           --dry-run             Preview what would be removed without deleting
-                                          --vacuum              Force VACUUM repacking (default for >= 10 runs or --all)
-                                          --no-vacuum           Skip VACUUM repacking
+                                          --vacuum              Force VACUUM repacking (default for >= 10 runs or --all; mutually exclusive with --no-vacuum)
+                                          --no-vacuum           Skip VACUUM repacking (mutually exclusive with --vacuum)
                                           -y, --yes             Skip confirmation prompt
+                                          (target selectors --all, --recent, --keep, --run-id, and --run-name are mutually exclusive)
   npx zr history vacuum                 Directly repack SQLite history.db with VACUUM to reclaim free space
   npx zr history migrate [--clean]      Migrate historical .jsonl runs into SQLite history.db
   npx zr history upload                 Upload local fallback runs from SQLite to remote server
 
 History Display Options:
-  --all                                 Show all records (bypass default 25 limit)
-  --limit <N>                           Limit output to N records
+  --all                                 Show all records (bypass default 25 limit; mutually exclusive with --limit)
+  --limit <N>                           Limit output to N records (positive integer; mutually exclusive with --all)
   -e, --export [filename]               Export table dataset to RFC 4180 CSV file (defaults to <historyDir>/<name>.csv)
 
 History Scope Options (local and remote: runs, report, flaky, regressions, slow, trends, files, tests):
@@ -56,18 +57,18 @@ History Scope Options (local and remote: runs, report, flaky, regressions, slow,
   --test-env <NAME>                     Filter runs by test environment (local or remote)
   --window-size <N>                     Number of recent runs to include in the query (local and remote; local analytics scan all runs when omitted)
 
-Remote History Options (--remote: runs, report, projects, show, flaky, regressions, slow, trends, files, tests):
+Remote History Options (--remote: runs, report, projects, show, summary, flaky, regressions, slow, trends, files, tests):
   --server-url <URL>                    Remote server URL (overrides ZEN_SERVER_URL and Zen config)
-  --api-key <KEY>                       Remote API key (overrides ZEN_SERVER_API_KEY and Zen config)
+  --api-key <KEY>                       Remote API key (overrides ZEN_SERVER_API_KEY and Zen config; prefer ZEN_SERVER_API_KEY in CI)
   --project-id <ID>                     Project binding for the API key (overrides ZEN_PROJECT_ID and Zen config)
 
 Notes:
   - Analytics (flaky, regressions, slow, files, tests, trends) accept --remote to query the remote server's /api/v1/history aggregates; they fall back to local SQLite history when --remote is omitted or the server lacks that endpoint.
-  - --project <ID>, --execution-env <NAME>, and --test-env <NAME> scope queries in both local and remote history; use --project-name <NAME> on local files/tests to match by runner project name.
+  - --project <ID>, --execution-env <NAME>, and --test-env <NAME> scope queries in both local and remote history; --project-name <NAME> and --run-id <ID> filter files/tests (remote requires an updated Zen Server).
   - "zr history report --remote" against servers without /api/v1/history writes history.json with runs only (empty analytics sections).
 
 Summary Table Options:
-  --limit <N>                           Limit table output to N rows
+  --limit <N>                           Limit breakdown table output to N rows (non-negative integer, 0 allowed; ignored without --projects/--files)
   -e, --export [filename]               Export table dataset to RFC 4180 CSV file (defaults to <historyDir>/<name>.csv)
 `);
 }

@@ -169,7 +169,7 @@ export interface HistoryQueryOptions {
   filters?: HistoryFilterOptions;
   /** Optional per-section row caps. Honored by `SqliteHistoryStore`; ignored by `RemoteHistoryStore`. */
   limits?: HistoryAnalyticsLimits;
-  /** Optional subset of analytics sections to compute. Honored by `SqliteHistoryStore`; ignored by `RemoteHistoryStore`. */
+  /** Optional subset of analytics sections to compute. Honored by `SqliteHistoryStore` and forwarded to remote `/api/v1/history?sections=...` (ignored by older servers; `project_trends` maps to `runs` since remote servers include `project_durations` on `runs` rather than a separate `project_trends` array). */
   sections?: readonly HistoryAnalyticsSection[];
 }
 

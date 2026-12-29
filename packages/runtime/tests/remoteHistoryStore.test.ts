@@ -1770,4 +1770,197 @@ test.describe('RemoteHistoryStore attachment upload bounds', () => {
       'warning:Skipped 1 attachment during remote upload: missing.png (file not found on disk, test "has missing file").',
     ]);
   });
+
+  test('getRunReport preserves executorName and executorEmail', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              run: {
+                id: 'run-exec',
+                runName: 'Executor Run',
+                projectName: 'Acme',
+                executorName: 'Alice Dev',
+                executorEmail: 'alice@example.com',
+                startedAt: '2026-12-01T00:00:00.000Z',
+                endedAt: '2026-12-01T00:01:00.000Z',
+                runDurationMs: 60000,
+                runSequentialDurationMs: 60000,
+                runTotal: 1,
+                runPassed: 1,
+                runFailed: 0,
+                runSkipped: 0,
+                runTimedOut: 0,
+                runInterrupted: 0,
+                runWorkers: 1,
+                runProjects: 1,
+                gitBranch: 'main',
+                gitCommit: 'abc',
+                gitCommitFull: 'abcdef',
+              },
+              testCases: [],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          )
+      )
+    );
+    const store = new RemoteHistoryStore({
+      mode: 'remote',
+      serverUrl: 'https://zen.example.com',
+      apiKey: 'test-key',
+    });
+    const report = await store.getRunReport('run-exec');
+    expect(report?.testRun.executorName).toBe('Alice Dev');
+    expect(report?.testRun.executorEmail).toBe('alice@example.com');
+  });
+
+  test('forwards sections query parameter in getHistoryData and getHistoryAnalytics', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: unknown) => {
+        urls.push(String(url));
+        return new Response(
+          JSON.stringify({
+            schemaVersion: 1,
+            windowSize: 5,
+            runs: [],
+            flaky: [],
+            regressions: [],
+            slowest: [],
+            files: [],
+            tests: [],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      })
+    );
+    const store = new RemoteHistoryStore({
+      mode: 'remote',
+      serverUrl: 'https://zen.example.com',
+      apiKey: 'test-key',
+    });
+    await store.getHistoryData({ windowSize: 5, sections: ['runs', 'project_trends'] });
+    await store.getHistoryAnalytics(5, {}, ['flaky']);
+    expect(urls[0]).toContain('sections=runs');
+    expect(urls[1]).toContain('sections=flaky');
+  });
+
+  test('normalizes omitted unrequested sections to [] and warns on X-Zen-Truncated', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              schemaVersion: 1,
+              windowSize: 5,
+              files: [{ file: 'a.spec.ts', total: 1 }],
+            }),
+            {
+              status: 200,
+              headers: {
+                'Content-Type': 'application/json',
+                'X-Zen-Truncated': 'files',
+              },
+            }
+          )
+      )
+    );
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const store = new RemoteHistoryStore({
+        mode: 'remote',
+        serverUrl: 'https://zen.example.com',
+        apiKey: 'test-key',
+      });
+      const data = await store.getHistoryData({ windowSize: 5, sections: ['files'] });
+      expect(data.runs).toEqual([]);
+      expect(data.flaky).toEqual([]);
+      expect(data.regressions).toEqual([]);
+      expect(data.slowest).toEqual([]);
+      expect(data.files).toEqual([{ file: 'a.spec.ts', total: 1 }]);
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('truncated (files)'));
+
+      // Missing a *requested* section must still throw invalid-response.
+      await expect(store.getHistoryAnalytics(5, {}, ['runs'])).rejects.toMatchObject({
+        kind: 'invalid-response',
+      });
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  test('validates project_trends-only sections and rejects present-but-non-array unrequested core fields', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        return new Response(
+          JSON.stringify({
+            schemaVersion: 1,
+            windowSize: 5,
+            project_trends: [],
+            flaky: [],
+            regressions: [],
+            slowest: [],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      })
+    );
+    const store = new RemoteHistoryStore({
+      mode: 'remote',
+      serverUrl: 'https://zen.example.com',
+      apiKey: 'test-key',
+    });
+
+    // project_trends maps to required core field `runs`, so omitting `runs` throws invalid-response.
+    await expect(
+      store.getHistoryData({ windowSize: 5, sections: ['project_trends'] })
+    ).rejects.toMatchObject({ kind: 'invalid-response' });
+
+    // When `runs` is present, project_trends-only succeeds and leaves omitted optional fields undefined.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        return new Response(
+          JSON.stringify({
+            schemaVersion: 1,
+            windowSize: 5,
+            runs: [],
+            project_trends: [{ project: 'chromium' }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      })
+    );
+    const ptData = await store.getHistoryData({ windowSize: 5, sections: ['project_trends'] });
+    expect(ptData.runs).toEqual([]);
+    expect(ptData.flaky).toEqual([]);
+    expect(ptData.files).toBeUndefined();
+    expect(ptData.project_trends).toEqual([{ project: 'chromium' }]);
+
+    // A present-but-non-array *unrequested* core field must still throw invalid-response.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        return new Response(
+          JSON.stringify({
+            schemaVersion: 1,
+            windowSize: 5,
+            runs: [],
+            flaky: 'not-an-array',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      })
+    );
+    await expect(store.getHistoryData({ windowSize: 5, sections: ['runs'] })).rejects.toMatchObject(
+      {
+        kind: 'invalid-response',
+      }
+    );
+  });
 });
