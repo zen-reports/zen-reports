@@ -112,6 +112,55 @@ export function padCenter(str, width) {
 }
 
 /**
+ * Removes ANSI escape sequences (7-bit ESC and 8-bit C1 CSI/OSC) and ASCII/C1 control
+ * characters from a display string so untrusted test metadata (e.g. from remote servers)
+ * cannot inject terminal codes or break table row boundaries.
+ *
+ * @param {string} value - Raw string value.
+ * @returns {string} Sanitized single-line display string.
+ */
+export function stripControlChars(value) {
+  let out = '';
+  let i = 0;
+  while (i < value.length) {
+    const code = value.charCodeAt(i);
+    // Strip 7-bit ESC [ ... (CSI) / ESC ] ... (OSC) and 8-bit C1 CSI (0x9b) / OSC (0x9d)
+    if (code === 0x1b || code === 0x9b || code === 0x9d) {
+      const isCsi = code === 0x9b || (code === 0x1b && value[i + 1] === '[');
+      const isOsc = code === 0x9d || (code === 0x1b && value[i + 1] === ']');
+      if (isCsi) {
+        i += code === 0x9b ? 1 : 2;
+        while (i < value.length) {
+          const c = value.charCodeAt(i++);
+          if (c >= 0x40 && c <= 0x7e) break;
+        }
+        continue;
+      }
+      if (isOsc) {
+        i += code === 0x9d ? 1 : 2;
+        while (i < value.length) {
+          const c = value.charCodeAt(i++);
+          if (c === 0x07 || c === 0x9c || (c === 0x1b && value[i] === '\\')) {
+            if (c === 0x1b) i++;
+            break;
+          }
+        }
+        continue;
+      }
+      i += value[i + 1] !== undefined ? 2 : 1;
+      continue;
+    }
+    if (code === 0x0a || code === 0x0d || code === 0x09) {
+      out += ' ';
+    } else if (code >= 0x20 && code !== 0x7f && (code < 0x80 || code > 0x9f)) {
+      out += value[i];
+    }
+    i++;
+  }
+  return out;
+}
+
+/**
  * Prints a formatted ASCII table to stdout for CLI output.
  *
  * @param {object} table - Object containing columns array and rows array.
@@ -122,6 +171,7 @@ export function padCenter(str, width) {
  * @param {object} [options] - Additional table formatting options.
  * @param {number} [options.offset=0] - 0-based offset for Sr. No. numbering.
  * @param {number} [options.totalCount] - Total count of records across all pages, if paginated.
+ * @param {string} [options.footerHint='(Use --all or --limit <N> to show more)'] - Optional hint appended when truncated; pass `''` to omit.
  * @returns {void}
  */
 export function printTable(
@@ -132,7 +182,11 @@ export function printTable(
 ) {
   if (!columns || columns.length === 0) return;
 
-  const { offset = 0, totalCount } = options;
+  const {
+    offset = 0,
+    totalCount,
+    footerHint = '(Use --all or --limit <N> to show more)',
+  } = options;
 
   const displayHeaders = [
     'Sr. No.',
@@ -176,7 +230,7 @@ export function printTable(
     row.map((cell) => {
       if (cell instanceof Date) return formatDate(cell);
 
-      return String(cell);
+      return stripControlChars(String(cell));
     })
   );
 
@@ -453,11 +507,12 @@ export function printTable(
   const label = total === 1 ? entityName.replace(/s$/, '') : entityName;
 
   if (typeof totalCount === 'number' && totalCount > rows.length) {
-    const endIdx = offset + rows.length;
-    console.log(
-      pc.dim(`Showing ${offset + 1}-${endIdx} of ${totalCount} ${label}.`) +
-        pc.dim(` (Use --all or --limit <N> to show more)`)
-    );
+    const hintSuffix = footerHint ? pc.dim(` ${footerHint}`) : '';
+    const rangeText =
+      rows.length === 0
+        ? `Showing 0 of ${totalCount} ${label}.`
+        : `Showing ${offset + 1}-${offset + rows.length} of ${totalCount} ${label}.`;
+    console.log(pc.dim(rangeText) + hintSuffix);
   } else {
     console.log(pc.dim(`Total ${total} ${label}.`));
   }
@@ -477,6 +532,10 @@ export function printTable(
  * @param {number} [options.limit] - Explicit record limit requested by the user.
  * @param {boolean} [options.interactive=false] - Whether running in interactive menu mode.
  * @param {boolean} [options.fromMenu=false] - Whether invoked from the parent interactive menu.
+ * @param {string} [options.exportSlug] - Optional filename slug override for CSV export.
+ * @param {string} [options.cwd] - Working directory used when exporting CSV interactively.
+ * @param {string} [options.outputDir] - Report/history directory used when exporting CSV interactively.
+ * @param {string} [options.footerHint] - Optional truncation hint passed through to `printTable`.
  * @returns {Promise<void>}
  */
 export async function printPaginatedTable(
@@ -490,16 +549,40 @@ export async function printPaginatedTable(
     return;
   }
 
-  const { pageSize = 25, all = false, limit, interactive = false, fromMenu = false } = options;
+  const {
+    pageSize = 25,
+    all = false,
+    limit,
+    interactive = false,
+    fromMenu = false,
+    exportSlug,
+    cwd,
+    outputDir,
+    footerHint,
+  } = options;
 
-  // In non-interactive/CI mode: print and return
-  if (!interactive && !(process.stdin.isTTY && process.stdout.isTTY)) {
+  if (limit === 0) {
+    printTable({ columns, rows: [] }, emptyMessage, entityName, {
+      totalCount: rows.length,
+      footerHint,
+    });
+    return;
+  }
+
+  const isTty = Boolean(process.stdin.isTTY && process.stdout.isTTY);
+
+  // In non-interactive/CI mode (or when stdin/stdout is not a TTY): print and return
+  if (!interactive || !isTty) {
+    if (interactive && !isTty) {
+      console.warn('⚠ "--interactive" requires a TTY — falling back to non-interactive output.');
+    }
     const pageRows =
       all || (limit !== undefined && limit >= rows.length)
         ? rows
         : rows.slice(0, limit || pageSize);
     printTable({ columns, rows: pageRows }, emptyMessage, entityName, {
       totalCount: rows.length,
+      footerHint,
     });
     return;
   }
@@ -518,9 +601,13 @@ export async function printPaginatedTable(
           : Math.min(pageSize, remainingBeforeBatch);
 
     const currentRows = rows.slice(currentOffset, currentOffset + batchSize);
+    if (currentRows.length === 0) {
+      break;
+    }
     printTable({ columns, rows: currentRows }, emptyMessage, entityName, {
       offset: currentOffset,
       totalCount: rows.length,
+      footerHint,
     });
 
     currentOffset += currentRows.length;
@@ -569,8 +656,9 @@ export async function printPaginatedTable(
     }
 
     if (action === 'export') {
-      const defaultFilename = generateExportFilename(entityName.replace(/\s+/g, '-'));
-      exportTableToCsv({ columns, rows }, defaultFilename);
+      const slug = exportSlug || entityName.replace(/\s+/g, '-');
+      const defaultFilename = generateExportFilename(slug);
+      exportTableToCsv({ columns, rows }, defaultFilename, undefined, outputDir, cwd);
       break;
     }
 
@@ -579,6 +667,7 @@ export async function printPaginatedTable(
       printTable({ columns, rows: remainingRows }, emptyMessage, entityName, {
         offset: currentOffset,
         totalCount: rows.length,
+        footerHint,
       });
       break;
     }

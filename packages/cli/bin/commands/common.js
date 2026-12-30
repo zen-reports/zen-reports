@@ -26,4 +26,5 @@ export {
   padCenter,
   printPaginatedTable,
   printTable,
+  stripControlChars,
 } from './common/table.js';

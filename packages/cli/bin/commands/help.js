@@ -7,7 +7,8 @@ Zen Reports CLI
 
 Usage:
   npx zr show [--remote]                Serve and view the HTML report (--remote uses remote server)
-  npx zr summary                        Output Markdown summary snippet for current run results
+  npx zr summary                        Output Markdown summary snippet for current run results (capped at 15 failed tests)
+  npx zr summary --interactive          Plain terminal run overview with paginated failed tests (used by "zr" menu)
   npx zr summary --remote               Summarize the latest run from the configured remote server
   npx zr summary --projects             Per-project breakdown table for the current run
   npx zr summary --files                Per-spec-file breakdown table for the current run
@@ -68,7 +69,8 @@ Notes:
   - "zr history report --remote" against servers without /api/v1/history writes history.json with runs only (empty analytics sections).
 
 Summary Table Options:
-  --limit <N>                           Limit breakdown table output to N rows (non-negative integer, 0 allowed; ignored without --projects/--files)
+  --interactive                         Use interactive paginated tables on a TTY (falls back to non-interactive when piped; ignored with --export)
+  --limit <N>                           Cap table rows (non-negative integer, 0 allowed) on --projects/--files, or set the initial page size in --interactive mode
   -e, --export [filename]               Export table dataset to RFC 4180 CSV file (defaults to <historyDir>/<name>.csv)
 `);
 }

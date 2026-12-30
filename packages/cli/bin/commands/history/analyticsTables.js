@@ -470,7 +470,7 @@ export function buildAnalyticsTable(sub, analytics, subArgs, slowLimit, trendMet
  *
  * @param {string} sub - Analytics subcommand.
  * @param {string} [trendMetric] - Resolved trend metric ("passrate" or "duration").
- * @returns {{ emptyMessage: string, entityName: string }} Display strings for handleDataset.
+ * @returns {{ emptyMessage: string, entityName: string, exportSlug?: string }} Display strings for handleDataset.
  */
 export function analyticsDisplayMeta(sub, trendMetric) {
   switch (sub) {
@@ -483,8 +483,16 @@ export function analyticsDisplayMeta(sub, trendMetric) {
     case 'trend':
     case 'trends':
       return trendMetric === 'duration'
-        ? { emptyMessage: 'No duration trend data found.', entityName: 'duration trend' }
-        : { emptyMessage: 'No trend data found.', entityName: 'pass rate trend' };
+        ? {
+            emptyMessage: 'No duration trend data found.',
+            entityName: 'duration trend points',
+            exportSlug: 'duration-trend',
+          }
+        : {
+            emptyMessage: 'No trend data found.',
+            entityName: 'pass rate trend points',
+            exportSlug: 'pass-rate-trend',
+          };
     case 'files':
       return { emptyMessage: 'No spec files history found.', entityName: 'spec files' };
     case 'tests':

@@ -750,10 +750,13 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
     await printPaginatedTable(table, emptyMessage, entityName, {
       ...opts,
       fromMenu: isExplicitInteractive,
+      cwd,
+      outputDir: historyDir,
     });
 
     if (isExport) {
-      const defaultFilename = generateExportFilename(entityName.replace(/\s+/g, '-'));
+      const slug = opts.exportSlug || entityName.replace(/\s+/g, '-');
+      const defaultFilename = generateExportFilename(slug);
       exportTableToCsv(
         { columns: table.columns, rows: rowsToExport },
         defaultFilename,
@@ -898,11 +901,12 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
           warnMissingRemoteFilterFields(sub, filterRows, subArgs);
           const remoteTable = buildAnalyticsTable(sub, analytics, subArgs, slowLimit, trendMetric);
           if (remoteTable) {
-            const { emptyMessage, entityName } = analyticsDisplayMeta(sub, trendMetric);
+            const { emptyMessage, entityName, exportSlug } = analyticsDisplayMeta(sub, trendMetric);
             await handleDataset(remoteTable, emptyMessage, entityName, {
               all: isAllFlag,
               limit: sub === 'slow' ? slowLimit : explicitLimit,
               interactive: isInteractiveSession && !isExport,
+              exportSlug,
             });
             return;
           }
@@ -1212,11 +1216,12 @@ export async function handleHistory(subArgs, cwd = process.cwd()) {
       case 'trend':
       case 'trends': {
         const trendTable = buildAnalyticsTable(sub, historyData, subArgs, undefined, trendMetric);
-        const { emptyMessage, entityName } = analyticsDisplayMeta(sub, trendMetric);
+        const { emptyMessage, entityName, exportSlug } = analyticsDisplayMeta(sub, trendMetric);
         await handleDataset(trendTable, emptyMessage, entityName, {
           all: isAllFlag,
           limit: explicitLimit,
           interactive: isInteractiveSession && !isExport,
+          exportSlug,
         });
         break;
       }

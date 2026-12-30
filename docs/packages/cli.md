@@ -52,6 +52,9 @@ npx zr history slow
 npx zr history trends
 npx zr history trends duration
 
-# Output Markdown summary snippet
+# Output CI-ready Markdown summary snippet (capped at 15 failed tests)
 npx zr summary
+
+# Plain terminal run overview with paginated failed tests
+npx zr summary --interactive
 ```

@@ -526,7 +526,7 @@ export async function runInteractiveMenu(cwd) {
         {
           value: 'summary',
           label: 'Summary',
-          hint: 'Output markdown summary snippet for latest run',
+          hint: 'View run overview, failed tests, project & file breakdowns',
         },
         { value: 'env', label: 'Environment', hint: 'Print OS, Node.js and test runner versions' },
         { value: 'help', label: 'Help', hint: 'Show CLI command usage and options' },
@@ -553,9 +553,9 @@ export async function runInteractiveMenu(cwd) {
           message: `Summary view: ${pc.dim('(Esc to go back)')}`,
           options: [
             {
-              value: 'markdown',
-              label: 'Markdown Summary',
-              hint: 'CI-ready snippet of the current run',
+              value: 'overview',
+              label: 'Run Summary',
+              hint: 'Overview, status counts, and failed tests for the current run',
             },
             {
               value: 'projects',
@@ -575,7 +575,10 @@ export async function runInteractiveMenu(cwd) {
           continue;
         }
 
-        await handleSummary(cwd, summaryChoice === 'markdown' ? [] : [summaryChoice]);
+        await handleSummary(
+          cwd,
+          summaryChoice === 'overview' ? ['--interactive'] : [`--${summaryChoice}`, '--interactive']
+        );
       } else if (selected === 'env') {
         await handleEnv(cwd);
       } else if (selected === 'help') {

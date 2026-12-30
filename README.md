@@ -237,7 +237,7 @@ Run specific subcommands directly in scripts or CI/CD pipelines:
 # Report & Environment
 npx zr show                          # Launch local report server
 npx zr show --remote                 # Launch report server backed by remote history
-npx zr summary                       # Output Markdown summary for PR comments
+npx zr summary                       # Output CI-ready Markdown summary (use --interactive for paginated terminal view)
 npx zr env                           # Diagnostic environment details
 
 # History Intelligence & Analytics

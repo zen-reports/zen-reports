@@ -319,6 +319,213 @@ test.describe('Summary Breakdown Table Builders', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  test('buildFailedTestRows and includeFailedTests=false separate failed test rows from CI markdown', async () => {
+    const { buildFailedTestRows, generateMarkdownSummaryFromReport } =
+      await import('../bin/commands/summary.js');
+
+    const failedCases = Array.from({ length: 18 }, (_, i) => ({
+      title: `failing test ${i + 1}`,
+      project: i === 0 ? 'unknown' : 'chromium',
+      fileName: `spec-${i + 1}.spec.ts`,
+      status: i === 17 ? 'timedOut' : i === 16 ? 'interrupted' : 'failed',
+      duration: (i + 1) * 100,
+    }));
+
+    const reportData = {
+      testRun: {
+        projectName: 'Acme',
+        testRunName: 'Run #1',
+        summary: {
+          total: 18,
+          passed: 0,
+          failed: 16,
+          timedOut: 1,
+          interrupted: 1,
+          duration: 5000,
+        },
+        suites: [{ title: 'suite', cases: failedCases }],
+      },
+    };
+
+    const fullMd = generateMarkdownSummaryFromReport(reportData);
+    expect(fullMd).toContain('#### ❌ Failed Tests (18)');
+    expect(fullMd).toContain('- ... and 3 more failed tests');
+
+    const headerOnlyMd = generateMarkdownSummaryFromReport(reportData, {
+      includeFailedTests: false,
+    });
+    expect(headerOnlyMd).toContain('### 📊 Test Run Summary: Acme — Run #1');
+    expect(headerOnlyMd).not.toContain('#### ❌ Failed Tests');
+
+    const rows = buildFailedTestRows(reportData);
+    expect(rows).toHaveLength(18);
+    expect(rows[0]).toEqual({
+      project: '',
+      file: 'spec-1.spec.ts',
+      title: 'failing test 1',
+      status: 'failed',
+      duration_ms: 100,
+    });
+    expect(rows[16].status).toBe('interrupted');
+    expect(rows[17].status).toBe('timedOut');
+  });
+
+  test('handleSummary --interactive renders plain terminal overview and paginates failed tests and breakdowns while default stays Markdown', async () => {
+    vi.resetModules();
+    const mockSelect = vi.fn();
+    vi.doMock('@clack/prompts', () => ({
+      select: mockSelect,
+      isCancel: (val: unknown) => typeof val === 'symbol',
+      log: { info: vi.fn(), warn: vi.fn(), success: vi.fn(), error: vi.fn() },
+    }));
+
+    const { handleSummary } = await import('../bin/commands/summary.js');
+    const dir = mkdtempSync(join(tmpdir(), 'zen-summary-interactive-'));
+    mkdirSync(join(dir, 'zen-report'), { recursive: true });
+
+    const failedCases = Array.from({ length: 18 }, (_, i) => ({
+      title:
+        i === 0 ? `${'\u001b[31m'}failing test 1${'\u001b[0m'}\nline2` : `failing test ${i + 1}`,
+      project: 'chromium',
+      fileName: `spec-${i + 1}.spec.ts`,
+      status: i === 17 ? 'interrupted' : 'failed',
+      duration: 250,
+    }));
+
+    const reportData = {
+      testRun: {
+        projectName: `${'\u001b]0;'}Spoof${'\u0007'}Acme`,
+        testRunName: `${'\u009b31m'}Interactive Run`,
+        executorName: `${'\u009d0;'}Evil${'\u009c'}Dev`,
+        summary: {
+          total: 18,
+          passed: 0,
+          failed: 17,
+          interrupted: 1,
+          duration: 4500,
+          gitBranch: 'feature (wip)',
+        },
+        suites: [{ title: 'suite', cases: failedCases }],
+      },
+    };
+    writeFileSync(join(dir, 'zen-report', 'report.json'), JSON.stringify(reportData));
+
+    const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const origStdinTTY = process.stdin.isTTY;
+    const origStdoutTTY = process.stdout.isTTY;
+
+    try {
+      // Non-TTY --interactive falls back to non-interactive table without calling clack.select
+      Object.defineProperty(process.stdin, 'isTTY', { value: false, configurable: true });
+      Object.defineProperty(process.stdout, 'isTTY', { value: false, configurable: true });
+      await handleSummary(dir, ['--interactive']);
+      const nonTtyOut = spy.mock.calls.map((c) => c.join(' ')).join('\n');
+      expect(nonTtyOut).toContain('Showing 1-15 of 18 failed tests.');
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('requires a TTY'));
+      expect(mockSelect).not.toHaveBeenCalled();
+
+      spy.mockClear();
+      warnSpy.mockClear();
+
+      // Direct command keeps CI-ready Markdown capped at 15
+      await handleSummary(dir, []);
+      const directOut = spy.mock.calls.map((c) => c.join(' ')).join('\n');
+      expect(directOut).toContain('#### ❌ Failed Tests (18)');
+      expect(directOut).toContain('- ... and 3 more failed tests');
+      expect(mockSelect).not.toHaveBeenCalled();
+
+      spy.mockClear();
+
+      // Interactive summary on TTY renders plain terminal header (no raw Markdown) and paginates failed tests
+      Object.defineProperty(process.stdin, 'isTTY', { value: true, configurable: true });
+      Object.defineProperty(process.stdout, 'isTTY', { value: true, configurable: true });
+      mockSelect.mockResolvedValueOnce('next').mockResolvedValueOnce('done');
+      await handleSummary(dir, ['--interactive', '-e', 'ignored.csv']);
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('Export to CSV'));
+      const interactiveOut = spy.mock.calls.map((c) => c.join(' ')).join('\n');
+      expect(interactiveOut).toContain('Test Run Summary: Acme — Interactive Run');
+      expect(interactiveOut).toContain('Executed by: Dev');
+      expect(interactiveOut).toContain('Branch: feature (wip)');
+      expect(interactiveOut).not.toContain('Spoof');
+      expect(interactiveOut).not.toContain('\u009b31m');
+      expect(interactiveOut).not.toContain('Evil');
+      expect(interactiveOut).not.toContain('### 📊');
+      expect(interactiveOut).not.toContain('| :----:');
+      expect(interactiveOut).not.toContain('... and 3 more failed tests');
+      expect(interactiveOut).not.toContain('Use --all or --limit');
+      expect(interactiveOut).not.toContain(`${'\u001b[31m'}failing test 1`);
+      expect(interactiveOut).toContain('Showing 1-15 of 18 failed tests.');
+      expect(interactiveOut).toContain('Showing 16-18 of 18 failed tests.');
+      expect(interactiveOut).toContain('interrupted');
+      expect(mockSelect).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+          message: expect.stringContaining('Paging: 3 more failed tests available.'),
+        })
+      );
+
+      // --interactive --limit 0 terminates cleanly without looping
+      spy.mockClear();
+      await handleSummary(dir, ['--projects', '--interactive', '--limit', '0']);
+      const zeroOut = spy.mock.calls.map((c) => c.join(' ')).join('\n');
+      expect(zeroOut).toContain('Showing 0 of 1 project.');
+
+      // --interactive --export warns and still exports CSV
+      await handleSummary(dir, ['--projects', '--interactive', '-e', 'combo.csv']);
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('--interactive'));
+      expect(existsSync(join(dir, 'combo.csv'))).toBe(true);
+
+      // Interactive --projects and --files route through printPaginatedTable and respect custom cwd on export
+      mockSelect.mockResolvedValueOnce('export').mockResolvedValueOnce('done');
+      await handleSummary(dir, ['--projects', '--interactive']);
+      await handleSummary(dir, ['--files', '--interactive']);
+      expect(mockSelect).toHaveBeenCalledTimes(4);
+      const exportedFiles = (await import('fs')).readdirSync(join(dir, 'zen-report'));
+      expect(exportedFiles.some((f) => f.startsWith('projects_') && f.endsWith('.csv'))).toBe(true);
+    } finally {
+      Object.defineProperty(process.stdin, 'isTTY', { value: origStdinTTY, configurable: true });
+      Object.defineProperty(process.stdout, 'isTTY', { value: origStdoutTTY, configurable: true });
+      spy.mockRestore();
+      warnSpy.mockRestore();
+      vi.doUnmock('@clack/prompts');
+      vi.resetModules();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('generateMarkdownSummaryFromReport preserves branch names containing parentheses without commit', async () => {
+    const { generateMarkdownSummaryFromReport } = await import('../bin/commands/summary.js');
+    const md = generateMarkdownSummaryFromReport({
+      testRun: {
+        projectName: 'Acme',
+        testRunName: 'Branch Test',
+        summary: {
+          total: 1,
+          passed: 1,
+          duration: 100,
+          gitBranch: 'feature (wip)',
+        },
+        suites: [],
+      },
+    });
+    expect(md).toContain('**Branch:** `feature (wip)`');
+  });
+
+  test('analyticsDisplayMeta preserves trend CSV export slugs with readable paging labels', async () => {
+    const { analyticsDisplayMeta } = await import('../bin/commands/history/analyticsTables.js');
+    expect(analyticsDisplayMeta('trends', 'passrate')).toEqual({
+      emptyMessage: 'No trend data found.',
+      entityName: 'pass rate trend points',
+      exportSlug: 'pass-rate-trend',
+    });
+    expect(analyticsDisplayMeta('trends', 'duration')).toEqual({
+      emptyMessage: 'No duration trend data found.',
+      entityName: 'duration trend points',
+      exportSlug: 'duration-trend',
+    });
+  });
 });
 
 test.describe('Report Server History Query Filters', () => {

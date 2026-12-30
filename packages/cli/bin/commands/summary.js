@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'fs';
 import { resolve } from 'path';
+import pc from 'picocolors';
 import {
   calculatePassRate,
   collectAllCases,
@@ -15,11 +16,13 @@ import {
   exportTableToCsv,
   getReportOutputDir,
   padCenter,
+  printPaginatedTable,
   printTable,
   resolveRemoteHistoryConfig,
   resolveRemoteBrowseOnce,
   capitalizeFirst,
   missingCredentialsClause,
+  stripControlChars,
 } from './common.js';
 import { parseNonNegativeInt } from './history/args.js';
 
@@ -68,6 +71,13 @@ const FILE_BREAKDOWN_COLUMNS = [
 ];
 
 /**
+ * Column names for the interactive failed tests breakdown table.
+ *
+ * @type {string[]}
+ */
+const FAILED_TESTS_COLUMNS = ['project', 'file', 'title', 'status', 'duration_ms'];
+
+/**
  * Recursively collects failed test cases from a suite hierarchy array into an output array.
  *
  * @param {object[]} suites - Suite hierarchy array.
@@ -104,18 +114,13 @@ function sanitizeMarkdownValue(value) {
 }
 
 /**
- * Generates a GitHub-flavored Markdown summary string from processed report data, including run
- * environment metadata and failed tests.
- *
- * The summary opens with the run title, then a two-line metadata blockquote mirroring the
- * dashboard's Test Run Info strip ordering (run scope and environment first, then execution
- * details), followed by the status table and failed test list. When no `testEnvironment` is
- * configured, a 💡 hint line is appended below the metadata strip.
+ * Extracts normalized metadata and status table values shared between Markdown and
+ * terminal run summaries.
  *
  * @param {object} reportData - The JSON report data object.
- * @returns {string} Formatted Markdown summary text.
+ * @returns {{ testRun: object, hasFailures: boolean, titleProject: string, titleRun: string, runScopeEntries: { label: string, value: string }[], executionEntries: { label: string, value: string, commit?: string }[], testEnvironmentHint: string | null, headers: string[], values: string[] }} Normalized summary view data.
  */
-export function generateMarkdownSummaryFromReport(reportData) {
+function extractSummaryView(reportData) {
   const testRun = reportData.testRun || {};
   const summary = testRun.summary || {};
   const total = summary.total || 0;
@@ -130,60 +135,52 @@ export function generateMarkdownSummaryFromReport(reportData) {
   const passRate = `${computePassRate(summary)}%`;
   const durationStr = formatDuration(summary.duration || 0);
 
-  const titleProject = sanitizeMarkdownValue(testRun.projectName || 'Test Automation Project');
-  const titleRun = sanitizeMarkdownValue(testRun.testRunName || 'Test Run');
+  const titleProject = testRun.projectName || 'Test Automation Project';
+  const titleRun = testRun.testRunName || 'Test Run';
 
-  let md = `\n### 📊 Test Run Summary: ${titleProject} — ${titleRun}\n\n`;
-
-  const runScopeParts = [];
+  const runScopeEntries = [];
   if (typeof summary.numberOfProjects === 'number' && summary.numberOfProjects > 0) {
-    runScopeParts.push(`**Projects:** \`${summary.numberOfProjects}\``);
+    runScopeEntries.push({ label: 'Projects', value: String(summary.numberOfProjects) });
   }
   if (Array.isArray(testRun.suites) && testRun.suites.length > 0) {
-    runScopeParts.push(`**Files:** \`${testRun.suites.length}\``);
+    runScopeEntries.push({ label: 'Files', value: String(testRun.suites.length) });
   }
-  runScopeParts.push(
-    `**Test Environment:** \`${sanitizeMarkdownValue(summary.testEnvironment || DEFAULT_TEST_ENVIRONMENT)}\``
-  );
+  runScopeEntries.push({
+    label: 'Test Environment',
+    value: summary.testEnvironment || DEFAULT_TEST_ENVIRONMENT,
+  });
   if (testRun.executorName || testRun.executorEmail) {
-    runScopeParts.push(
-      `**Executed by:** \`${sanitizeMarkdownValue(testRun.executorName || testRun.executorEmail)}\``
-    );
+    runScopeEntries.push({
+      label: 'Executed by',
+      value: testRun.executorName || testRun.executorEmail,
+    });
   }
 
-  const executionParts = [];
+  const executionEntries = [];
   if (typeof summary.workers === 'number' && summary.workers > 0) {
-    executionParts.push(`**Workers:** \`${summary.workers}\``);
+    executionEntries.push({ label: 'Workers', value: String(summary.workers) });
   }
   if (summary.playwrightVersion) {
-    executionParts.push(`**Playwright:** \`v${sanitizeMarkdownValue(summary.playwrightVersion)}\``);
+    executionEntries.push({ label: 'Playwright', value: `v${summary.playwrightVersion}` });
   } else if (summary.vitestVersion) {
-    executionParts.push(`**Vitest:** \`v${sanitizeMarkdownValue(summary.vitestVersion)}\``);
+    executionEntries.push({ label: 'Vitest', value: `v${summary.vitestVersion}` });
   }
   if (summary.osName) {
-    executionParts.push(`**OS:** \`${sanitizeMarkdownValue(summary.osName)}\``);
+    executionEntries.push({ label: 'OS', value: summary.osName });
   }
   if (summary.gitBranch || summary.gitCommit) {
     if (summary.gitBranch && summary.gitCommit) {
-      executionParts.push(
-        `**Branch:** \`${sanitizeMarkdownValue(summary.gitBranch)}\` (\`${sanitizeMarkdownValue(summary.gitCommit)}\`)`
-      );
+      executionEntries.push({
+        label: 'Branch',
+        value: summary.gitBranch,
+        commit: summary.gitCommit,
+      });
     } else if (summary.gitBranch) {
-      executionParts.push(`**Branch:** \`${sanitizeMarkdownValue(summary.gitBranch)}\``);
+      executionEntries.push({ label: 'Branch', value: summary.gitBranch });
     } else {
-      executionParts.push(`**Commit:** \`${sanitizeMarkdownValue(summary.gitCommit)}\``);
+      executionEntries.push({ label: 'Commit', value: summary.gitCommit });
     }
   }
-
-  md += `> ${runScopeParts.join(' | ')}\n`;
-  if (executionParts.length > 0) {
-    md += `> ${executionParts.join(' | ')}\n`;
-  }
-  const testEnvironmentHint = getTestEnvironmentHint(summary.testEnvironment);
-  if (testEnvironmentHint) {
-    md += `> ${testEnvironmentHint}\n`;
-  }
-  md += '\n';
 
   const headers = [
     'Status',
@@ -210,34 +207,144 @@ export function generateMarkdownSummaryFromReport(reportData) {
     String(skipped),
   ];
 
-  const widths = headers.map((h, i) => Math.max(h.length, values[i].length, 3));
-  const headerRow = `| ${headers.map((h, i) => padCenter(h, widths[i])).join(' | ')} |`;
+  return {
+    testRun,
+    hasFailures,
+    titleProject,
+    titleRun,
+    runScopeEntries,
+    executionEntries,
+    testEnvironmentHint: getTestEnvironmentHint(summary.testEnvironment),
+    headers,
+    values,
+  };
+}
+
+/**
+ * Generates a GitHub-flavored Markdown summary string from processed report data, including run
+ * environment metadata and failed tests.
+ *
+ * The summary opens with the run title, then a two-line metadata blockquote mirroring the
+ * dashboard's Test Run Info strip ordering (run scope and environment first, then execution
+ * details), followed by the status table and failed test list. When no `testEnvironment` is
+ * configured, a 💡 hint line is appended below the metadata strip.
+ *
+ * @param {object} reportData - The JSON report data object.
+ * @param {object} [options={}] - Formatting options.
+ * @param {boolean} [options.includeFailedTests=true] - Whether to append the failed tests bullet list (capped at 15).
+ * @returns {string} Formatted Markdown summary text.
+ */
+export function generateMarkdownSummaryFromReport(reportData, options = {}) {
+  const { includeFailedTests = true } = options;
+  const view = extractSummaryView(reportData);
+
+  const titleProject = sanitizeMarkdownValue(view.titleProject);
+  const titleRun = sanitizeMarkdownValue(view.titleRun);
+
+  let md = `\n### 📊 Test Run Summary: ${titleProject} — ${titleRun}\n\n`;
+
+  /**
+   * Formats a single metadata entry as a GitHub-flavored Markdown snippet.
+   *
+   * @param {{ label: string, value: string, commit?: string }} entry - Metadata entry to render.
+   * @returns {string} Formatted Markdown metadata fragment.
+   */
+  const formatMdPart = ({ label, value, commit }) => {
+    if (commit) {
+      return `**${label}:** \`${sanitizeMarkdownValue(value)}\` (\`${sanitizeMarkdownValue(commit)}\`)`;
+    }
+    return `**${label}:** \`${sanitizeMarkdownValue(value)}\``;
+  };
+
+  md += `> ${view.runScopeEntries.map(formatMdPart).join(' | ')}\n`;
+  if (view.executionEntries.length > 0) {
+    md += `> ${view.executionEntries.map(formatMdPart).join(' | ')}\n`;
+  }
+  if (view.testEnvironmentHint) {
+    md += `> ${view.testEnvironmentHint}\n`;
+  }
+  md += '\n';
+
+  const widths = view.headers.map((h, i) => Math.max(h.length, view.values[i].length, 3));
+  const headerRow = `| ${view.headers.map((h, i) => padCenter(h, widths[i])).join(' | ')} |`;
   const sepRow = `| ${widths.map((w) => ':' + '-'.repeat(w - 2) + ':').join(' | ')} |`;
-  const valueRow = `| ${values.map((v, i) => padCenter(v, widths[i])).join(' | ')} |`;
+  const valueRow = `| ${view.values.map((v, i) => padCenter(v, widths[i])).join(' | ')} |`;
 
   md += `${headerRow}\n${sepRow}\n${valueRow}\n`;
 
-  const failedCases = collectFailedCases(testRun.suites);
+  if (includeFailedTests) {
+    const failedCases = collectFailedCases(view.testRun.suites);
+    if (failedCases.length > 0) {
+      md += `\n#### ❌ Failed Tests (${failedCases.length})\n`;
 
-  if (failedCases.length > 0) {
-    md += `\n#### ❌ Failed Tests (${failedCases.length})\n`;
+      const limit = 15;
+      const displayed = failedCases.slice(0, limit);
 
-    const limit = 15;
-    const displayed = failedCases.slice(0, limit);
+      for (const tc of displayed) {
+        const projectStr = tc.project && tc.project !== 'unknown' ? `**[${tc.project}]** ` : '';
+        const fileStr = tc.fileName ? `\`${tc.fileName}\` › ` : '';
 
-    for (const tc of displayed) {
-      const projectStr = tc.project && tc.project !== 'unknown' ? `**[${tc.project}]** ` : '';
-      const fileStr = tc.fileName ? `\`${tc.fileName}\` › ` : '';
+        md += `- ${projectStr}${fileStr}${tc.title}\n`;
+      }
 
-      md += `- ${projectStr}${fileStr}${tc.title}\n`;
-    }
-
-    if (failedCases.length > limit) {
-      md += `- ... and ${failedCases.length - limit} more failed tests\n`;
+      if (failedCases.length > limit) {
+        md += `- ... and ${failedCases.length - limit} more failed tests\n`;
+      }
     }
   }
 
   return md;
+}
+
+/**
+ * Prints a clean, styled terminal run summary (header, metadata lines, and Unicode box table)
+ * without Markdown syntax, for interactive menu output.
+ *
+ * @param {object} reportData - The JSON report data object.
+ * @returns {void}
+ */
+function printTerminalRunSummary(reportData) {
+  const view = extractSummaryView(reportData);
+  const titleProject = stripControlChars(String(view.titleProject));
+  const titleRun = stripControlChars(String(view.titleRun));
+  const title = `Test Run Summary: ${titleProject} — ${titleRun}`;
+  /**
+   * Formats a single metadata entry as a sanitized plain-text terminal fragment.
+   *
+   * @param {{ label: string, value: string, commit?: string }} entry - Metadata entry to render.
+   * @returns {string} Sanitized terminal metadata fragment.
+   */
+  const formatEntry = ({ label, value, commit }) => {
+    const cleanVal = stripControlChars(String(value));
+    return commit
+      ? `${label}: ${cleanVal} (${stripControlChars(String(commit))})`
+      : `${label}: ${cleanVal}`;
+  };
+  console.log();
+  console.log(pc.bold(pc.cyan(title)));
+  console.log(pc.dim(view.runScopeEntries.map(formatEntry).join(' | ')));
+  if (view.executionEntries.length > 0) {
+    console.log(pc.dim(view.executionEntries.map(formatEntry).join(' | ')));
+  }
+  if (view.testEnvironmentHint) {
+    console.log(pc.dim(stripControlChars(view.testEnvironmentHint)));
+  }
+
+  const widths = view.headers.map((h, i) => Math.max(h.length, view.values[i].length, 3));
+  const top = `┌${widths.map((w) => '─'.repeat(w + 2)).join('┬')}┐`;
+  const mid = `├${widths.map((w) => '─'.repeat(w + 2)).join('┼')}┤`;
+  const bot = `└${widths.map((w) => '─'.repeat(w + 2)).join('┴')}┘`;
+  const headerLine = `│ ${view.headers.map((h, i) => padCenter(h, widths[i])).join(' │ ')} │`;
+  const coloredCells = view.values.map((v, i) => {
+    const padded = padCenter(v, widths[i]);
+    if (i === 0) {
+      return view.hasFailures ? pc.red(padded) : pc.green(padded);
+    }
+    return padded;
+  });
+  const valueLine = `│ ${coloredCells.join(' │ ')} │`;
+
+  console.log(`\n${top}\n${headerLine}\n${mid}\n${valueLine}\n${bot}\n`);
 }
 
 /**
@@ -300,6 +407,24 @@ export function buildFileBreakdownRows(reportData) {
 }
 
 /**
+ * Builds tabular failed test rows (failed, timedOut, and interrupted) for interactive
+ * paginated summary output.
+ *
+ * @param {object} reportData - The JSON report data object.
+ * @returns {Record<string, unknown>[]} One row per failed test case.
+ */
+export function buildFailedTestRows(reportData) {
+  const failedCases = collectFailedCases(reportData?.testRun?.suites);
+  return failedCases.map((tc) => ({
+    project: tc.project && tc.project !== 'unknown' ? tc.project : '',
+    file: tc.fileName || '',
+    title: tc.title || '',
+    status: tc.status || '',
+    duration_ms: typeof tc.duration === 'number' ? tc.duration : 0,
+  }));
+}
+
+/**
  * Parses flags accepted by `zr summary` after the command name.
  *
  * @param {string[]} args - Arguments following `summary`.
@@ -310,11 +435,13 @@ export function buildFileBreakdownRows(reportData) {
  * @returns {boolean} returns.export - Whether `-e/--export` was requested.
  * @returns {string | undefined} returns.exportPath - Optional CSV target path from `-e/--export`.
  * @returns {boolean} returns.remote - Whether `--remote` was requested.
+ * @returns {boolean} returns.interactive - Whether `--interactive` pagination mode was requested.
  */
 function parseSummaryFlags(args) {
   const projects = args.includes('--projects');
   const files = args.includes('--files');
   const remote = args.includes('--remote');
+  const interactive = args.includes('--interactive');
 
   if (projects && files) {
     throw new Error('"--projects" and "--files" are mutually exclusive.');
@@ -332,7 +459,7 @@ function parseSummaryFlags(args) {
     }
   }
 
-  return { projects, files, limit, export: exportIdx >= 0, exportPath, remote };
+  return { projects, files, limit, export: exportIdx >= 0, exportPath, remote, interactive };
 }
 
 /**
@@ -381,8 +508,9 @@ async function fetchLatestRemoteReportData(cwd, outputDir, args = []) {
 /**
  * Handles the `zr summary` command by reading `report.json` — or the latest run from
  * the configured remote server when `--remote` is passed — and printing a Markdown
- * summary, or a per-project/per-spec-file breakdown table when `--projects` or
- * `--files` is passed.
+ * summary (default), a per-project/per-spec-file breakdown table when `--projects` or
+ * `--files` is passed, or a plain terminal overview with interactive paginated tables
+ * when `--interactive` is passed.
  *
  * @param {string} [cwd=process.cwd()] - Current working directory.
  * @param {string[]} [args=[]] - Arguments following `summary`.
@@ -419,13 +547,36 @@ export async function handleSummary(cwd = process.cwd(), args = []) {
       : buildFileBreakdownRows(reportData);
     const columns = flags.projects ? PROJECT_BREAKDOWN_COLUMNS : FILE_BREAKDOWN_COLUMNS;
     const entityName = flags.projects ? 'projects' : 'spec files';
+
+    if (flags.interactive && flags.export) {
+      console.warn('⚠ "--interactive" is ignored when "--export" is specified.');
+    }
+
+    if (flags.interactive && !flags.export) {
+      console.log();
+      await printPaginatedTable(
+        { columns, rows },
+        `No ${entityName} found in current run.`,
+        entityName,
+        {
+          limit: flags.limit,
+          interactive: true,
+          fromMenu: true,
+          cwd,
+          outputDir,
+          footerHint: '',
+        }
+      );
+      return;
+    }
+
     const limitedRows = flags.limit !== undefined ? rows.slice(0, flags.limit) : rows;
 
     printTable(
       { columns, rows: limitedRows },
       `No ${entityName} found in current run.`,
       entityName,
-      { totalCount: rows.length }
+      { totalCount: rows.length, footerHint: '' }
     );
 
     if (flags.export) {
@@ -441,6 +592,34 @@ export async function handleSummary(cwd = process.cwd(), args = []) {
       );
     }
 
+    return;
+  }
+
+  if (flags.interactive) {
+    if (flags.export) {
+      console.warn(
+        '⚠ "--export" is ignored on run summary without "--projects" or "--files" (use "Export to CSV" in the failed tests menu to export failures).'
+      );
+    }
+    printTerminalRunSummary(reportData);
+    const failedRows = buildFailedTestRows(reportData);
+    if (failedRows.length > 0) {
+      console.log(`❌ Failed Tests (${failedRows.length})\n`);
+      await printPaginatedTable(
+        { columns: FAILED_TESTS_COLUMNS, rows: failedRows },
+        'No failed tests in current run.',
+        'failed tests',
+        {
+          pageSize: 15,
+          limit: flags.limit,
+          interactive: true,
+          fromMenu: true,
+          cwd,
+          outputDir,
+          footerHint: '',
+        }
+      );
+    }
     return;
   }
 

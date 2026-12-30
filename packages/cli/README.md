@@ -13,7 +13,7 @@ It is a thin interactive layer over [`@zen-reports/zen-runtime`](../runtime/READ
 - **CLI Binaries**: Provides `zr` and `zen-reporter` commands, usable globally or locally via `npx`.
 - **History Queries**: Embedded SQLite queries via Node's `node:sqlite` over the history database written by `zen-runtime`.
 - **Report Serving**: Serves generated static HTML reports via `zr show`.
-- **Diagnostics & Data**: Commands for environment inspection (`zr env`), Markdown summary generation (`zr summary`), history queries (`zr history`), and CSV exports.
+- **Diagnostics & Data**: Commands for environment inspection (`zr env`), run summaries (`zr summary` for CI Markdown, `zr summary --interactive` for a plain terminal overview with paginated failed tests), history queries (`zr history`), and CSV exports.
 
 ## Installation
 
@@ -25,17 +25,17 @@ npm install @zen-reports/zen-cli
 
 ## Common Commands
 
-| Command                 | Description                                    |
-| :---------------------- | :--------------------------------------------- |
-| `npx zr show`           | Serve the generated HTML report on `127.0.0.1` |
-| `npx zr history`        | Query historical runs                          |
-| `npx zr history flaky`  | List flaky tests from history                  |
-| `npx zr history slow`   | List slow tests from history                   |
-| `npx zr history trends` | Show performance trends                        |
-| `npx zr summary`        | Output a Markdown summary snippet              |
-| `npx zr env`            | Inspect the current environment                |
-| `npx zr mcp`            | Start stdio MCP server for AI agents           |
-| `npx zr help`           | Show available commands and usage              |
+| Command                 | Description                                                                                                               |
+| :---------------------- | :------------------------------------------------------------------------------------------------------------------------ |
+| `npx zr show`           | Serve the generated HTML report on `127.0.0.1`                                                                            |
+| `npx zr history`        | Query historical runs                                                                                                     |
+| `npx zr history flaky`  | List flaky tests from history                                                                                             |
+| `npx zr history slow`   | List slow tests from history                                                                                              |
+| `npx zr history trends` | Show performance trends                                                                                                   |
+| `npx zr summary`        | Output a CI-ready Markdown summary snippet (pass `--interactive` for plain terminal overview with paginated failed tests) |
+| `npx zr env`            | Inspect the current environment                                                                                           |
+| `npx zr mcp`            | Start stdio MCP server for AI agents                                                                                      |
+| `npx zr help`           | Show available commands and usage                                                                                         |
 
 ## Documentation
 

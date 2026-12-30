@@ -5,7 +5,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const mockConfirm = vi.fn();
 const mockLogInfo = vi.fn();
+const mockSelect = vi.fn();
 const mockHandleHistory = vi.fn();
+const mockHandleShow = vi.fn();
+const mockHandleSummary = vi.fn();
 
 vi.mock('@clack/prompts', () => ({
   confirm: mockConfirm,
@@ -16,7 +19,7 @@ vi.mock('@clack/prompts', () => ({
     success: vi.fn(),
     error: vi.fn(),
   },
-  select: vi.fn(),
+  select: mockSelect,
   text: vi.fn(),
   spinner: vi.fn(() => ({ start: vi.fn(), stop: vi.fn() })),
   intro: vi.fn(),
@@ -25,6 +28,14 @@ vi.mock('@clack/prompts', () => ({
 
 vi.mock('../bin/commands/history.js', () => ({
   handleHistory: mockHandleHistory,
+}));
+
+vi.mock('../bin/commands/show.js', () => ({
+  handleShow: mockHandleShow,
+}));
+
+vi.mock('../bin/commands/summary.js', () => ({
+  handleSummary: mockHandleSummary,
 }));
 
 const tempDirs: string[] = [];
@@ -123,5 +134,30 @@ describe('menu local history helpers', () => {
     mockConfirm.mockResolvedValueOnce(true).mockResolvedValueOnce(Symbol('cancel'));
     expect(await ensureLocalDbOrPromptMigrate(cwd, 'zen-report', 'Upload')).toBe(false);
     expect(mockHandleHistory).not.toHaveBeenCalled();
+  });
+
+  it('runInteractiveMenu forwards --interactive and breakdown flags to handleSummary', async () => {
+    const { runInteractiveMenu } = await import('../bin/commands/menu.js');
+    const cwd = makeWorkspace();
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    mockSelect
+      .mockResolvedValueOnce('summary')
+      .mockResolvedValueOnce('overview')
+      .mockResolvedValueOnce('summary')
+      .mockResolvedValueOnce('projects')
+      .mockResolvedValueOnce('summary')
+      .mockResolvedValueOnce('files')
+      .mockResolvedValueOnce('show');
+
+    try {
+      await runInteractiveMenu(cwd);
+    } finally {
+      logSpy.mockRestore();
+    }
+
+    expect(mockHandleSummary).toHaveBeenNthCalledWith(1, cwd, ['--interactive']);
+    expect(mockHandleSummary).toHaveBeenNthCalledWith(2, cwd, ['--projects', '--interactive']);
+    expect(mockHandleSummary).toHaveBeenNthCalledWith(3, cwd, ['--files', '--interactive']);
+    expect(mockHandleShow).toHaveBeenCalledWith(cwd);
   });
 });
