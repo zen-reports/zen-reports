@@ -195,7 +195,7 @@ export function ConfigGeneratorModal({
   const [windowSize, setWindowSize] = useState(initialConfig.windowSize);
   const [maxRuns, setMaxRuns] = useState(initialConfig.maxRuns);
 
-  const [isAdvancedHistoryOpen, setIsAdvancedHistoryOpen] = useState(false);
+  const [isHistoryDetailsOpen, setIsHistoryDetailsOpen] = useState(false);
 
   const [copied, setCopied] = useState(false);
 
@@ -224,6 +224,7 @@ export function ConfigGeneratorModal({
       setDbFilename(initialConfig.dbFilename);
       setWindowSize(initialConfig.windowSize);
       setMaxRuns(initialConfig.maxRuns);
+      setIsHistoryDetailsOpen(false);
     }
   }
 
@@ -248,6 +249,7 @@ export function ConfigGeneratorModal({
     setDbFilename(initialConfig.dbFilename);
     setWindowSize(initialConfig.windowSize);
     setMaxRuns(initialConfig.maxRuns);
+    setIsHistoryDetailsOpen(false);
   };
 
   // Difference detection against baseline
@@ -999,8 +1001,8 @@ export function ConfigGeneratorModal({
             setWindowSize={setWindowSize}
             maxRuns={maxRuns}
             setMaxRuns={setMaxRuns}
-            isAdvancedHistoryOpen={isAdvancedHistoryOpen}
-            setIsAdvancedHistoryOpen={setIsAdvancedHistoryOpen}
+            isHistoryDetailsOpen={isHistoryDetailsOpen}
+            setIsHistoryDetailsOpen={setIsHistoryDetailsOpen}
             initialConfig={initialConfig}
           />
         </div>

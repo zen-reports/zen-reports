@@ -217,7 +217,10 @@ describe('ConfigGeneratorModal', () => {
     expect(screen.getByRole('button', { name: 'History recording mode' })).toHaveTextContent(
       'Local SQLite (customizable)'
     );
-    expect(screen.getByRole('button', { name: /Advanced History Settings/i })).toBeInTheDocument();
+    const detailsButton = screen.getByRole('button', { name: /Project & Storage Settings/i });
+    expect(detailsButton).toBeInTheDocument();
+    expect(detailsButton).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByLabelText(/Project ID \(Optional\)/i)).not.toBeInTheDocument();
   });
 
   it('seeds and emits local history.projectId and escapes special characters', async () => {
@@ -241,7 +244,14 @@ describe('ConfigGeneratorModal', () => {
     expect(screen.getByRole('button', { name: 'History recording mode' })).toHaveTextContent(
       'Local SQLite (customizable)'
     );
-    fireEvent.click(screen.getByRole('button', { name: /Advanced History Settings/i }));
+    expect(screen.queryByLabelText(/Project ID \(Optional\)/i)).not.toBeInTheDocument();
+    const detailsButton = screen.getByRole('button', { name: /Project & Storage Settings/i });
+    expect(detailsButton).toHaveAttribute('aria-expanded', 'false');
+    expect(detailsButton).not.toHaveAttribute('aria-controls');
+    fireEvent.click(detailsButton);
+    expect(detailsButton).toHaveAttribute('aria-expanded', 'true');
+    expect(detailsButton).toHaveAttribute('aria-controls', 'cfg-history-details-panel');
+    expect(document.getElementById('cfg-history-details-panel')).toBeInTheDocument();
     const projectInput = screen.getByLabelText(/Project ID \(Optional\)/i);
     expect(projectInput).toHaveValue("team's-app");
 
@@ -275,7 +285,6 @@ describe('ConfigGeneratorModal', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'History recording mode' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Local SQLite (customizable)' }));
-    fireEvent.click(screen.getByRole('button', { name: /Advanced History Settings/i }));
 
     fireEvent.change(screen.getByLabelText(/Project ID \(Optional\)/i), {
       target: { value: 'fresh-proj' },
@@ -322,5 +331,62 @@ describe('ConfigGeneratorModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'History recording mode' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remote Zen Server / Team Hosting' }));
     expect(screen.queryByText(notePattern)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Request Timeout \(ms\)/i)).not.toBeInTheDocument();
+  });
+
+  it('collapses history details on reset and modal reopen', () => {
+    const activeConfig = {
+      outputDir: './zen-report',
+      projectName: 'My App',
+      history: { mode: 'remote' as const, projectId: 'my-proj' },
+    };
+
+    const { rerender } = render(
+      <ConfigGeneratorModal
+        isOpen
+        onClose={() => {}}
+        runner="playwright"
+        activeConfig={activeConfig}
+      />
+    );
+
+    // Switching to customizable opens Project & Storage Settings.
+    fireEvent.click(screen.getByRole('button', { name: 'History recording mode' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Local SQLite (customizable)' }));
+    expect(screen.getByLabelText(/Project ID \(Optional\)/i)).toBeInTheDocument();
+
+    // Reset all restores remote mode and keeps Connection & Uploads collapsed.
+    fireEvent.click(screen.getByRole('button', { name: 'Reset all' }));
+    expect(screen.getByRole('button', { name: /Connection & Uploads/i })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    );
+    expect(screen.queryByText(/Request Timeout \(ms\)/i)).not.toBeInTheDocument();
+
+    // Expanding Connection & Uploads, closing, and reopening starts collapsed again.
+    fireEvent.click(screen.getByRole('button', { name: /Connection & Uploads/i }));
+    expect(screen.getByText(/Request Timeout \(ms\)/i)).toBeInTheDocument();
+
+    rerender(
+      <ConfigGeneratorModal
+        isOpen={false}
+        onClose={() => {}}
+        runner="playwright"
+        activeConfig={activeConfig}
+      />
+    );
+    rerender(
+      <ConfigGeneratorModal
+        isOpen
+        onClose={() => {}}
+        runner="playwright"
+        activeConfig={activeConfig}
+      />
+    );
+    expect(screen.getByRole('button', { name: /Connection & Uploads/i })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    );
+    expect(screen.queryByText(/Request Timeout \(ms\)/i)).not.toBeInTheDocument();
   });
 });

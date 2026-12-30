@@ -44,8 +44,8 @@ export interface ConfigGeneratorHistorySectionProps {
   setWindowSize: (value: string) => void;
   maxRuns: string;
   setMaxRuns: (value: string) => void;
-  isAdvancedHistoryOpen: boolean;
-  setIsAdvancedHistoryOpen: (open: boolean) => void;
+  isHistoryDetailsOpen: boolean;
+  setIsHistoryDetailsOpen: (open: boolean) => void;
   initialConfig: ConfigState;
 }
 
@@ -53,7 +53,7 @@ export interface ConfigGeneratorHistorySectionProps {
  * Renders the History configuration section inside the Config Generator modal, including
  * recording mode selection, remote connection fields with environment-variable guidance for
  * credentials, and a collapsible accordion titled "Connection & Uploads" for remote mode or
- * "Advanced History Settings" for local SQLite mode.
+ * "Project & Storage Settings" for local SQLite mode.
  *
  * @param props - History field values, change setters, and baseline config for modified indicators.
  * @returns The rendered History configuration section.
@@ -80,8 +80,8 @@ export function ConfigGeneratorHistorySection({
   setWindowSize,
   maxRuns,
   setMaxRuns,
-  isAdvancedHistoryOpen,
-  setIsAdvancedHistoryOpen,
+  isHistoryDetailsOpen,
+  setIsHistoryDetailsOpen,
   initialConfig,
 }: ConfigGeneratorHistorySectionProps) {
   return (
@@ -101,11 +101,13 @@ export function ConfigGeneratorHistorySection({
           onChange={(nextMode) => {
             setHistoryMode(nextMode);
             if (nextMode === 'remote') {
+              setIsHistoryDetailsOpen(false);
               if (!timeoutMs) setTimeoutMs(String(REMOTE_TIMEOUT_DEFAULT_MS));
               if (!uploadTimeoutMs) setUploadTimeoutMs(String(REMOTE_UPLOAD_TIMEOUT_DEFAULT_MS));
               if (!maxAttachmentSizeMib)
                 setMaxAttachmentSizeMib(String(REMOTE_MAX_ATTACHMENT_DEFAULT_MIB));
             } else if (nextMode !== 'disabled') {
+              if (nextMode === 'enabled') setIsHistoryDetailsOpen(true);
               if (!dbFilename) setDbFilename('history.db');
               if (!windowSize) setWindowSize('50');
               if (!maxRuns) setMaxRuns('1000');
@@ -120,7 +122,7 @@ export function ConfigGeneratorHistorySection({
         {(historyMode === 'auto' || historyMode === 'enabled') && (
           <p className="mt-1.5 text-[10px] leading-relaxed text-text-muted">
             Local history is recorded to a SQLite database (history.db). The customizable option
-            lets you change the database filename, run window, and retention limit.
+            lets you change the project ID, database filename, run window, and retention limit.
           </p>
         )}
       </div>
@@ -195,17 +197,19 @@ export function ConfigGeneratorHistorySection({
         </div>
       )}
 
-      {/* Connection & Uploads (remote) / Advanced History Settings (local) accordion */}
+      {/* Connection & Uploads (remote) / Project & Storage Settings (local) accordion */}
       {(historyMode === 'remote' || historyMode === 'enabled') && (
         <div className="rounded-md border border-border-default/70 bg-canvas/60">
           <button
             type="button"
-            onClick={() => setIsAdvancedHistoryOpen(!isAdvancedHistoryOpen)}
+            aria-expanded={isHistoryDetailsOpen}
+            aria-controls={isHistoryDetailsOpen ? 'cfg-history-details-panel' : undefined}
+            onClick={() => setIsHistoryDetailsOpen(!isHistoryDetailsOpen)}
             className="flex w-full cursor-pointer items-center justify-between px-2.5 py-1.5 text-left font-medium text-text-ink transition-colors hover:bg-surface-100/50 dark:text-text-on-primary dark:hover:bg-surface-100/20"
           >
             <span className="flex items-center gap-1.5 text-[11px]">
               <span>
-                {historyMode === 'remote' ? 'Connection & Uploads' : 'Advanced History Settings'}
+                {historyMode === 'remote' ? 'Connection & Uploads' : 'Project & Storage Settings'}
               </span>
               {(historyMode === 'remote'
                 ? timeoutMs !== initialConfig.timeoutMs ||
@@ -218,8 +222,9 @@ export function ConfigGeneratorHistorySection({
                   maxRuns !== initialConfig.maxRuns) && <ModifiedDot />}
             </span>
             <svg
+              aria-hidden="true"
               className={`size-3.5 text-text-muted transition-transform duration-200 ${
-                isAdvancedHistoryOpen ? 'rotate-180' : ''
+                isHistoryDetailsOpen ? 'rotate-180' : ''
               }`}
               fill="none"
               viewBox="0 0 24 24"
@@ -230,8 +235,11 @@ export function ConfigGeneratorHistorySection({
             </svg>
           </button>
 
-          {isAdvancedHistoryOpen && (
-            <div className="space-y-2 border-t border-border-default/70 bg-surface-50/30 p-2.5 pt-1.5 dark:bg-surface-100/20">
+          {isHistoryDetailsOpen && (
+            <div
+              id="cfg-history-details-panel"
+              className="space-y-2 border-t border-border-default/70 bg-surface-50/30 p-2.5 pt-1.5 dark:bg-surface-100/20"
+            >
               {historyMode === 'remote' ? (
                 <>
                   <div className="grid grid-cols-2 gap-2.5">
