@@ -1,12 +1,12 @@
 # JSONL to SQLite History Migration Guide
 
-This guide details how Zen Reports migrates historical test run data from legacy newline-delimited JSON (`.jsonl`) files into SQLite (`history.db`). It covers the architectural rationale, automatic migration on reporter startup, manual migration using the `zr history migrate` CLI command, interactive migration via the `zr` menu, error handling, and verification.
+This guide details how Zen Reports migrates historical test run data from legacy newline-delimited JSON (`.jsonl`) files into SQLite (`history.db`), and how migrated runs reach a remote Zen Server (PostgreSQL). It covers the architectural rationale, automatic migration on reporter startup in local history mode, manual migration using the `zr history migrate` CLI command, interactive migration via the `zr` menu, uploading history to a remote server, error handling, and verification.
 
 ---
 
 ## Background & Architecture
 
-In earlier versions of Zen Reports, historical test runs were stored as individual `.jsonl` files under `<outputDir>/runs/*.jsonl`. While simple, per-run files posed several challenges at scale:
+Zen Reports' predecessor, [`@arpanp/zen-reporter`](https://www.npmjs.com/package/@arpanp/zen-reporter), stored historical test runs as individual `.jsonl` files under `<outputDir>/runs/*.jsonl`. While simple, per-run files posed several challenges at scale:
 
 - High filesystem I/O and directory traversal latency when scanning dozens or hundreds of runs.
 - Lack of indexed queries for analytical metrics (flakiness detection, regression tracking, duration percentiles).
@@ -23,7 +23,7 @@ flowchart TD
     end
 
     subgraph MigrationPaths["Migration Paths"]
-        Auto["Automatic Migration<br/>(on reporter history-store init)"]
+        Auto["Automatic Migration<br/>(local mode, on history-store init)"]
         Manual["Manual Migration CLI<br/>(npx zr history migrate)"]
         Menu["Interactive Menu<br/>(npx zr -> Migrate JSONL)"]
     end
@@ -43,15 +43,17 @@ flowchart TD
     Menu -->|Transaction Batch| SqliteStore
 ```
 
+> **Note**: Automatic migration applies to **local** history mode only. Remote-mode runs — including their local fallback writes and pending-payload rehydration — open the store with `autoMigrate: false` and never import legacy files automatically; see section 1.
+
 ---
 
 ## 1. Automatic Migration
 
-Zen Reports performs automatic migrations silently in the background when initializing local SQLite storage.
+Zen Reports performs automatic migrations silently in the background when initializing local SQLite storage for **local** history mode (`history.mode` unset or `'local'`). Remote-mode runs never auto-migrate legacy files — see "Remote-Mode Fallback Never Auto-Migrates" below.
 
 ### How It Works
 
-1. When a reporter (Playwright or Vitest) completes a test run, its history writer initializes `SqliteHistoryStore`.
+1. When a reporter (Playwright or Vitest) completes a test run in local history mode, its history writer initializes `SqliteHistoryStore`.
 2. It checks if a legacy `runs/` directory exists immediately adjacent to `history.db` (e.g., `<outputDir>/runs`).
 3. If `.jsonl` files are found:
    - Existing run IDs in `history_runs` are retrieved to avoid duplicate insertions. A per-directory skip cache persisted in `history_meta` (`jsonl_skip_cache:<resolvedRunsDir>`) records `{ size, mtimeMs, runId }` for already-imported files so unchanged files skip header reads on subsequent runs; entries are invalidated when file `size`/`mtimeMs` changes, when the cached `run_id` is no longer present in `history_runs`, when files are removed from disk, or when `--clean` deletes source files.
@@ -67,9 +69,13 @@ Zen Reports performs automatic migrations silently in the background when initia
 
 ### Disabling Automatic Migration
 
-Automatic migration is built into the local store's initialization and is always enabled during reporter runs — there is no reporter configuration option to switch it off. The `autoMigrate` flag is an internal `SqliteHistoryStore` option. The local history analytics commands (`zr history`, `runs`, `flaky`, `regressions`, `slow`, `trends`, `files`, and `tests`) open the store with `autoMigrate: true`, so any adjacent legacy `.jsonl` logs are migrated on demand when you query them. The remaining commands that read or maintain an existing database (`zr show`, `zr history report`, `zr history projects`, `zr history clean`, `zr history vacuum`, and `zr history upload`) construct the store with `autoMigrate: false`, so they never trigger migration.
+Automatic migration is built into the local store's initialization and is enabled by default for reporter runs in **local** history mode — there is no reporter configuration option to switch it off. The `autoMigrate` flag is an internal `SqliteHistoryStore` option. The local history analytics commands (`zr history`, `runs`, `flaky`, `regressions`, `slow`, `trends`, `files`, and `tests`) open the store with `autoMigrate: true`, so any adjacent legacy `.jsonl` logs are migrated on demand when you query them. The remaining commands that read or maintain an existing database (`zr show`, `zr history report`, `zr history projects`, `zr history clean`, `zr history vacuum`, and `zr history upload`) construct the store with `autoMigrate: false`, so they never trigger migration.
 
 To manage migrations explicitly, rely on the manual path below: run `npx zr history migrate` (optionally with `--clean`) and delete the legacy `runs/` directory yourself once you are satisfied.
+
+### Remote-Mode Fallback Never Auto-Migrates
+
+When `history.mode` is `'remote'`, runs are ingested into the Zen Server, and the local SQLite store is only touched when ingestion fails and `fallbackToLocal` is enabled. That fallback write persists **only the current run** — it opens the store with `autoMigrate: false`, so adjacent legacy `runs/*.jsonl` files are never silently imported alongside a fallback run. Importing legacy data always stays an explicit operation (`zr history migrate`, or the menu's **Migrate JSONL** entry), which keeps remote-mode projects free of surprise local history and prevents legacy runs from appearing unintentionally in `zr history upload` selections.
 
 ---
 
@@ -188,48 +194,98 @@ If you prefer terminal-driven menus, you can execute the migration interactively
 
 ---
 
+## 4. Uploading Migrated Runs to a Remote Server (PostgreSQL)
+
+Legacy JSONL data cannot be pushed to a remote Zen Server directly: `zr history migrate` is a local-only maintenance command and rejects `--remote`. Reaching PostgreSQL-backed remote history is an explicit two-stage pipeline — **JSONL → local SQLite → remote server**.
+
+```mermaid
+flowchart LR
+    J["runs/*.jsonl"] -->|"Stage 1: zr history migrate"| S["history.db (SQLite)"]
+    S -->|"Stage 2: zr history upload"| R["Zen Server POST /api/v1/runs"]
+    R --> P[("PostgreSQL")]
+```
+
+### Stage 1 — Migrate JSONL into local SQLite
+
+Run `npx zr history migrate` (optionally with `--clean`) as described in section 2. The upload stage reads runs from `history.db`, so legacy records must land there first.
+
+### Stage 2 — Upload selected runs to the remote server
+
+```bash
+npx zr history upload
+```
+
+The command is interactive and requires a TTY. It checks for an existing `history.db` before prompting:
+
+1. **Require a local database**: if no `history.db` exists, the command reports that no local SQLite history database was found and exits — run stage 1 first.
+2. **Resolve remote configuration** from `--server-url` / `--api-key` / `--project-id` flags, then environment variables (`ZEN_SERVER_URL`, `ZEN_SERVER_API_KEY`, `ZEN_PROJECT_ID`), then `zen.config.ts` (or the cached `.zen-config.json` in the report directory). Missing server URL and API key are prompted for; a missing project ID is **not** prompted — runs then fail individually with ingestion errors instead of an upfront exit.
+3. **List local runs** from `history.db` (opened with `autoMigrate: false`, so legacy JSONL is never imported here) and prompt for the Sr. No.(s) to upload (Esc cancels).
+4. **Confirm cleanup**: optionally delete the uploaded runs from local SQLite after a successful upload.
+
+Uploads are processed in chronological order (by `started_at`) so server-side `{N}` run numbering increments naturally. Each run is reconstructed from SQLite and re-ingested through the same ingestion path as a live remote run (`POST /api/v1/runs` with a minimum 30-second timeout); an explicit `projectId` is required, exactly as with reporter ingestion.
+
+### Attachments During Upload
+
+- Runs written by the reporter — including remote-fallback runs saved to local SQLite — carry attachment records: inline text attachments upload as body text, and file-based attachments (screenshots, videos, traces) are re-uploaded from disk via presigned PUT requests, up to 5 concurrent uploads. Missing attachment files are skipped with a warning notice instead of failing the run.
+- **Legacy JSONL-migrated runs carry no attachments**: migration inserts only `history_runs` and `history_test_cases` rows, so uploaded migrated runs arrive with zero attachments regardless of what exists under `<outputDir>/attachments/`.
+
+### Menu Shortcut
+
+Selecting **Upload** in the interactive menu (`npx zr` → History → Upload) chains both stages: when only legacy `runs/*.jsonl` files exist without `history.db`, the menu prompts to migrate first (optionally deleting sources), then proceeds to the upload selection prompt.
+
+### Verify on the Remote Server
+
+```bash
+npx zr history runs --remote
+```
+
+Lists runs from the configured remote server. When credentials are missing or the server is unreachable, the command prints a warning and falls back to local `history.db` — so compare the listed run names/IDs against what you uploaded (or query the server directly) to confirm the data actually landed in PostgreSQL.
+
+---
+
 ## Schema Mapping Reference
 
 During migration, each JSONL record line is parsed and mapped directly to SQLite relational tables:
 
 ### 1. Run Summary (`history_runs`)
 
-The first row of each `.jsonl` file represents run-level aggregate metrics. (Columns added below the JSONL era — `raw_test_run_name`, `config_warnings`, `system_notices`, `created_at`, `project_id`, and `executor_name` / `executor_email` — are populated from the report model / config resolution at write time, not from JSONL; the executor columns are resolved automatically, see [Executor Tracking](configuration.md#6-executor-tracking-automatic), and `project_id` is backfilled from `project_name` for databases created before project scoping existed.)
+Each `.jsonl` line is a flattened execution row carrying both run-level metadata and test-case fields; the first valid row supplies the run header and is also imported as a test case (see section 2). Columns added after the JSONL era — `raw_test_run_name`, `executor_name` / `executor_email`, `execution_environment`, `test_environment`, `config_warnings`, `system_notices`, `attachment_notices`, and `created_at` — are populated from the report model / config resolution at write time, not from JSONL; the executor columns are resolved automatically, see [Executor Tracking](configuration.md#6-executor-tracking-automatic).
 
-| JSONL Field                  | SQLite Column (`history_runs`) | Type               | Default / Fallback    |
-| :--------------------------- | :----------------------------- | :----------------- | :-------------------- |
-| `run_id`                     | `run_id`                       | `TEXT PRIMARY KEY` | Required              |
-| `run_name`                   | `run_name`                     | `TEXT`             | `'Test Run'`          |
-| `project_name`               | `project_name`                 | `TEXT`             | `'Project'`           |
-| `started_at`                 | `started_at`                   | `TEXT`             | Current ISO Timestamp |
-| `ended_at`                   | `ended_at`                     | `TEXT`             | Current ISO Timestamp |
-| `run_duration_ms`            | `run_duration_ms`              | `INTEGER`          | `0`                   |
-| `run_sequential_duration_ms` | `run_sequential_duration_ms`   | `INTEGER`          | `NULL`                |
-| `run_total`                  | `run_total`                    | `INTEGER`          | `0`                   |
-| `run_passed`                 | `run_passed`                   | `INTEGER`          | `0`                   |
-| `run_flaky`                  | `run_flaky`                    | `INTEGER`          | `0`                   |
-| `run_failed`                 | `run_failed`                   | `INTEGER`          | `0`                   |
-| `run_skipped`                | `run_skipped`                  | `INTEGER`          | `0`                   |
-| `run_timed_out`              | `run_timed_out`                | `INTEGER`          | `0`                   |
-| `run_interrupted`            | `run_interrupted`              | `INTEGER`          | `0`                   |
-| `run_workers`                | `run_workers`                  | `INTEGER`          | `NULL`                |
-| `run_projects`               | `run_projects`                 | `INTEGER`          | `1`                   |
-| `step_assertions`            | `step_assertions`              | `INTEGER`          | `0`                   |
-| `step_actions`               | `step_actions`                 | `INTEGER`          | `0`                   |
-| `step_network`               | `step_network`                 | `INTEGER`          | `0`                   |
-| `step_hooks`                 | `step_hooks`                   | `INTEGER`          | `0`                   |
-| `step_waits`                 | `step_waits`                   | `INTEGER`          | `0`                   |
-| `step_others`                | `step_others`                  | `INTEGER`          | `0`                   |
-| `git_branch`                 | `git_branch`                   | `TEXT`             | `NULL`                |
-| `git_commit`                 | `git_commit`                   | `TEXT`             | `NULL`                |
-| `git_commit_full`            | `git_commit_full`              | `TEXT`             | `NULL`                |
-| `runner_version`             | `runner_version`               | `TEXT`             | `NULL`                |
-| `runner`                     | `runner`                       | `TEXT`             | `NULL`                |
-| `os_name`                    | `os_name`                      | `TEXT`             | `NULL`                |
+| JSONL Field                  | SQLite Column (`history_runs`) | Type               | Default / Fallback                      |
+| :--------------------------- | :----------------------------- | :----------------- | :-------------------------------------- |
+| `run_id`                     | `run_id`                       | `TEXT PRIMARY KEY` | Required                                |
+| `run_name`                   | `run_name`                     | `TEXT`             | `'Test Run'`                            |
+| `project_id`                 | `project_id`                   | `TEXT`             | Derived from `project_name` when absent |
+| `project_name`               | `project_name`                 | `TEXT`             | `'Project'`                             |
+| `started_at`                 | `started_at`                   | `TEXT`             | Current ISO Timestamp                   |
+| `ended_at`                   | `ended_at`                     | `TEXT`             | Current ISO Timestamp                   |
+| `run_duration_ms`            | `run_duration_ms`              | `INTEGER`          | `0`                                     |
+| `run_sequential_duration_ms` | `run_sequential_duration_ms`   | `INTEGER`          | `NULL`                                  |
+| `run_total`                  | `run_total`                    | `INTEGER`          | `0`                                     |
+| `run_passed`                 | `run_passed`                   | `INTEGER`          | `0`                                     |
+| `run_flaky`                  | `run_flaky`                    | `INTEGER`          | `0`                                     |
+| `run_failed`                 | `run_failed`                   | `INTEGER`          | `0`                                     |
+| `run_skipped`                | `run_skipped`                  | `INTEGER`          | `0`                                     |
+| `run_timed_out`              | `run_timed_out`                | `INTEGER`          | `0`                                     |
+| `run_interrupted`            | `run_interrupted`              | `INTEGER`          | `0`                                     |
+| `run_workers`                | `run_workers`                  | `INTEGER`          | `NULL`                                  |
+| `run_projects`               | `run_projects`                 | `INTEGER`          | `1`                                     |
+| `step_assertions`            | `step_assertions`              | `INTEGER`          | `0`                                     |
+| `step_actions`               | `step_actions`                 | `INTEGER`          | `0`                                     |
+| `step_network`               | `step_network`                 | `INTEGER`          | `0`                                     |
+| `step_hooks`                 | `step_hooks`                   | `INTEGER`          | `0`                                     |
+| `step_waits`                 | `step_waits`                   | `INTEGER`          | `0`                                     |
+| `step_others`                | `step_others`                  | `INTEGER`          | `0`                                     |
+| `git_branch`                 | `git_branch`                   | `TEXT`             | `NULL`                                  |
+| `git_commit`                 | `git_commit`                   | `TEXT`             | `NULL`                                  |
+| `git_commit_full`            | `git_commit_full`              | `TEXT`             | `NULL`                                  |
+| `runner_version`             | `runner_version`               | `TEXT`             | `NULL`                                  |
+| `runner`                     | `runner`                       | `TEXT`             | `NULL`                                  |
+| `os_name`                    | `os_name`                      | `TEXT`             | `NULL`                                  |
 
 ### 2. Test Case Executions (`history_test_cases`)
 
-Subsequent rows in the `.jsonl` file represent individual test cases:
+Every valid row — including the first (run-header) row — is imported as a test case; rows lacking both `title` and `file` are skipped:
 
 | JSONL Field       | SQLite Column (`history_test_cases`) | Type      | Default / Fallback               |
 | :---------------- | :----------------------------------- | :-------- | :------------------------------- |
@@ -237,7 +293,7 @@ Subsequent rows in the `.jsonl` file represent individual test cases:
 | `file`            | `file`                               | `TEXT`    | `''`                             |
 | `suite`           | `suite`                              | `TEXT`    | `''`                             |
 | `title`           | `title`                              | `TEXT`    | `''`                             |
-| `project`         | `project`                            | `TEXT`    | `''`                             |
+| `project`         | `project`                            | `TEXT`    | Trimmed string or `NULL`         |
 | `status`          | `status`                             | `TEXT`    | `'passed'`                       |
 | `duration_ms`     | `duration_ms`                        | `INTEGER` | `0`                              |
 | `attempts`        | `attempts`                           | `INTEGER` | `1`                              |

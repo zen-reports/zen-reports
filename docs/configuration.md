@@ -297,7 +297,7 @@ Zen Reports guarantees that history writing never breaks report or HTML generati
 When `mode: 'remote'`, the reporter uploads attachments to object storage via presigned URLs and streams the run payload to the ingestion endpoint. If ingestion fails (server unreachable, timeout, missing or invalid API key, or rejected upload):
 
 1. A console warning is emitted: `Remote history ingestion failed; falling back to local SQLite store.`
-2. The full run is saved to the local SQLite `history.db` instead.
+2. The full run is saved to the local SQLite `history.db` instead, with `autoMigrate: false` — adjacent legacy `runs/*.jsonl` files are never imported by a fallback write (run `npx zr history migrate` explicitly if you want them).
 3. A system notice is added to the report: `Remote history ingestion server unreachable or rejected upload. Execution history was preserved in local SQLite storage.`
 
 With `fallbackToLocal: false`, no local copy is kept and the failure is logged instead. In both cases the run itself still completes and the report is generated normally.
@@ -309,7 +309,7 @@ Local writes retry up to 3 times with linear backoff to absorb transient databas
 1. The run payload is preserved as a pending-runs sidecar file: `<outputDir>/pending-runs/<runId>.json`.
 2. A system notice is added: the run was not saved to execution history yet and will be re-added on the next successful history write.
 
-On the next successful local write, every pending sidecar file is re-hydrated into `history.db`, the file is deleted, and a `Rehydrated pending run "..." into execution history.` notice is recorded in the next run's history record.
+On the next successful local write, every pending sidecar file is re-hydrated into `history.db` (remote-mode payloads likewise skip legacy JSONL auto-migration), the file is deleted, and a `Rehydrated pending run "..." into execution history.` notice is recorded in the next run's history record.
 
 ##### Re-uploading fallback runs to the remote server
 
