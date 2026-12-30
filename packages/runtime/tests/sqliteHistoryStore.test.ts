@@ -1571,4 +1571,115 @@ test.describe('SqliteHistoryStore getProjects', () => {
 
     await store.close();
   });
+
+  test('trims project names and normalizes whitespace-only values to null on write and JSONL migration', async () => {
+    const tmpDir = makeTempDir('sqlite-project-trim-');
+    const dbPath = path.join(tmpDir, 'history.db');
+    const runsDir = path.join(tmpDir, 'runs');
+    fs.mkdirSync(runsDir, { recursive: true });
+
+    const legacyRecord = JSON.stringify({
+      run_id: 'run-legacy-proj',
+      run_name: 'Legacy Run',
+      project_name: 'Proj',
+      started_at: '2026-11-01T10:00:00.000Z',
+      ended_at: '2026-11-01T10:01:00.000Z',
+      file: 'tests/a.spec.ts',
+      title: 'legacy test',
+      project: '  chromium  ',
+      status: 'passed',
+      duration_ms: 1500,
+    });
+    const legacyBlankRecord = JSON.stringify({
+      run_id: 'run-legacy-proj',
+      run_name: 'Legacy Run',
+      project_name: 'Proj',
+      started_at: '2026-11-01T10:00:00.000Z',
+      ended_at: '2026-11-01T10:01:00.000Z',
+      file: 'tests/b.spec.ts',
+      title: 'legacy blank',
+      project: '   ',
+      status: 'passed',
+      duration_ms: 500,
+    });
+    fs.writeFileSync(
+      path.join(runsDir, 'run-legacy-proj.jsonl'),
+      `${legacyRecord}\n${legacyBlankRecord}\n`
+    );
+
+    const store = new SqliteHistoryStore({ dbPath, autoMigrate: false });
+    await store.init();
+    store.migrateFromRunsDir(runsDir);
+
+    await store.saveRun({
+      startTime: '2026-11-02T10:00:00.000Z',
+      endedAt: '2026-11-02T10:01:00.000Z',
+      testRunName: 'Live Run',
+      projectId: 'proj',
+      projectName: 'Proj',
+      outputDir: tmpDir,
+      summary: {
+        total: 2,
+        passed: 2,
+        failed: 0,
+        skipped: 0,
+        timedOut: 0,
+        startTime: '2026-11-02T10:00:00.000Z',
+        endTime: '2026-11-02T10:01:00.000Z',
+        duration: 2000,
+        numberOfProjects: 1,
+        workers: 1,
+      },
+      testCases: [
+        {
+          id: 't-1',
+          fileName: 'tests/a.spec.ts',
+          title: 'live padded',
+          project: '  chromium  ',
+          status: 'passed',
+          duration: 2000,
+          attempts: 1,
+          attachments: [{ name: 'trace.zip', path: 'trace.zip' }],
+        },
+        {
+          id: 't-2',
+          fileName: 'tests/b.spec.ts',
+          title: 'live blank',
+          project: '   ',
+          status: 'passed',
+          duration: 750,
+          attempts: 1,
+          attachments: [{ name: 'shot.png', path: 'shot.png' }],
+        },
+      ],
+    } as never);
+
+    const history = await store.getHistoryData();
+    const legacyRun = history.runs.find((r) => r.run_id === 'run-legacy-proj');
+    const liveRun = history.runs.find((r) => r.run_name === 'Live Run');
+    expect(legacyRun?.project_durations).toEqual({ chromium: 1.5 });
+    expect(liveRun?.project_durations).toEqual({ chromium: 2 });
+
+    const { DatabaseSync } = await import('node:sqlite');
+    const verifyDb = new DatabaseSync(dbPath);
+    const tcRows = verifyDb
+      .prepare('SELECT title, project FROM history_test_cases ORDER BY title ASC')
+      .all() as { title: string; project: string | null }[];
+    expect(tcRows).toEqual([
+      { title: 'legacy blank', project: null },
+      { title: 'legacy test', project: 'chromium' },
+      { title: 'live blank', project: null },
+      { title: 'live padded', project: 'chromium' },
+    ]);
+    const attRows = verifyDb
+      .prepare('SELECT test_title, project FROM history_attachments ORDER BY test_title ASC')
+      .all() as { test_title: string; project: string | null }[];
+    expect(attRows).toEqual([
+      { test_title: 'live blank', project: null },
+      { test_title: 'live padded', project: 'chromium' },
+    ]);
+    verifyDb.close();
+
+    await store.close();
+  });
 });

@@ -155,12 +155,14 @@ export function insertTestCase(stmt: SqliteStatement, runId: string, tc: TestCas
   const stdoutJson = tc.stdout && tc.stdout.length > 0 ? JSON.stringify(tc.stdout) : null;
   const stderrJson = tc.stderr && tc.stderr.length > 0 ? JSON.stringify(tc.stderr) : null;
 
+  const project = typeof tc.project === 'string' ? tc.project.trim() || null : null;
+
   stmt.run(
     runId,
     tc.fileName,
     suite,
     tc.title,
-    tc.project,
+    project,
     tc.status,
     Math.round(tc.duration),
     attempts,
@@ -223,12 +225,14 @@ export function insertAttachments(stmt: SqliteStatement, runId: string, tc: Test
       bodyText = att.body.length > 65536 ? att.body.slice(0, 65536) : att.body;
     }
 
+    const project = typeof tc.project === 'string' ? tc.project.trim() || null : null;
+
     stmt.run(
       runId,
       tc.fileName,
       tc.title,
       tc.status,
-      tc.project || null,
+      project,
       att.name || 'attachment',
       att.contentType || null,
       filePath,

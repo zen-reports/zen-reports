@@ -260,7 +260,7 @@ function insertLegacyTestCase(
     String(r.file || ''),
     String(r.suite || ''),
     String(r.title || ''),
-    String(r.project || ''),
+    typeof r.project === 'string' ? r.project.trim() || null : null,
     String(r.status || 'passed'),
     Math.round(Number(r.duration_ms || 0)),
     Number(r.attempts || 1),
