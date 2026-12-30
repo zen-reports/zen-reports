@@ -1,8 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import type { TestError } from '@zen-reports/zen-core';
 
 import { TestErrorAlert } from '../src/components/shared/test-case-detail/TestErrorAlert';
+import { stubClipboard } from './clipboardStub';
 
 const mockError: TestError = {
   name: 'AssertionError',
@@ -15,11 +16,7 @@ const mockError: TestError = {
 
 describe('TestErrorAlert', () => {
   beforeEach(() => {
-    Object.assign(navigator, {
-      clipboard: {
-        writeText: vi.fn(() => Promise.resolve()),
-      },
-    });
+    stubClipboard();
   });
 
   it('renders error message, stack, and copies error on button click', () => {

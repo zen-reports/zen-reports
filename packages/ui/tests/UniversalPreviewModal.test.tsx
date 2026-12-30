@@ -8,6 +8,7 @@ import {
   isVideoAttachment,
   type UniversalPreviewItem,
 } from '../src/components/shared/test-case-detail/UniversalPreviewModal';
+import { stubClipboard } from './clipboardStub';
 
 const mockItems: UniversalPreviewItem[] = [
   {
@@ -78,9 +79,7 @@ describe('UniversalPreviewModal', () => {
   });
 
   it('supports text search, wrap toggle, and copy in text preview', () => {
-    Object.assign(navigator, {
-      clipboard: { writeText: vi.fn(() => Promise.resolve()) },
-    });
+    stubClipboard();
 
     render(<UniversalPreviewModal isOpen onClose={() => {}} items={mockItems} initialIndex={0} />);
 

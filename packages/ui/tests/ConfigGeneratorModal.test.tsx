@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ConfigGeneratorModal } from '../src/components/layout/ConfigGeneratorModal';
+import { stubClipboard } from './clipboardStub';
 
 describe('ConfigGeneratorModal', () => {
   it('renders nothing when closed', () => {
@@ -34,9 +35,7 @@ describe('ConfigGeneratorModal', () => {
   });
 
   it('switches config format tabs, updates inputs, and copies config', async () => {
-    Object.assign(navigator, {
-      clipboard: { writeText: vi.fn(() => Promise.resolve()) },
-    });
+    stubClipboard();
 
     render(
       <ConfigGeneratorModal
@@ -62,9 +61,7 @@ describe('ConfigGeneratorModal', () => {
     expect(await screen.findByRole('button', { name: /Copied/i })).toBeInTheDocument();
   });
   it('emits the testEnvironment option in the generated config', async () => {
-    Object.assign(navigator, {
-      clipboard: { writeText: vi.fn(() => Promise.resolve()) },
-    });
+    stubClipboard();
 
     render(
       <ConfigGeneratorModal
@@ -89,9 +86,7 @@ describe('ConfigGeneratorModal', () => {
     );
   });
   it('escapes special characters in general text fields', async () => {
-    Object.assign(navigator, {
-      clipboard: { writeText: vi.fn(() => Promise.resolve()) },
-    });
+    stubClipboard();
 
     render(
       <ConfigGeneratorModal
@@ -124,9 +119,7 @@ describe('ConfigGeneratorModal', () => {
     );
   });
   it('emits process.env references when remote history mode is selected', async () => {
-    Object.assign(navigator, {
-      clipboard: { writeText: vi.fn(() => Promise.resolve()) },
-    });
+    stubClipboard();
 
     render(
       <ConfigGeneratorModal
@@ -259,9 +252,7 @@ describe('ConfigGeneratorModal', () => {
   });
 
   it('seeds and emits local history.projectId and escapes special characters', async () => {
-    Object.assign(navigator, {
-      clipboard: { writeText: vi.fn(() => Promise.resolve()) },
-    });
+    stubClipboard();
 
     render(
       <ConfigGeneratorModal
@@ -302,9 +293,7 @@ describe('ConfigGeneratorModal', () => {
   });
 
   it('adds local history.projectId from default mode and escapes dbFilename', async () => {
-    Object.assign(navigator, {
-      clipboard: { writeText: vi.fn(() => Promise.resolve()) },
-    });
+    stubClipboard();
 
     render(
       <ConfigGeneratorModal
