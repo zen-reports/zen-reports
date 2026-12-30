@@ -211,6 +211,64 @@ function validateHistoryFileRows(rows: unknown[], url: string): void {
 }
 
 /**
+ * Validates that every row in `flaky` matches the canonical `HistoryFlakyRow` contract.
+ *
+ * Fails closed with `RemoteNetworkError('invalid-response', ...)` when a remote server omits
+ * `recovered_by_retry` or returns malformed field types/timestamps (for example, legacy servers
+ * that emit `flaky_runs` instead of `recovered_by_retry`).
+ *
+ * @param rows - Raw `flaky` array from `/api/v1/history`.
+ * @param url - Request URL used in error messages (redacted before inclusion).
+ * @returns {void}
+ */
+function validateHistoryFlakyRows(rows: unknown[], url: string): void {
+  const stringFields = ['suite', 'file', 'title', 'project'] as const;
+  const countFields = ['failed_runs', 'passed_runs', 'recovered_by_retry', 'total_runs'] as const;
+  const timestampFields = ['last_flaky_at', 'last_seen_at'] as const;
+
+  for (let i = 0; i < rows.length; i++) {
+    const entry = rows[i];
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
+      throw new RemoteNetworkError(
+        'invalid-response',
+        `Invalid history response from ${redactUrl(url)}: expected "flaky[${i}]" to be an object`
+      );
+    }
+    const row = entry as Record<string, unknown>;
+    for (const field of stringFields) {
+      if (typeof row[field] !== 'string') {
+        throw new RemoteNetworkError(
+          'invalid-response',
+          `Invalid history response from ${redactUrl(url)}: expected "flaky[${i}].${field}" to be a string`
+        );
+      }
+    }
+    for (const field of countFields) {
+      const value = row[field];
+      if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+        throw new RemoteNetworkError(
+          'invalid-response',
+          `Invalid history response from ${redactUrl(url)}: expected "flaky[${i}].${field}" to be a non-negative integer`
+        );
+      }
+    }
+    for (const field of timestampFields) {
+      const value = row[field];
+      if (
+        value !== undefined &&
+        value !== null &&
+        (typeof value !== 'string' || Number.isNaN(Date.parse(value)))
+      ) {
+        throw new RemoteNetworkError(
+          'invalid-response',
+          `Invalid history response from ${redactUrl(url)}: expected "flaky[${i}].${field}" to be a valid timestamp string or null`
+        );
+      }
+    }
+  }
+}
+
+/**
  * Validates that a parsed `/api/v1/history` payload matches the `HistoryData` shape.
  *
  * When `sections` is provided, only requested core sections (`runs`, `flaky`, `regressions`,
@@ -268,6 +326,7 @@ function validateHistoryData(
   if (record.files != null) {
     validateHistoryFileRows(record.files as unknown[], url);
   }
+  validateHistoryFlakyRows(record.flaky as unknown[], url);
   return record as unknown as HistoryData;
 }
 

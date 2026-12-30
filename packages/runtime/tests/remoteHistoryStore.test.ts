@@ -1963,6 +1963,94 @@ test.describe('RemoteHistoryStore attachment upload bounds', () => {
     }
   });
 
+  test('accepts valid flaky rows and rejects legacy flaky_runs or malformed flaky rows with invalid-response', async () => {
+    const validFlakyRow = {
+      suite: 'Authentication',
+      file: 'auth.spec.ts',
+      title: 'logs in with valid credentials',
+      project: 'chromium',
+      failed_runs: 1,
+      passed_runs: 9,
+      recovered_by_retry: 2,
+      total_runs: 10,
+      last_flaky_at: '2026-11-04T17:00:00.000Z',
+      last_seen_at: '2026-11-04T17:00:00.000Z',
+    };
+    const store = new RemoteHistoryStore({
+      mode: 'remote',
+      serverUrl: 'https://zen.example.com',
+      apiKey: 'test-key',
+    });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              schemaVersion: 1,
+              windowSize: 5,
+              flaky: [
+                validFlakyRow,
+                { ...validFlakyRow, last_flaky_at: null, last_seen_at: undefined },
+              ],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          )
+      )
+    );
+    const validData = await store.getHistoryData({ windowSize: 5, sections: ['flaky'] });
+    expect(validData.flaky).toHaveLength(2);
+    expect(validData.flaky[0]).toEqual(validFlakyRow);
+
+    const legacyRow = {
+      suite: 'Authentication',
+      file: 'auth.spec.ts',
+      title: 'logs in with valid credentials',
+      project: 'chromium',
+      failed_runs: 1,
+      passed_runs: 9,
+      flaky_runs: 2,
+      total_runs: 10,
+      last_flaky_at: '2026-11-04T17:00:00.000Z',
+    };
+    const invalidCases: unknown[][] = [
+      [null],
+      [[validFlakyRow]],
+      [legacyRow],
+      [{ ...validFlakyRow, suite: null }],
+      [{ ...validFlakyRow, project: null }],
+      [{ ...validFlakyRow, recovered_by_retry: undefined }],
+      [{ ...validFlakyRow, recovered_by_retry: -1 }],
+      [{ ...validFlakyRow, failed_runs: 1.5 }],
+      [{ ...validFlakyRow, last_flaky_at: 'not-a-date' }],
+      [{ ...validFlakyRow, last_seen_at: 12345 }],
+    ];
+
+    for (const flaky of invalidCases) {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(
+          async () =>
+            new Response(
+              JSON.stringify({
+                schemaVersion: 1,
+                windowSize: 5,
+                runs: [],
+                flaky,
+                regressions: [],
+                slowest: [],
+              }),
+              { status: 200, headers: { 'Content-Type': 'application/json' } }
+            )
+        )
+      );
+      await expect(store.getHistoryAnalytics(5, {}, ['flaky'])).rejects.toMatchObject({
+        kind: 'invalid-response',
+      });
+    }
+  });
+
   test('validates project_trends-only sections and rejects present-but-non-array unrequested core fields', async () => {
     vi.stubGlobal(
       'fetch',

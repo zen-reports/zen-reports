@@ -208,18 +208,21 @@ export function queryHistoryData(
         LIMIT ?
       )
       SELECT
-        t.suite, t.file, t.title, t.project,
+        COALESCE(t.suite, '') AS suite,
+        t.file,
+        t.title,
+        COALESCE(t.project, '') AS project,
         count(CASE WHEN t.status IN ('failed', 'timedOut') THEN 1 END) AS failed_runs,
         count(CASE WHEN t.status = 'passed' THEN 1 END) AS passed_runs,
-        sum(t.passed_on_retry) AS recovered_by_retry,
+        count(CASE WHEN t.status = 'passed' AND coalesce(t.passed_on_retry, 0) > 0 THEN 1 END) AS recovered_by_retry,
         count(*) AS total_runs,
-        max(CASE WHEN t.status IN ('failed', 'timedOut') OR t.passed_on_retry > 0 THEN r.started_at END) AS last_flaky_at,
+        max(CASE WHEN t.status IN ('failed', 'timedOut') OR (t.status = 'passed' AND coalesce(t.passed_on_retry, 0) > 0) THEN r.started_at END) AS last_flaky_at,
         max(r.started_at) AS last_seen_at
       FROM history_test_cases t
       JOIN recent_runs r ON t.run_id = r.run_id
-      GROUP BY t.suite, t.file, t.title, t.project
-      HAVING (failed_runs > 0 AND passed_runs > 0) OR sum(t.passed_on_retry) > 0
-      ORDER BY failed_runs DESC, passed_runs DESC
+      GROUP BY COALESCE(t.suite, ''), t.file, t.title, COALESCE(t.project, '')
+      HAVING (failed_runs > 0 AND passed_runs > 0) OR recovered_by_retry > 0
+      ORDER BY failed_runs DESC, recovered_by_retry DESC, total_runs DESC, t.title ASC, t.file ASC, COALESCE(t.suite, '') ASC, COALESCE(t.project, '') ASC
       LIMIT ?
     `);
     flaky = flakyStmt.all<HistoryFlakyRow>(...whereParams, windowSize, flakyLimit) || [];

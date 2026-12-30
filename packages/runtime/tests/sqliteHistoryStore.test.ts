@@ -794,6 +794,141 @@ test.describe('SqliteHistoryStore Tests', () => {
     await store.close();
   });
 
+  test('enforces flaky parity: coalesces NULL suite/project, guards passed_on_retry by status, groups by suite, and orders deterministically', async () => {
+    const dbPath = path.join(makeTempDir('sqlite-flaky-parity-'), 'history.db');
+    const store = new SqliteHistoryStore({ dbPath });
+    await store.init();
+
+    const saveSingle = async (
+      startTime: string,
+      name: string,
+      tcOverrides: Parameters<typeof createTestCase>[0]
+    ) => {
+      await store.saveRun({
+        startTime,
+        testRunName: name,
+        projectId: 'zen-core',
+        projectName: 'Zen Core',
+        outputDir: path.dirname(dbPath),
+        summary: createSummary({
+          startTime,
+          endTime: startTime,
+        }),
+        endedAt: startTime,
+        testCases: [createTestCase(tcOverrides)],
+      });
+    };
+
+    // Test A: failed once + passed once (no retries), plus one extra passed run (2 passed, 1 failed)
+    await saveSingle('2026-11-01T10:00:00.000Z', 'Run 1', {
+      fileName: 'order.spec.ts',
+      describePath: ['Suite A'],
+      title: 'shared title',
+      project: 'chromium',
+      status: 'failed',
+    });
+    await saveSingle('2026-11-02T10:00:00.000Z', 'Run 2', {
+      fileName: 'order.spec.ts',
+      describePath: ['Suite A'],
+      title: 'shared title',
+      project: 'chromium',
+      status: 'passed',
+    });
+    await saveSingle('2026-11-03T10:00:00.000Z', 'Run 3', {
+      fileName: 'order.spec.ts',
+      describePath: ['Suite A'],
+      title: 'shared title',
+      project: 'chromium',
+      status: 'passed',
+    });
+
+    // Test B: same file/title/project in a different suite; failed once + passed on retry once.
+    // Must stay separate from Suite A and rank above Suite A (higher recovered_by_retry on failed_runs tie).
+    await saveSingle('2026-11-04T10:00:00.000Z', 'Run 4', {
+      fileName: 'order.spec.ts',
+      describePath: ['Suite B'],
+      title: 'shared title',
+      project: 'chromium',
+      status: 'failed',
+    });
+    await saveSingle('2026-11-05T10:00:00.000Z', 'Run 5', {
+      fileName: 'order.spec.ts',
+      describePath: ['Suite B'],
+      title: 'shared title',
+      project: 'chromium',
+      status: 'passed',
+      attempts: 2,
+    });
+    // Later run used to verify an interrupted row with passed_on_retry = 1 does not advance last_flaky_at
+    await saveSingle('2026-11-06T10:00:00.000Z', 'Run 6', {
+      fileName: 'other.spec.ts',
+      describePath: ['Other'],
+      title: 'unrelated',
+      project: 'chromium',
+      status: 'passed',
+    });
+
+    // Inject anomalous rows directly into SQLite:
+    // - NULL suite/project on a retry-recovered pass with passed_on_retry = 2 (counts as 1 run, coalesced to '')
+    // - status = 'failed' with passed_on_retry = 1 (must NOT qualify as flaky or increment recovered_by_retry)
+    // - status = 'interrupted' with passed_on_retry = 1 on Suite A in Run 6 (must advance last_seen_at only, not last_flaky_at or recovered_by_retry)
+    const { DatabaseSync } = await import('node:sqlite');
+    const rawDb = new DatabaseSync(dbPath);
+    try {
+      rawDb
+        .prepare(
+          `INSERT INTO history_test_cases (run_id, file, suite, title, project, status, duration_ms, attempts, failed_attempts, passed_on_retry)
+           VALUES ((SELECT run_id FROM history_runs WHERE run_name = 'Run 5'), 'nulls.spec.ts', NULL, 'null fields', NULL, 'passed', 50, 3, 2, 2)`
+        )
+        .run();
+      rawDb
+        .prepare(
+          `INSERT INTO history_test_cases (run_id, file, suite, title, project, status, duration_ms, attempts, failed_attempts, passed_on_retry)
+           VALUES ((SELECT run_id FROM history_runs WHERE run_name = 'Run 5'), 'bad.spec.ts', 'Bad Suite', 'anomalous fail', 'chromium', 'failed', 50, 2, 1, 1)`
+        )
+        .run();
+      rawDb
+        .prepare(
+          `INSERT INTO history_test_cases (run_id, file, suite, title, project, status, duration_ms, attempts, failed_attempts, passed_on_retry)
+           VALUES ((SELECT run_id FROM history_runs WHERE run_name = 'Run 6'), 'order.spec.ts', 'Suite A', 'shared title', 'chromium', 'interrupted', 50, 2, 1, 1)`
+        )
+        .run();
+    } finally {
+      rawDb.close();
+    }
+
+    const history = await store.getHistoryData();
+    expect(history.flaky.map((r) => `${r.suite}|${r.title}|${r.project}`)).toEqual([
+      'Suite B|shared title|chromium',
+      'Suite A|shared title|chromium',
+      '|null fields|',
+    ]);
+    expect(history.flaky[0]).toMatchObject({
+      failed_runs: 1,
+      passed_runs: 1,
+      recovered_by_retry: 1,
+      total_runs: 2,
+    });
+    expect(history.flaky[1]).toMatchObject({
+      failed_runs: 1,
+      passed_runs: 2,
+      recovered_by_retry: 0,
+      total_runs: 4,
+      last_flaky_at: '2026-11-01T10:00:00.000Z',
+      last_seen_at: '2026-11-06T10:00:00.000Z',
+    });
+    expect(history.flaky[2]).toMatchObject({
+      suite: '',
+      project: '',
+      recovered_by_retry: 1,
+      failed_runs: 0,
+      passed_runs: 1,
+      total_runs: 1,
+    });
+
+    await store.close();
+  });
+
   test('scopes every analytics section by the projectId filter', async () => {
     const dbPath = path.join(makeTempDir('sqlite-scoped-'), 'history.db');
     const store = new SqliteHistoryStore({ dbPath });
