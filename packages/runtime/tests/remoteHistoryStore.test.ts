@@ -1849,6 +1849,20 @@ test.describe('RemoteHistoryStore attachment upload bounds', () => {
   });
 
   test('normalizes omitted unrequested sections to [] and warns on X-Zen-Truncated', async () => {
+    const validFileRow = {
+      run_id: 'r1',
+      started_at: '2026-01-01T00:00:00.000Z',
+      file: 'a.spec.ts',
+      project: 'chromium',
+      total: 1,
+      passed: 1,
+      flaky: 0,
+      failed: 0,
+      timed_out: 0,
+      interrupted: 0,
+      skipped: 0,
+      avg_duration_ms: 120.5,
+    };
     vi.stubGlobal(
       'fetch',
       vi.fn(
@@ -1857,7 +1871,7 @@ test.describe('RemoteHistoryStore attachment upload bounds', () => {
             JSON.stringify({
               schemaVersion: 1,
               windowSize: 5,
-              files: [{ file: 'a.spec.ts', total: 1 }],
+              files: [validFileRow],
             }),
             {
               status: 200,
@@ -1881,7 +1895,7 @@ test.describe('RemoteHistoryStore attachment upload bounds', () => {
       expect(data.flaky).toEqual([]);
       expect(data.regressions).toEqual([]);
       expect(data.slowest).toEqual([]);
-      expect(data.files).toEqual([{ file: 'a.spec.ts', total: 1 }]);
+      expect(data.files).toEqual([validFileRow]);
       expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('truncated (files)'));
 
       // Missing a *requested* section must still throw invalid-response.
@@ -1890,6 +1904,62 @@ test.describe('RemoteHistoryStore attachment upload bounds', () => {
       });
     } finally {
       warnSpy.mockRestore();
+    }
+  });
+
+  test('rejects legacy compact and malformed files rows with invalid-response', async () => {
+    const validRow = {
+      run_id: 'r1',
+      started_at: '2026-01-01T00:00:00.000Z',
+      file: 'a.spec.ts',
+      project: 'chromium',
+      total: 2,
+      passed: 2,
+      flaky: 0,
+      failed: 0,
+      timed_out: 0,
+      interrupted: 0,
+      skipped: 0,
+      avg_duration_ms: null,
+    };
+    const invalidCases: unknown[][] = [
+      [{ file: 'a.spec.ts', run_count: 1, test_count: 2, fail_count: 0 }],
+      [null],
+      [{ ...validRow, started_at: 'not-a-date' }],
+      [{ ...validRow, flaky: undefined }],
+      [{ ...validRow, total: -5 }],
+      [{ ...validRow, passed: 1.5 }],
+      [{ ...validRow, avg_duration_ms: 'fast' }],
+      [{ ...validRow, avg_duration_ms: -1 }],
+    ];
+    const store = new RemoteHistoryStore({
+      mode: 'remote',
+      serverUrl: 'https://zen.example.com',
+      apiKey: 'test-key',
+    });
+
+    for (const files of invalidCases) {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(
+          async () =>
+            new Response(
+              JSON.stringify({
+                schemaVersion: 1,
+                windowSize: 5,
+                runs: [],
+                flaky: [],
+                regressions: [],
+                slowest: [],
+                files,
+              }),
+              { status: 200, headers: { 'Content-Type': 'application/json' } }
+            )
+        )
+      );
+      await expect(store.getHistoryAnalytics(5, {}, ['files'])).rejects.toMatchObject({
+        kind: 'invalid-response',
+      });
     }
   });
 

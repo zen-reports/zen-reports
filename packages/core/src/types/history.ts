@@ -103,22 +103,20 @@ export interface HistorySlowRow {
 }
 
 export interface HistoryFileRow {
-  run_id?: string;
-  started_at?: string;
+  run_id: string;
+  started_at: string;
   file: string;
-  /** Runner project name the test executions belong to (present when the source groups by project). */
-  project?: string;
-  total?: number;
-  passed?: number;
-  flaky?: number;
-  failed?: number;
-  timed_out?: number;
-  interrupted?: number;
-  skipped?: number;
-  test_count?: number;
-  fail_count?: number;
-  run_count?: number;
-  avg_duration_ms?: number;
+  /** Runner project name the test executions belong to. */
+  project: string;
+  total: number;
+  passed: number;
+  flaky: number;
+  failed: number;
+  timed_out: number;
+  interrupted: number;
+  skipped: number;
+  /** Average non-skipped duration in ms. Omitted by local SQLite; nullable on `zen-server` when all tests are skipped. */
+  avg_duration_ms?: number | null;
 }
 
 export interface HistoryTestRow {
@@ -130,12 +128,12 @@ export interface HistoryTestRow {
   project: string;
   total: number;
   passed: number;
-  flaky?: number;
+  flaky: number;
   failed: number;
   timed_out: number;
   interrupted: number;
   skipped: number;
-  avg_duration_ms?: number;
+  avg_duration_ms?: number | null;
 }
 
 export interface HistoryData {

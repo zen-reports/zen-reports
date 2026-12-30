@@ -145,43 +145,26 @@ function buildTrendsTable(metric, runs) {
 }
 
 /**
- * Checks whether any row in a `files` payload uses the legacy compact remote schema
- * (`test_count` / `fail_count` without per-status breakdown fields).
+ * Emits warnings when remote `tests` rows omit fields required by active `--run-id` or
+ * `--project-name` filters. (`files` rows are strictly validated in `RemoteHistoryStore`.)
  *
- * @param {object[]} rows - HistoryFileRow entries from `/api/v1/history` or SQLite.
- * @returns {boolean} True when at least one row uses compact legacy fields.
- */
-export function hasCompactFileRows(rows) {
-  return (rows || []).some((row) => row.total === undefined && row.test_count !== undefined);
-}
-
-/**
- * Emits warnings when remote `files` or `tests` rows omit fields required by active
- * `--run-id` or `--project-name` filters, or when compact legacy file rows are returned.
- *
- * @param {string} sub - Analytics subcommand (`files` or `tests`).
+ * @param {string} sub - Analytics subcommand (`tests`).
  * @param {object[]} rows - Remote analytics rows for the subcommand.
  * @param {string[]} subArgs - Raw CLI arguments scanned for `--run-id` and `--project-name`.
  * @param {(message: string) => void} [warn=console.warn] - Warning output sink.
  * @returns {void}
  */
 export function warnMissingRemoteFilterFields(sub, rows, subArgs, warn = console.warn) {
-  if (sub !== 'files' && sub !== 'tests') return;
+  if (sub !== 'tests') return;
   const list = Array.isArray(rows) ? rows : [];
-  if (sub === 'files' && hasCompactFileRows(list)) {
-    warn(
-      '⚠ Remote server returned legacy compact file rows — passed/failed are derived from test_count/fail_count, and flaky/timed_out/interrupted/skipped breakdown counts are unavailable. Upgrade Zen Server for full file history.'
-    );
-  }
   const { runId: runIdFilter, projectName: projectNameFilter } = parseDatasetFilters(subArgs);
-  const label = sub === 'files' ? 'file' : 'test';
   if (
     runIdFilter !== undefined &&
     list.length > 0 &&
     list.every((row) => row.run_id === undefined)
   ) {
     warn(
-      `⚠ Remote server ${label} history rows do not include "run_id" — --run-id filtering cannot match remote rows. Upgrade Zen Server for per-run ${label} history.`
+      '⚠ Remote server test history rows do not include "run_id" — --run-id filtering cannot match remote rows. Upgrade Zen Server for per-run test history.'
     );
   }
   if (
@@ -190,7 +173,7 @@ export function warnMissingRemoteFilterFields(sub, rows, subArgs, warn = console
     list.every((row) => row.project === undefined)
   ) {
     warn(
-      `⚠ Remote server ${label} history rows do not include "project" — --project-name filtering cannot match remote rows. Upgrade Zen Server for per-project ${label} history.`
+      '⚠ Remote server test history rows do not include "project" — --project-name filtering cannot match remote rows. Upgrade Zen Server for per-project test history.'
     );
   }
 }
@@ -235,7 +218,6 @@ function buildFilesTable(rows, subArgs) {
       agg = {
         file: row.file,
         runs: new Set(),
-        runCountFallback: 0,
         total: 0,
         passed: 0,
         flaky: 0,
@@ -246,19 +228,14 @@ function buildFilesTable(rows, subArgs) {
       };
       byFile.set(row.file, agg);
     }
-    if (row.run_id) agg.runs.add(row.run_id);
-    else if (row.run_count !== undefined) agg.runCountFallback += row.run_count;
-    const failedCount = row.failed ?? row.fail_count ?? 0;
-    agg.total += row.total ?? row.test_count ?? 0;
-    // Legacy compact rows omit status breakdowns, so deriving passed as (test_count - fail_count)
-    // is an approximation that folds skipped/flaky/timed_out/interrupted into passed/failed.
-    agg.passed +=
-      row.passed ?? (row.test_count !== undefined ? Math.max(0, row.test_count - failedCount) : 0);
-    agg.flaky += row.flaky ?? 0;
-    agg.failed += failedCount;
-    agg.timed_out += row.timed_out ?? 0;
-    agg.interrupted += row.interrupted ?? 0;
-    agg.skipped += row.skipped ?? 0;
+    agg.runs.add(row.run_id);
+    agg.total += row.total;
+    agg.passed += row.passed;
+    agg.flaky += row.flaky;
+    agg.failed += row.failed;
+    agg.timed_out += row.timed_out;
+    agg.interrupted += row.interrupted;
+    agg.skipped += row.skipped;
   }
 
   const columns = [
@@ -275,7 +252,7 @@ function buildFilesTable(rows, subArgs) {
   ];
   const result = [...byFile.values()].map((agg) => ({
     file: agg.file,
-    runs: agg.runs.size > 0 ? agg.runs.size : agg.runCountFallback,
+    runs: agg.runs.size,
     total_tests: agg.total,
     passed: agg.passed,
     flaky: agg.flaky,
@@ -334,15 +311,15 @@ function buildTestsTable(rows, subArgs) {
       byTest.set(key, agg);
     }
     if (row.run_id) agg.runs.add(row.run_id);
-    agg.total += row.total ?? 0;
-    agg.passed += row.passed ?? 0;
-    agg.flaky += row.flaky ?? 0;
-    agg.failed += row.failed ?? 0;
-    agg.timed_out += row.timed_out ?? 0;
-    agg.interrupted += row.interrupted ?? 0;
-    agg.skipped += row.skipped ?? 0;
+    agg.total += row.total;
+    agg.passed += row.passed;
+    agg.flaky += row.flaky;
+    agg.failed += row.failed;
+    agg.timed_out += row.timed_out;
+    agg.interrupted += row.interrupted;
+    agg.skipped += row.skipped;
     // Weight by non-skipped executions; avg_duration_ms already excludes skipped tests.
-    agg.durationWeighted += (row.avg_duration_ms ?? 0) * ((row.total ?? 0) - (row.skipped ?? 0));
+    agg.durationWeighted += (row.avg_duration_ms ?? 0) * (row.total - row.skipped);
   }
 
   const columns = [

@@ -66,6 +66,7 @@ export function HistoryTestSection({
           project: s.project,
           total: s.runs,
           passed: s.runs,
+          flaky: 0,
           failed: 0,
           timed_out: 0,
           interrupted: 0,

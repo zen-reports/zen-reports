@@ -145,6 +145,72 @@ const MAX_PRESIGN_UPLOAD_TIMEOUT_HINT_MS = 3_600_000;
 const EPOCH_ISO = '1970-01-01T00:00:00.000Z';
 
 /**
+ * Validates that every entry in a remote `files` array matches the required `HistoryFileRow`
+ * breakdown contract, failing closed against legacy compact or malformed server responses.
+ *
+ * @param rows - Raw `files` array from `/api/v1/history`.
+ * @param url - Request URL used in error messages (redacted before inclusion).
+ * @returns {void}
+ */
+function validateHistoryFileRows(rows: unknown[], url: string): void {
+  const stringFields = ['run_id', 'started_at', 'file', 'project'] as const;
+  const countFields = [
+    'total',
+    'passed',
+    'flaky',
+    'failed',
+    'timed_out',
+    'interrupted',
+    'skipped',
+  ] as const;
+
+  for (let i = 0; i < rows.length; i++) {
+    const entry = rows[i];
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
+      throw new RemoteNetworkError(
+        'invalid-response',
+        `Invalid history response from ${redactUrl(url)}: expected "files[${i}]" to be an object`
+      );
+    }
+    const row = entry as Record<string, unknown>;
+    for (const field of stringFields) {
+      if (typeof row[field] !== 'string') {
+        throw new RemoteNetworkError(
+          'invalid-response',
+          `Invalid history response from ${redactUrl(url)}: expected "files[${i}].${field}" to be a string`
+        );
+      }
+    }
+    if (Number.isNaN(Date.parse(row.started_at as string))) {
+      throw new RemoteNetworkError(
+        'invalid-response',
+        `Invalid history response from ${redactUrl(url)}: expected "files[${i}].started_at" to be a valid timestamp`
+      );
+    }
+    for (const field of countFields) {
+      const value = row[field];
+      if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+        throw new RemoteNetworkError(
+          'invalid-response',
+          `Invalid history response from ${redactUrl(url)}: expected "files[${i}].${field}" to be a non-negative integer`
+        );
+      }
+    }
+    const avgDuration = row.avg_duration_ms;
+    if (
+      avgDuration !== undefined &&
+      avgDuration !== null &&
+      (typeof avgDuration !== 'number' || !Number.isFinite(avgDuration) || avgDuration < 0)
+    ) {
+      throw new RemoteNetworkError(
+        'invalid-response',
+        `Invalid history response from ${redactUrl(url)}: expected "files[${i}].avg_duration_ms" to be a non-negative finite number or null`
+      );
+    }
+  }
+}
+
+/**
  * Validates that a parsed `/api/v1/history` payload matches the `HistoryData` shape.
  *
  * When `sections` is provided, only requested core sections (`runs`, `flaky`, `regressions`,
@@ -198,6 +264,9 @@ function validateHistoryData(
         `Invalid history response from ${redactUrl(url)}: expected "${field}" to be an array`
       );
     }
+  }
+  if (record.files != null) {
+    validateHistoryFileRows(record.files as unknown[], url);
   }
   return record as unknown as HistoryData;
 }

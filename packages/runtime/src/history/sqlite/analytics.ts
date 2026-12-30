@@ -367,7 +367,7 @@ export function queryHistoryData(
         t.run_id,
         r.started_at,
         t.file,
-        t.project,
+        COALESCE(t.project, '') AS project,
         count(*) AS total,
         count(CASE WHEN t.status = 'passed' AND coalesce(t.passed_on_retry, 0) = 0 THEN 1 END) AS passed,
         count(CASE WHEN t.status = 'passed' AND coalesce(t.passed_on_retry, 0) > 0 THEN 1 END) AS flaky,
@@ -378,7 +378,7 @@ export function queryHistoryData(
       FROM history_test_cases t
       JOIN recent_runs r ON t.run_id = r.run_id
       WHERE t.file IS NOT NULL AND t.file != ''
-      GROUP BY t.run_id, r.started_at, t.file, t.project
+      GROUP BY t.run_id, r.started_at, t.file, COALESCE(t.project, '')
       ORDER BY r.started_at ASC, t.file ASC
     `);
     files = filesStmt.all<HistoryFileRow>(...whereParams, windowSize) || [];
@@ -397,10 +397,10 @@ export function queryHistoryData(
       SELECT
         t.run_id,
         r.started_at,
-        t.suite,
+        COALESCE(t.suite, '') AS suite,
         t.file,
         t.title,
-        t.project,
+        COALESCE(t.project, '') AS project,
         count(*) AS total,
         count(CASE WHEN t.status = 'passed' AND coalesce(t.passed_on_retry, 0) = 0 THEN 1 END) AS passed,
         count(CASE WHEN t.status = 'passed' AND coalesce(t.passed_on_retry, 0) > 0 THEN 1 END) AS flaky,
@@ -412,7 +412,7 @@ export function queryHistoryData(
       FROM history_test_cases t
       JOIN recent_runs r ON t.run_id = r.run_id
       WHERE t.title IS NOT NULL AND t.title != ''
-      GROUP BY t.run_id, r.started_at, t.suite, t.file, t.title, t.project
+      GROUP BY t.run_id, r.started_at, COALESCE(t.suite, ''), t.file, t.title, COALESCE(t.project, '')
       ORDER BY r.started_at ASC, t.file ASC, t.title ASC
     `);
     tests = testsStmt.all<HistoryTestRow>(...whereParams, windowSize) || [];

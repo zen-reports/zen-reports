@@ -1168,28 +1168,6 @@ test.describe('Analytics Table Builder', () => {
     });
   });
 
-  test('supports compact remote file rows with run_count, test_count, and fail_count', async () => {
-    const build = await loadBuilder();
-    const files = [
-      {
-        file: '/tests/failures.spec.ts',
-        run_count: 6,
-        test_count: 72,
-        fail_count: 30,
-        avg_duration_ms: 6527,
-      },
-    ];
-    const table = build('files', { files }, ['files']);
-    expect(table?.rows[0]).toMatchObject({
-      file: '/tests/failures.spec.ts',
-      runs: 6,
-      total_tests: 72,
-      passed: 42,
-      failed: 30,
-      pass_rate: 58.3,
-    });
-  });
-
   test('applies the --file filter when aggregating files', async () => {
     const build = await loadBuilder();
     const files = [
@@ -1197,6 +1175,7 @@ test.describe('Analytics Table Builder', () => {
         run_id: 'r1',
         started_at: '2026-01-01T00:00:00.000Z',
         file: 'a.spec.ts',
+        project: 'chromium',
         total: 10,
         passed: 10,
         flaky: 0,
@@ -1209,6 +1188,7 @@ test.describe('Analytics Table Builder', () => {
         run_id: 'r1',
         started_at: '2026-01-01T00:00:00.000Z',
         file: 'b.spec.ts',
+        project: 'chromium',
         total: 5,
         passed: 5,
         flaky: 0,
@@ -2110,7 +2090,7 @@ test.describe('Local Analytics & Remote Isolation Coverage', () => {
     mkdirSync(join(dir, 'zen-report'), { recursive: true });
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => ({
+      vi.fn(async (url: unknown) => ({
         ok: true,
         status: 200,
         json: async () => ({
@@ -2120,7 +2100,20 @@ test.describe('Local Analytics & Remote Isolation Coverage', () => {
           flaky: [],
           regressions: [],
           slowest: [],
-          files: [{ file: '/tests/a.spec.ts', run_count: 1, test_count: 2, fail_count: 0 }],
+          files: String(url).includes('sections=files')
+            ? [
+                {
+                  file: '/tests/a.spec.ts',
+                  total: 2,
+                  passed: 2,
+                  flaky: 0,
+                  failed: 0,
+                  timed_out: 0,
+                  interrupted: 0,
+                  skipped: 0,
+                },
+              ]
+            : [],
         }),
       }))
     );
@@ -2153,24 +2146,26 @@ test.describe('Local Analytics & Remote Isolation Coverage', () => {
       );
 
       warnSpy.mockClear();
-      await handleHistory(
-        [
-          'files',
-          '--remote',
-          '--run-id',
-          'run-1',
-          '--project-name',
-          'chromium',
-          '--server-url',
-          'https://zen.example.com',
-          '--api-key',
-          'k',
-        ],
-        dir
-      );
+      await expect(
+        handleHistory(
+          [
+            'files',
+            '--remote',
+            '--run-id',
+            'run-1',
+            '--project-name',
+            'chromium',
+            '--server-url',
+            'https://zen.example.com',
+            '--api-key',
+            'k',
+          ],
+          dir
+        )
+      ).rejects.toThrow(/No historic runs found/);
       const warnings = warnSpy.mock.calls.map((c) => c.join(' ')).join('\n');
-      expect(warnings).toContain('do not include "run_id"');
-      expect(warnings).toContain('do not include "project"');
+      expect(warnings).toContain('Invalid history response');
+      expect(warnings).toContain('files[0].run_id');
 
       await expect(
         handleHistory(['upload', '--server-url', 'https://zen.example.com', '--api-key', 'k'], dir)
@@ -2254,7 +2249,7 @@ test.describe('Local Analytics & Remote Isolation Coverage', () => {
     }
   });
 
-  test('skips value-flag arguments in extractPositionalArgs, warns on compact/test rows, and forwards sections', async () => {
+  test('skips value-flag arguments in extractPositionalArgs, warns on missing test row fields, and forwards sections', async () => {
     const { handleHistory, extractPositionalArgs } = await import('../bin/commands/history.js');
     const { resolveSlowLimit, warnMissingRemoteFilterFields } =
       await import('../bin/commands/history/analyticsTables.js');
@@ -2400,18 +2395,11 @@ test.describe('Local Analytics & Remote Isolation Coverage', () => {
 
       const warnings: string[] = [];
       warnMissingRemoteFilterFields(
-        'files',
-        [{ file: 'a.spec.ts', run_count: 1, test_count: 3, fail_count: 1 }],
-        [],
-        (msg) => warnings.push(msg)
-      );
-      warnMissingRemoteFilterFields(
         'tests',
         [{ file: 'a.spec.ts', title: 't1', total: 1 }],
         ['--run-id', 'r1', '--project-name', 'chromium'],
         (msg) => warnings.push(msg)
       );
-      expect(warnings.some((w) => w.includes('legacy compact file rows'))).toBe(true);
       expect(warnings.some((w) => w.includes('test history rows do not include "run_id"'))).toBe(
         true
       );
@@ -2474,7 +2462,21 @@ test.describe('Local Analytics & Remote Isolation Coverage', () => {
                 flaky: [],
                 regressions: [],
                 slowest: [],
-                files: [{ file: 'a.spec.ts', total: 1 }],
+                files: [
+                  {
+                    run_id: 'r1',
+                    started_at: '2026-01-01T00:00:00.000Z',
+                    file: 'a.spec.ts',
+                    project: 'chromium',
+                    total: 1,
+                    passed: 1,
+                    flaky: 0,
+                    failed: 0,
+                    timed_out: 0,
+                    interrupted: 0,
+                    skipped: 0,
+                  },
+                ],
               }),
               {
                 status: 200,
