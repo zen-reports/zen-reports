@@ -1881,7 +1881,6 @@ test.describe('Remote browse credential resolution', () => {
   test('handleHistory emits a single warning naming the exact missing credential', async () => {
     const { handleHistory } = await import('../bin/commands/history.js');
     vi.stubEnv('ZEN_REPORT_OUTPUT', 'zen-report');
-    vi.stubEnv('PW_REPORTER_OUTPUT', '');
     vi.stubEnv('ZEN_SERVER_URL', '');
     vi.stubEnv('ZEN_SERVER_API_KEY', '');
     mkdirSync(join(dir, 'zen-report'), { recursive: true });

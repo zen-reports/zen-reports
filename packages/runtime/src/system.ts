@@ -77,13 +77,12 @@ export function getVitestVersion(cwd: string = process.cwd()): string | undefine
 
 /**
  * Resolves the report output directory name from the environment.
- * Prefers `ZEN_REPORT_OUTPUT`; falls back to the legacy `PW_REPORTER_OUTPUT` alias,
- * then to the default `zen-report`.
+ * Reads `ZEN_REPORT_OUTPUT`, falling back to the default `zen-report`.
  *
  * @returns Directory name (relative or absolute) used to locate the report output.
  */
 export function getReportOutputDir(): string {
-  return process.env.ZEN_REPORT_OUTPUT || process.env.PW_REPORTER_OUTPUT || 'zen-report';
+  return process.env.ZEN_REPORT_OUTPUT || 'zen-report';
 }
 
 /**

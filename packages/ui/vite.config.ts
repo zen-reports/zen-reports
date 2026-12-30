@@ -19,7 +19,6 @@ const REPORT_DIR = resolve(
   MONOREPO_ROOT,
   process.env.ZEN_REPORT_DIR ||
     process.env.ZEN_REPORT_OUTPUT ||
-    process.env.PW_REPORTER_OUTPUT ||
     'packages/reporter-playwright/zen-report'
 );
 
