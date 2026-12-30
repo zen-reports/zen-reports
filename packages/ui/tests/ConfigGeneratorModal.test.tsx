@@ -88,6 +88,41 @@ describe('ConfigGeneratorModal', () => {
       expect.stringContaining("testEnvironment: 'staging'")
     );
   });
+  it('escapes special characters in general text fields', async () => {
+    Object.assign(navigator, {
+      clipboard: { writeText: vi.fn(() => Promise.resolve()) },
+    });
+
+    render(
+      <ConfigGeneratorModal
+        isOpen
+        onClose={() => {}}
+        runner="playwright"
+        activeConfig={{
+          outputDir: "./out'put",
+          projectName: "team's-app",
+          testRunName: 'Nightly \\build',
+          testEnvironment: "it's",
+        }}
+      />
+    );
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Copy/i }));
+    });
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
+      expect.stringContaining("outputDir: './out\\'put'")
+    );
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
+      expect.stringContaining("projectName: 'team\\'s-app'")
+    );
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
+      expect.stringContaining("testRunName: 'Nightly \\\\build'")
+    );
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
+      expect.stringContaining("testEnvironment: 'it\\'s'")
+    );
+  });
   it('emits process.env references when remote history mode is selected', async () => {
     Object.assign(navigator, {
       clipboard: { writeText: vi.fn(() => Promise.resolve()) },

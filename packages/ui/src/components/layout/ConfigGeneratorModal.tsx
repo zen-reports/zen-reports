@@ -397,7 +397,7 @@ export function ConfigGeneratorModal({
     // Output dir (omit when default 'zen-report' unless user configured or modified it)
     if (shouldEmitOutputDir) {
       lines.push({
-        text: `        outputDir: '${outputDir || 'zen-report'}',`,
+        text: `        outputDir: '${escapeSnippetString(outputDir || 'zen-report')}',`,
         isChanged: isOutputDirChanged,
       });
     }
@@ -405,7 +405,7 @@ export function ConfigGeneratorModal({
     // Project Name
     if (projectName) {
       lines.push({
-        text: `        projectName: '${projectName}',`,
+        text: `        projectName: '${escapeSnippetString(projectName)}',`,
         isChanged: isProjectNameChanged,
       });
     }
@@ -413,7 +413,7 @@ export function ConfigGeneratorModal({
     // Test Run Name
     if (testRunName) {
       lines.push({
-        text: `        testRunName: '${testRunName}',`,
+        text: `        testRunName: '${escapeSnippetString(testRunName)}',`,
         isChanged: isTestRunNameChanged,
       });
     }
@@ -421,7 +421,7 @@ export function ConfigGeneratorModal({
     // Test Environment
     if (testEnvironment) {
       lines.push({
-        text: `        testEnvironment: '${testEnvironment}',`,
+        text: `        testEnvironment: '${escapeSnippetString(testEnvironment)}',`,
         isChanged: isTestEnvironmentChanged,
       });
     }

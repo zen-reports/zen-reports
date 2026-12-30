@@ -137,14 +137,18 @@ export function parsePositiveNumberOrDefault(value: string, fallback: number): n
 }
 
 /**
- * Escapes backslashes and single quotes so a user-supplied string can be embedded safely inside
+ * Escapes backslashes, single quotes, and line breaks so a user-supplied string can be embedded safely inside
  * a single-quoted string literal in a generated configuration snippet.
  *
- * @param value - Raw user-supplied string (project or run identifier).
+ * @param value - Raw user-supplied string (text field or history identifier).
  * @returns The escaped string, safe to wrap in single quotes.
  */
 export function escapeSnippetString(value: string): string {
-  return value.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  return value
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'")
+    .replace(/\r/g, '\\r')
+    .replace(/\n/g, '\\n');
 }
 
 /** Resolved remote-history option values plus per-field flags for whether each deviates from its default. */

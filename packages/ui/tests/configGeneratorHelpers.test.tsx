@@ -157,9 +157,11 @@ describe('configGeneratorHelpers', () => {
   });
 
   describe('escapeSnippetString', () => {
-    it('escapes backslashes and single quotes while leaving plain text untouched', () => {
+    it('escapes backslashes, single quotes, and line breaks while leaving plain text untouched', () => {
       expect(escapeSnippetString("it's")).toBe("it\\'s");
       expect(escapeSnippetString('a\\b')).toBe('a\\\\b');
+      expect(escapeSnippetString('line\nbreak')).toBe('line\\nbreak');
+      expect(escapeSnippetString('carriage\rreturn')).toBe('carriage\\rreturn');
       expect(escapeSnippetString('frontend-e2e')).toBe('frontend-e2e');
     });
   });
