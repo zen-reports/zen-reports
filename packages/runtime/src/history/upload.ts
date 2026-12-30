@@ -20,14 +20,18 @@ export interface UploadLocalRunsResult {
  * Uploads selected local SQLite runs to a configured remote history server.
  * Processes runs in chronological order so server-side `{N}` numbering
  * increments naturally.
+ * The local store is opened with `autoMigrate: false`, so adjacent legacy
+ * `runs/*.jsonl` files are never imported during an upload.
  *
  * @param options - Upload configuration including database path, remote config, and run IDs.
- * @returns Summary of uploaded and failed run IDs.
+ * @returns {Promise<UploadLocalRunsResult>} Summary of uploaded and failed run IDs.
  */
 export async function uploadLocalRunsToRemote(
   options: UploadLocalRunsOptions
 ): Promise<UploadLocalRunsResult> {
-  const sqliteStore = new SqliteHistoryStore({ dbPath: options.dbPath });
+  // Upload reads existing runs only; auto-migrating here would silently mutate
+  // the database mid-upload (see docs/history-migration.md).
+  const sqliteStore = new SqliteHistoryStore({ dbPath: options.dbPath, autoMigrate: false });
   const remoteStore = new RemoteHistoryStore({
     ...options.remoteConfig,
     outputDir: options.outputDir,

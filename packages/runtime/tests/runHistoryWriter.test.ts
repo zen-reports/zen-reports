@@ -73,6 +73,31 @@ function makeOptions(overrides: Partial<WriteRunHistoryOptions> = {}): WriteRunH
   };
 }
 
+/**
+ * Seeds a valid legacy JSONL run file under `<outputDir>/runs/legacy.jsonl`.
+ * @param outputDir - Report output directory whose `runs/` subdirectory receives the file.
+ * @returns The seeded legacy run id and the absolute path of the JSONL source file.
+ */
+function seedLegacyRun(outputDir: string): { runId: string; filePath: string } {
+  const runId = 'r-legacy-1';
+  const runsDir = path.join(outputDir, 'runs');
+  fs.mkdirSync(runsDir, { recursive: true });
+  const filePath = path.join(runsDir, 'legacy.jsonl');
+  fs.writeFileSync(
+    filePath,
+    JSON.stringify({
+      run_id: runId,
+      run_name: 'Legacy JSONL Run',
+      started_at: '2026-11-01T10:00:00.000Z',
+      run_duration_ms: 150,
+      file: 'alpha.spec.ts',
+      title: 'passes',
+      status: 'passed',
+    }) + '\n'
+  );
+  return { runId, filePath };
+}
+
 test.describe('writeRunHistory persistence fallback', () => {
   test('failed local write preserves run in pending-runs sidecar and adds a system notice', async () => {
     const outputDir = makeTempDir('writer-out-');
@@ -365,5 +390,137 @@ test.describe('writeRunHistory remote attachment notices', () => {
     expect(result).toBeUndefined();
     expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('Skipped 1 attachment'));
     expect(process.exitCode).toBe(1);
+  });
+});
+
+test.describe('writeRunHistory remote fallback skips legacy JSONL auto-migration', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  test('fallback write persists only the current run and leaves runs/*.jsonl untouched', async () => {
+    const outputDir = makeTempDir('writer-remote-fallback-jsonl-');
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: 'boom' }), { status: 500 })
+    );
+
+    // Seed a valid legacy JSONL run that auto-migration would import.
+    const { runId: legacyRunId, filePath: legacyFile } = seedLegacyRun(outputDir);
+
+    const options = makeOptions({
+      outputDir,
+      historyConfig: {
+        mode: 'remote',
+        serverUrl: 'https://api.example.test',
+        projectId: 'proj-1',
+        fallbackToLocal: true,
+      },
+    });
+
+    await writeRunHistory(options);
+
+    const store = new SqliteHistoryStore({
+      dbPath: path.join(outputDir, 'history.db'),
+      autoMigrate: false,
+    });
+    try {
+      const runs = await store.listRuns();
+      expect(runs.map((r) => r.run_name)).toEqual(['Unit Tests Run #1']);
+      expect(runs.some((r) => r.run_id === legacyRunId)).toBe(false);
+    } finally {
+      await store.close();
+    }
+
+    // The legacy source file is preserved on disk, un-imported.
+    expect(fs.existsSync(legacyFile)).toBe(true);
+  });
+});
+
+test.describe('writeRunHistory legacy JSONL auto-migration gating', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  test('local-mode write still auto-imports adjacent legacy runs/*.jsonl', async () => {
+    const outputDir = makeTempDir('writer-local-jsonl-');
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const { runId: legacyRunId } = seedLegacyRun(outputDir);
+
+    const options = makeOptions({ outputDir, historyConfig: { mode: 'local' } });
+    await writeRunHistory(options);
+
+    const store = new SqliteHistoryStore({
+      dbPath: path.join(outputDir, 'history.db'),
+      autoMigrate: false,
+    });
+    try {
+      const runs = await store.listRuns();
+      expect(runs.map((r) => r.run_name).sort()).toEqual(['Legacy JSONL Run', 'Unit Tests Run #1']);
+      expect(runs.some((r) => r.run_id === legacyRunId)).toBe(true);
+    } finally {
+      await store.close();
+    }
+  });
+
+  test('rehydrated remote pending run is saved without importing adjacent legacy JSONL', async () => {
+    const outputDir = makeTempDir('writer-remote-pending-jsonl-');
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: 'boom' }), { status: 500 })
+    );
+
+    // Seed a valid legacy JSONL run that auto-migration would import.
+    const { runId: legacyRunId } = seedLegacyRun(outputDir);
+
+    // Seed a pending sidecar payload whose historyConfig is remote mode.
+    const pending = makeOptions({
+      startTime: '2026-12-01T09:00:00.000Z',
+      testRunName: 'Pending Remote Run',
+      rawTestRunName: 'Pending Remote Run #{N}',
+      historyConfig: {
+        mode: 'remote',
+        serverUrl: 'https://api.example.test',
+        projectId: 'proj-1',
+        fallbackToLocal: true,
+      },
+    });
+    const pendingDir = path.join(outputDir, PENDING_RUNS_DIRNAME);
+    fs.mkdirSync(pendingDir, { recursive: true });
+    const pendingFile = path.join(
+      pendingDir,
+      `${buildRunId(pending.startTime, pending.testRunName, null)}.json`
+    );
+    fs.writeFileSync(pendingFile, JSON.stringify(pending, null, 2));
+
+    // Current run's remote ingest fails -> local fallback; rehydration of the
+    // remote pending payload must not import legacy JSONL either.
+    const options = makeOptions({
+      outputDir,
+      historyConfig: {
+        mode: 'remote',
+        serverUrl: 'https://api.example.test',
+        projectId: 'proj-1',
+        fallbackToLocal: true,
+      },
+    });
+    await writeRunHistory(options);
+
+    const store = new SqliteHistoryStore({
+      dbPath: path.join(outputDir, 'history.db'),
+      autoMigrate: false,
+    });
+    try {
+      const runs = await store.listRuns();
+      expect(runs.map((r) => r.run_name).sort()).toEqual([
+        'Pending Remote Run',
+        'Unit Tests Run #1',
+      ]);
+      expect(runs.some((r) => r.run_id === legacyRunId)).toBe(false);
+    } finally {
+      await store.close();
+    }
+    expect(fs.existsSync(pendingFile)).toBe(false);
   });
 });

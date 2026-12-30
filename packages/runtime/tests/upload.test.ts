@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { uploadLocalRunsToRemote } from '../src/history/upload.js';
+import { SqliteHistoryStore } from '../src/history/sqlite/SqliteHistoryStore.js';
 
 const mockSqliteStore = {
   init: vi.fn(),
@@ -177,5 +178,30 @@ describe('uploadLocalRunsToRemote', () => {
     expect(mockSqliteStore.getRawSystemNotices).toHaveBeenCalledWith('run-1');
     expect(mockRemoteStore.saveRun.mock.calls[0][0].configWarnings).toEqual(['config warn']);
     expect(mockRemoteStore.saveRun.mock.calls[0][0].systemNotices).toEqual(['raw notice']);
+  });
+
+  it('opens the local store with autoMigrate disabled so legacy JSONL is never imported mid-upload', async () => {
+    mockSqliteStore.listRuns.mockResolvedValue([
+      { run_id: 'run-1', started_at: '2026-01-01T00:00:00.000Z' },
+    ]);
+    mockSqliteStore.getRunReport.mockResolvedValue({
+      testRun: {
+        testRunName: 'Run 1',
+        projectName: 'Zen',
+        summary: createSummary(1),
+        suites: [],
+      },
+    });
+
+    await uploadLocalRunsToRemote({
+      dbPath: '/tmp/history.db',
+      outputDir: '/tmp/out',
+      remoteConfig: { mode: 'remote', serverUrl: 'http://localhost:4000' },
+      runIds: ['run-1'],
+    });
+
+    expect(vi.mocked(SqliteHistoryStore)).toHaveBeenCalledWith(
+      expect.objectContaining({ dbPath: '/tmp/history.db', autoMigrate: false })
+    );
   });
 });

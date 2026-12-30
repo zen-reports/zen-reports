@@ -115,8 +115,25 @@ interface SaveResult {
 }
 
 /**
+ * Determines whether a history write must skip legacy JSONL auto-migration.
+ * Remote-mode runs — including their local fallback writes — persist only the
+ * current run; importing adjacent `runs/*.jsonl` files stays an explicit
+ * `zr history migrate` operation (see docs/history-migration.md).
+ *
+ * @param historyConfig - History configuration carried by the run payload, if any.
+ * @returns {boolean} True when legacy JSONL auto-migration must be disabled for this write.
+ */
+function shouldSkipJsonlAutoMigrate(historyConfig?: HistoryConfig): boolean {
+  return (
+    typeof historyConfig === 'object' && historyConfig !== null && historyConfig.mode === 'remote'
+  );
+}
+
+/**
  * Saves a run to the local SQLite history store, retrying on transient database
  * locks with linear backoff.
+ * Remote-mode payloads open the store with `autoMigrate: false`, so a fallback
+ * write never imports adjacent legacy `runs/*.jsonl` files.
  *
  * @param dbPath - Absolute history database path.
  * @param options - Run payload to persist.
@@ -133,7 +150,12 @@ async function saveRunWithRetry(
   let lastError: unknown;
   for (let attempt = 1; attempt <= MAX_SAVE_ATTEMPTS; attempt++) {
     try {
-      const store = new SqliteHistoryStore({ dbPath, maxRuns, windowSize });
+      const store = new SqliteHistoryStore({
+        dbPath,
+        maxRuns,
+        windowSize,
+        autoMigrate: !shouldSkipJsonlAutoMigrate(options.historyConfig),
+      });
       try {
         await store.saveRun(options);
         return { ok: true };
@@ -160,6 +182,7 @@ interface RehydratedRun {
 /**
  * Re-hydrates pending sidecar run payloads into the history database and
  * removes each file after a successful save.
+ * Remote-mode pending payloads likewise open the store with `autoMigrate: false`.
  *
  * @param dbPath - Absolute history database path.
  * @param outputDir - Absolute report output directory.
@@ -194,7 +217,12 @@ async function rehydratePendingRuns(
       const pending = JSON.parse(
         fs.readFileSync(path.join(pendingDir, file), 'utf8')
       ) as WriteRunHistoryOptions;
-      const store = new SqliteHistoryStore({ dbPath, maxRuns, windowSize });
+      const store = new SqliteHistoryStore({
+        dbPath,
+        maxRuns,
+        windowSize,
+        autoMigrate: !shouldSkipJsonlAutoMigrate(pending.historyConfig),
+      });
       let runId: string;
       try {
         runId = await store.saveRun(withResolvedProjectId(pending));
@@ -315,6 +343,8 @@ function withResolvedProjectId(options: WriteRunHistoryOptions): WriteRunHistory
  * Failure policy: catch-and-log only — history writing must never break report/HTML
  * generation. If the local write ultimately fails, the run is preserved in the
  * pending-runs sidecar and a system notice is added to the report.
+ * Remote-mode fallback writes persist only the current run; adjacent legacy
+ * `runs/*.jsonl` files are never auto-imported (use `zr history migrate`).
  *
  * @param incoming - Execution results and summary details.
  * @returns Array of system notice strings if any were added during the write (e.g.,
