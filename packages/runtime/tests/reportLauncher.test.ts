@@ -79,6 +79,20 @@ describe('reportLauncher', () => {
     expect(unref).toHaveBeenCalledTimes(1);
   });
 
+  it('maybeOpenReport spawns in always mode even without failures', () => {
+    delete process.env.VITEST_WORKER_ID;
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zen-launcher-'));
+    tempDirs.push(dir);
+    fs.writeFileSync(path.join(dir, 'index.html'), '<html></html>', 'utf8');
+
+    const unref = vi.fn();
+    mockSpawn.mockReturnValue({ unref });
+
+    expect(maybeOpenReport('always', dir, false)).toBe(true);
+    expect(mockSpawn).toHaveBeenCalledTimes(1);
+    expect(unref).toHaveBeenCalledTimes(1);
+  });
+
   it('maybeOpenReport returns false if spawn throws', () => {
     delete process.env.VITEST_WORKER_ID;
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zen-launcher-'));

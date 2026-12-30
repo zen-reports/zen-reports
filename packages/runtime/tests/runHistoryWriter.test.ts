@@ -250,6 +250,40 @@ test.describe('writeRunHistory project id resolution', () => {
   });
 });
 
+test.describe('writeRunHistory local storage options', () => {
+  test('honors dbFilename and prunes to maxRuns through the public API', async () => {
+    const outputDir = makeTempDir('writer-options-');
+
+    for (let i = 1; i <= 3; i++) {
+      await writeRunHistory(
+        makeOptions({
+          outputDir,
+          historyConfig: { mode: 'local', dbFilename: 'custom-history.db' },
+          maxRuns: 2,
+          startTime: `2026-12-0${i}T10:00:00.000Z`,
+          endedAt: `2026-12-0${i}T10:01:00.000Z`,
+          testRunName: `Run #${i}`,
+        })
+      );
+    }
+
+    const customDb = path.join(outputDir, 'custom-history.db');
+    expect(fs.existsSync(customDb)).toBe(true);
+    expect(fs.existsSync(path.join(outputDir, 'history.db'))).toBe(false);
+
+    const store = new SqliteHistoryStore({ dbPath: customDb });
+    try {
+      const history = await store.getHistoryData();
+      expect(history.runs).toHaveLength(2);
+      const runNames = history.runs.map((r) => r.run_name);
+      expect(runNames).toContain('Run #3');
+      expect(runNames).not.toContain('Run #1');
+    } finally {
+      await store.close();
+    }
+  });
+});
+
 test.describe('writeRunHistory remote attachment notices', () => {
   afterEach(() => {
     vi.restoreAllMocks();

@@ -195,6 +195,40 @@ test.describe('SqliteHistoryStore Tests', () => {
     await store.close();
   });
 
+  test('caps getHistoryData to the most recent runs using the constructor windowSize', async () => {
+    const dbPath = path.join(makeTempDir('sqlite-history-'), 'history.db');
+    const store = new SqliteHistoryStore({ dbPath, windowSize: 2 });
+    await store.init();
+
+    for (let i = 1; i <= 3; i++) {
+      const summary = createSummary({
+        startTime: `2026-11-0${i}T10:00:00.000Z`,
+        endTime: `2026-11-0${i}T10:01:00.000Z`,
+      });
+
+      await store.saveRun({
+        startTime: summary.startTime,
+        testRunName: `Run #${i}`,
+        projectId: 'zen-core',
+        projectName: 'Zen Core',
+        outputDir: path.dirname(dbPath),
+        summary,
+        endedAt: summary.endTime,
+        testCases: [],
+      });
+    }
+
+    // No explicit windowSize on the call: the constructor value caps the shared window.
+    const history = await store.getHistoryData();
+    expect(history.runs).toHaveLength(2);
+    const runNames = history.runs.map((r) => r.run_name);
+    expect(runNames).toContain('Run #3');
+    expect(runNames).toContain('Run #2');
+    expect(runNames).not.toContain('Run #1');
+
+    await store.close();
+  });
+
   test('saves attachments and prunes attachment files from disk on retention limit', async () => {
     const tempDir = makeTempDir('att-test-');
     const dbPath = path.join(tempDir, 'history.db');

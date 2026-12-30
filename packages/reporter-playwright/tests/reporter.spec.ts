@@ -603,3 +603,60 @@ test.describe('errorLog wiring', () => {
     }
   });
 });
+
+test.describe('minimalReport wiring', () => {
+  /**
+   * Builds a single passing test case under a fresh chromium project suite.
+   *
+   * @returns The constructed test case for driving through the reporter lifecycle.
+   */
+  function makePassingCase(): TestCase {
+    const suite = makeSuite('file', 'tests/minimal.spec.ts', undefined, 'chromium');
+    return makeTestCase({
+      id: 't-pass',
+      title: 'pass',
+      parent: suite,
+      file: path.join(process.cwd(), 'tests/minimal.spec.ts'),
+    });
+  }
+
+  test('writes history.db when history is enabled without minimalReport', async ({}, testInfo) => {
+    const dir = mktemp(testInfo);
+    try {
+      const pass = makePassingCase();
+      const data = await driveReporter({
+        outputDir: dir,
+        cases: [pass],
+        events: [{ test: pass, result: makeResult({ status: 'passed', duration: 5 }) }],
+        // Override the harness history-off defaults so local history is exercised.
+        configOptions: { enableHistory: true, history: undefined },
+      });
+
+      expect(fs.existsSync(path.join(dir, 'history.db'))).toBe(true);
+      expect(data.testRun.minimalReport).toBe(false);
+    } finally {
+      rm(dir);
+    }
+  });
+
+  test('suppresses history.db and records the flag under minimalReport', async ({}, testInfo) => {
+    const dir = mktemp(testInfo);
+    try {
+      const pass = makePassingCase();
+      const data = await driveReporter({
+        outputDir: dir,
+        cases: [pass],
+        events: [{ test: pass, result: makeResult({ status: 'passed', duration: 5 }) }],
+        // History config unset (auto) would write locally; minimalReport must force it off.
+        configOptions: { minimalReport: true, history: undefined },
+      });
+
+      expect(fs.existsSync(path.join(dir, 'history.db'))).toBe(false);
+      // The HTML report is still generated; minimal mode suppresses dashboard analytics, not the report itself.
+      expect(fs.existsSync(path.join(dir, 'index.html'))).toBe(true);
+      expect(data.testRun.minimalReport).toBe(true);
+    } finally {
+      rm(dir);
+    }
+  });
+});

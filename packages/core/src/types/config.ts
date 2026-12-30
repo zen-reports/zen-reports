@@ -19,7 +19,7 @@ export interface ZenReporterOptions {
   testEnvironment?: string;
   /** Whether to generate a single combined summary file. */
   singleSummaryFile?: boolean;
-  /** Generate a minimal report with no history and no HTML. */
+  /** Generates a lean report: disables history tracking and suppresses analytical charts in the dashboard. */
   minimalReport?: boolean;
   /** Theme name to use in the report UI (e.g. 'Bamboo', 'Olive'). */
   theme?: string;
