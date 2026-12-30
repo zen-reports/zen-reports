@@ -3,7 +3,11 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { SqliteHistoryStore } from '../src/history/sqlite/SqliteHistoryStore.js';
-import { writeRunHistory, PENDING_RUNS_DIRNAME } from '../src/runHistoryWriter';
+import {
+  writeRunHistory,
+  PENDING_RUNS_DIRNAME,
+  resolveHistoryDbPath,
+} from '../src/runHistoryWriter';
 import { buildRunId } from '../src/runHistory';
 import type { ResultSummary, TestCase } from '@zen-reports/zen-core';
 import type { WriteRunHistoryOptions } from '../src/runHistoryWriter';
@@ -522,5 +526,58 @@ test.describe('writeRunHistory legacy JSONL auto-migration gating', () => {
       await store.close();
     }
     expect(fs.existsSync(pendingFile)).toBe(false);
+  });
+});
+
+test.describe('resolveHistoryDbPath', () => {
+  test('defaults to history.db inside the output directory', () => {
+    expect(resolveHistoryDbPath('/project', '/project/zen-report', {})).toBe(
+      path.join('/project/zen-report', 'history.db')
+    );
+  });
+
+  test('uses dbFilename resolved inside the output directory', () => {
+    expect(
+      resolveHistoryDbPath('/project', '/project/zen-report', { dbFilename: 'custom.db' })
+    ).toBe(path.join('/project/zen-report', 'custom.db'));
+  });
+
+  test('strips traversal and absolute prefixes from dbFilename', () => {
+    expect(
+      resolveHistoryDbPath('/project', '/project/zen-report', { dbFilename: '../evil/name.db' })
+    ).toBe(path.join('/project/zen-report', 'name.db'));
+    expect(
+      resolveHistoryDbPath('/project', '/project/zen-report', { dbFilename: '/abs/path/x.db' })
+    ).toBe(path.join('/project/zen-report', 'x.db'));
+  });
+
+  test('honors the deprecated dbPath, resolved against cwd', () => {
+    expect(
+      resolveHistoryDbPath('/project', '/project/zen-report', { dbPath: '/elsewhere/store.db' })
+    ).toBe('/elsewhere/store.db');
+    expect(
+      resolveHistoryDbPath('/project', '/project/zen-report', { dbPath: 'rel/store.db' })
+    ).toBe(path.resolve('/project', 'rel/store.db'));
+  });
+
+  test('prefers dbFilename over the deprecated dbPath', () => {
+    expect(
+      resolveHistoryDbPath('/project', '/project/zen-report', {
+        dbFilename: 'custom.db',
+        dbPath: '/elsewhere/store.db',
+      })
+    ).toBe(path.join('/project/zen-report', 'custom.db'));
+  });
+
+  test('ignores an empty dbFilename and falls back to dbPath or the default', () => {
+    expect(resolveHistoryDbPath('/project', '/project/zen-report', { dbFilename: '' })).toBe(
+      path.join('/project/zen-report', 'history.db')
+    );
+    expect(
+      resolveHistoryDbPath('/project', '/project/zen-report', {
+        dbFilename: '',
+        dbPath: '/elsewhere/store.db',
+      })
+    ).toBe('/elsewhere/store.db');
   });
 });

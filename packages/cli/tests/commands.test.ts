@@ -2,6 +2,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { SqliteHistoryStore } from '@zen-reports/zen-runtime';
+import { handleHistory } from '../bin/commands/history.js';
 
 test.describe('Range Selection Parser Tests', () => {
   test('parses single numbers, lists, ranges and "all"', async () => {
@@ -2705,6 +2707,172 @@ test.describe('Local Analytics & Remote Isolation Coverage', () => {
       warnSpy.mockRestore();
       errSpy.mockRestore();
       vi.unstubAllGlobals();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+test.describe('history clean --run-name targeting', () => {
+  test('deletes by unique run name and rejects ambiguous names in non-TTY mode', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'zen-clean-run-name-'));
+    mkdirSync(join(dir, 'zen-report'), { recursive: true });
+    const dbPath = join(dir, 'zen-report', 'history.db');
+    const store = new SqliteHistoryStore({ dbPath, autoMigrate: false });
+    await store.init();
+
+    const baseRun = {
+      startTime: '2026-12-01T10:00:00.000Z',
+      testRunName: 'Duplicate Run',
+      projectId: 'seed-project',
+      projectName: 'Seed Project',
+      outputDir: join(dir, 'zen-report'),
+      summary: {
+        startTime: '2026-12-01T10:00:00.000Z',
+        endTime: '2026-12-01T10:01:00.000Z',
+        duration: 1000,
+        total: 1,
+        passed: 1,
+        flaky: 0,
+        failed: 0,
+        skipped: 0,
+        timedOut: 0,
+        interrupted: 0,
+        workers: 1,
+        numberOfProjects: 1,
+      },
+      endedAt: '2026-12-01T10:01:00.000Z',
+      testCases: [
+        {
+          title: 'seeded test',
+          parent: 'Seed Project',
+          fileName: 'seed.spec.ts',
+          project: 'chromium',
+          status: 'passed' as const,
+          duration: 100,
+          annotations: [],
+          attachments: [],
+          steps: [],
+          attempts: 1,
+        },
+      ],
+    };
+    await store.saveRun(baseRun);
+    await store.saveRun({
+      ...baseRun,
+      startTime: '2026-12-01T11:00:00.000Z',
+      endedAt: '2026-12-01T11:01:00.000Z',
+    });
+    await store.saveRun({
+      ...baseRun,
+      testRunName: 'Unique Run',
+      startTime: '2026-12-01T12:00:00.000Z',
+      endedAt: '2026-12-01T12:01:00.000Z',
+    });
+    await store.close();
+
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const originalIsTTY = process.stdin.isTTY;
+    const prevExit = process.exitCode;
+    Object.defineProperty(process.stdin, 'isTTY', { value: false, configurable: true });
+    try {
+      // Two runs share "Duplicate Run": clean must refuse and point at --run-id.
+      await handleHistory(['clean', '--run-name', 'Duplicate Run', '--dry-run'], dir);
+      expect(errSpy).toHaveBeenCalledWith(expect.stringContaining('Ambiguous target'));
+      expect(process.exitCode).toBe(1);
+
+      process.exitCode = 0;
+      // A unique name previews exactly one run in dry-run mode.
+      await handleHistory(['clean', '--run-name', 'Unique Run', '--dry-run'], dir);
+      expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('Targeted 1 run(s)'));
+      expect(logSpy).toHaveBeenCalledWith(
+        expect.stringContaining('[Dry Run] No data or files were deleted.')
+      );
+
+      // --yes skips the confirmation prompt and deletes only the unique run.
+      await handleHistory(['clean', '--run-name', 'Unique Run', '--yes'], dir);
+      expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('Successfully deleted 1 run(s)'));
+
+      const verify = new SqliteHistoryStore({ dbPath, autoMigrate: false });
+      try {
+        const remaining = await verify.listRuns();
+        expect(remaining.length).toBe(2);
+        expect(remaining.every((r) => r.run_name === 'Duplicate Run')).toBe(true);
+      } finally {
+        await verify.close();
+      }
+    } finally {
+      Object.defineProperty(process.stdin, 'isTTY', { value: originalIsTTY, configurable: true });
+      process.exitCode = prevExit;
+      logSpy.mockRestore();
+      errSpy.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+test.describe('ZEN_REPORT_OUTPUT overrides the CLI report directory', () => {
+  test('history clean reads the database from the custom output directory', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'zen-report-output-env-'));
+    mkdirSync(join(dir, 'custom-out'), { recursive: true });
+    const dbPath = join(dir, 'custom-out', 'history.db');
+    const store = new SqliteHistoryStore({ dbPath, autoMigrate: false });
+    await store.init();
+    await store.saveRun({
+      startTime: '2026-12-01T10:00:00.000Z',
+      testRunName: 'Env Dir Run',
+      projectId: 'seed-project',
+      projectName: 'Seed Project',
+      outputDir: join(dir, 'custom-out'),
+      summary: {
+        startTime: '2026-12-01T10:00:00.000Z',
+        endTime: '2026-12-01T10:01:00.000Z',
+        duration: 1000,
+        total: 1,
+        passed: 1,
+        flaky: 0,
+        failed: 0,
+        skipped: 0,
+        timedOut: 0,
+        interrupted: 0,
+        workers: 1,
+        numberOfProjects: 1,
+      },
+      endedAt: '2026-12-01T10:01:00.000Z',
+      testCases: [
+        {
+          title: 'seeded test',
+          parent: 'Seed Project',
+          fileName: 'seed.spec.ts',
+          project: 'chromium',
+          status: 'passed' as const,
+          duration: 100,
+          annotations: [],
+          attachments: [],
+          steps: [],
+          attempts: 1,
+        },
+      ],
+    });
+    await store.close();
+
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      vi.stubEnv('ZEN_REPORT_OUTPUT', 'custom-out');
+      await handleHistory(['clean', '--all', '--dry-run'], dir);
+      expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('Targeted 1 run(s)'));
+      expect(logSpy).toHaveBeenCalledWith(
+        expect.stringContaining('[Dry Run] No data or files were deleted.')
+      );
+
+      // Without the override, the default zen-report directory has no database.
+      vi.unstubAllEnvs();
+      await expect(handleHistory(['clean', '--all', '--dry-run'], dir)).rejects.toThrow(
+        /SQLite history database not found/
+      );
+    } finally {
+      logSpy.mockRestore();
+      vi.unstubAllEnvs();
       rmSync(dir, { recursive: true, force: true });
     }
   });

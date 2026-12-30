@@ -50,6 +50,7 @@
     "monocart",
     "mousedown",
     "networkidle",
+    "NOSYSTEM",
     "notnull",
     "noopener",
     "noreferrer",

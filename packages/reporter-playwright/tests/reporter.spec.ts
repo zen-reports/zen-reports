@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import * as fs from 'fs';
 import * as path from 'path';
-import type { FullConfig, FullResult, TestStep } from '@playwright/test/reporter';
+import type { FullConfig, FullResult, TestCase, TestStep } from '@playwright/test/reporter';
 import {
   driveReporter,
   findCase,
@@ -403,5 +403,203 @@ test.describe('Playwright ZenReporter (direct lifecycle)', () => {
     expect(warnIdx).toBeGreaterThanOrEqual(0);
     expect(errorIdx).toBeGreaterThan(warnIdx);
     expect(abortIdx).toBeGreaterThan(errorIdx);
+  });
+});
+
+test.describe('consoleProgress wiring', () => {
+  /**
+   * Captures console.log lines and raw stdout write chunks produced while `fn` runs.
+   * @param fn - Drive function executed with output capture enabled.
+   * @returns The captured log lines and stdout write chunks.
+   */
+  async function captureOutput<T>(
+    fn: () => Promise<T> | T
+  ): Promise<{ logs: string[]; writes: string[] }> {
+    const logs: string[] = [];
+    const writes: string[] = [];
+    const originalLog = console.log;
+    const originalWrite = process.stdout.write;
+    console.log = (...args: unknown[]): void => {
+      logs.push(args.map((arg) => String(arg)).join(' '));
+    };
+    process.stdout.write = ((chunk: unknown): boolean => {
+      writes.push(String(chunk));
+      return true;
+    }) as unknown as typeof process.stdout.write;
+    try {
+      await fn();
+    } finally {
+      console.log = originalLog;
+      process.stdout.write = originalWrite;
+    }
+    return { logs, writes };
+  }
+
+  /**
+   * Builds one passing test case under a file-level suite for lifecycle drives.
+   * @returns The passing test case with its parent suite attached.
+   */
+  function singlePassingCase(): TestCase {
+    const absFile = path.join(process.cwd(), 'tests/progress.spec.ts');
+    const fileSuite = makeSuite('file', 'tests/progress.spec.ts', undefined, 'chromium');
+    return makeTestCase({ id: 't-pass', title: 'pass', parent: fileSuite, file: absFile });
+  }
+
+  /**
+   * Runs `fn` with process.stdout.isTTY forced true so TTY-gated progress rendering activates.
+   * @param fn - Drive function executed while the TTY stub is active.
+   * @returns Whatever `fn` resolves to.
+   */
+  async function withStdoutTty<T>(fn: () => Promise<T> | T): Promise<T> {
+    const descriptor = Object.getOwnPropertyDescriptor(process.stdout, 'isTTY');
+    Object.defineProperty(process.stdout, 'isTTY', {
+      value: true,
+      configurable: true,
+      writable: true,
+    });
+    try {
+      return await fn();
+    } finally {
+      Object.defineProperty(
+        process.stdout,
+        'isTTY',
+        descriptor ?? { value: undefined, configurable: true, writable: true }
+      );
+    }
+  }
+
+  test('dot mode prints the legend banner and dot progress symbols', async ({}, testInfo) => {
+    const dir = mktemp(testInfo);
+    try {
+      const pass = singlePassingCase();
+      const { logs, writes } = await captureOutput(() =>
+        driveReporter({
+          outputDir: dir,
+          cases: [pass],
+          events: [{ test: pass, result: makeResult({ status: 'passed', duration: 5 }) }],
+          configOptions: { consoleProgress: 'dot' },
+        })
+      );
+      expect(logs.some((line) => line.includes('Legend:'))).toBe(true);
+      expect(writes.length).toBeGreaterThan(0);
+    } finally {
+      rm(dir);
+    }
+  });
+
+  test('line mode prints the counter progress line without the legend banner', async ({}, testInfo) => {
+    const dir = mktemp(testInfo);
+    try {
+      const pass = singlePassingCase();
+      const { logs, writes } = await withStdoutTty(() =>
+        captureOutput(() =>
+          driveReporter({
+            outputDir: dir,
+            cases: [pass],
+            events: [{ test: pass, result: makeResult({ status: 'passed', duration: 5 }) }],
+            configOptions: { consoleProgress: 'line' },
+          })
+        )
+      );
+      expect(logs.some((line) => line.includes('Legend:'))).toBe(false);
+      expect(writes.some((chunk) => chunk.includes('✅'))).toBe(true);
+    } finally {
+      rm(dir);
+    }
+  });
+
+  test('false mode suppresses all progress output', async ({}, testInfo) => {
+    const dir = mktemp(testInfo);
+    try {
+      const pass = singlePassingCase();
+      const { logs, writes } = await captureOutput(() =>
+        driveReporter({
+          outputDir: dir,
+          cases: [pass],
+          events: [{ test: pass, result: makeResult({ status: 'passed', duration: 5 }) }],
+          configOptions: { consoleProgress: false },
+        })
+      );
+      expect(logs.some((line) => line.includes('Legend:'))).toBe(false);
+      expect(writes).toHaveLength(0);
+    } finally {
+      rm(dir);
+    }
+  });
+});
+
+test.describe('errorLog wiring', () => {
+  test('writes config errors to the JSONL error log when errorLog is enabled', async ({}, testInfo) => {
+    const dir = mktemp(testInfo);
+    const savedProjectId = process.env.ZEN_PROJECT_ID;
+    delete process.env.ZEN_PROJECT_ID;
+    const originalExit = process.exit;
+    const exitSentinel = new Error('zen-reporter-test-exit');
+    let exitCode: number | undefined;
+    process.exit = (code?: number): never => {
+      exitCode = code;
+      throw exitSentinel;
+    };
+    try {
+      const reporter = new ZenReporter({
+        outputDir: dir,
+        history: { mode: 'remote', serverUrl: 'http://localhost:3000', apiKey: 'k' },
+        openAutomatically: 'never',
+      });
+      const config = {
+        projects: [],
+        workers: 1,
+        configFile: path.join(dir, 'playwright.config.ts'),
+      } as unknown as FullConfig;
+      expect(() => reporter.onBegin(config, makeRootSuite([]))).toThrow(exitSentinel);
+      expect(exitCode).toBe(1);
+      const logPath = path.join(dir, 'zen-reports-errors.jsonl');
+      expect(fs.existsSync(logPath)).toBe(true);
+      const entries = fs
+        .readFileSync(logPath, 'utf8')
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line) as { level: string; stage: string });
+      expect(
+        entries.some((entry) => entry.level === 'FATAL' && entry.stage === 'Configuration')
+      ).toBe(true);
+    } finally {
+      process.exit = originalExit;
+      restoreEnvVar('ZEN_PROJECT_ID', savedProjectId);
+      rm(dir);
+    }
+  });
+
+  test('skips the JSONL error log when errorLog is disabled', async ({}, testInfo) => {
+    const dir = mktemp(testInfo);
+    const savedProjectId = process.env.ZEN_PROJECT_ID;
+    delete process.env.ZEN_PROJECT_ID;
+    const originalExit = process.exit;
+    const exitSentinel = new Error('zen-reporter-test-exit');
+    let exitCode: number | undefined;
+    process.exit = (code?: number): never => {
+      exitCode = code;
+      throw exitSentinel;
+    };
+    try {
+      const reporter = new ZenReporter({
+        outputDir: dir,
+        errorLog: false,
+        history: { mode: 'remote', serverUrl: 'http://localhost:3000', apiKey: 'k' },
+        openAutomatically: 'never',
+      });
+      const config = {
+        projects: [],
+        workers: 1,
+        configFile: path.join(dir, 'playwright.config.ts'),
+      } as unknown as FullConfig;
+      expect(() => reporter.onBegin(config, makeRootSuite([]))).toThrow(exitSentinel);
+      expect(exitCode).toBe(1);
+      expect(fs.existsSync(path.join(dir, 'zen-reports-errors.jsonl'))).toBe(false);
+    } finally {
+      process.exit = originalExit;
+      restoreEnvVar('ZEN_PROJECT_ID', savedProjectId);
+      rm(dir);
+    }
   });
 });

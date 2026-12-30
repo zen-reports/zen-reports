@@ -1,12 +1,17 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import {
   getOsName,
   getPlaywrightVersion,
+  getReportOutputDir,
   getVitestVersion,
   getZenReporterVersion,
 } from '../src/system';
 
 test.describe('System Diagnostics & Shared Utilities Tests', () => {
+  test.afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   test('getOsName returns a non-empty string', () => {
     const osName = getOsName();
     expect(typeof osName).toBe('string');
@@ -39,5 +44,15 @@ test.describe('System Diagnostics & Shared Utilities Tests', () => {
     const version = getZenReporterVersion();
     expect(typeof version).toBe('string');
     expect(version).toMatch(/^\d+\.\d+\.\d+/);
+  });
+
+  test('getReportOutputDir defaults to zen-report when ZEN_REPORT_OUTPUT is unset', () => {
+    vi.stubEnv('ZEN_REPORT_OUTPUT', '');
+    expect(getReportOutputDir()).toBe('zen-report');
+  });
+
+  test('getReportOutputDir reads a custom ZEN_REPORT_OUTPUT value', () => {
+    vi.stubEnv('ZEN_REPORT_OUTPUT', 'custom-out');
+    expect(getReportOutputDir()).toBe('custom-out');
   });
 });

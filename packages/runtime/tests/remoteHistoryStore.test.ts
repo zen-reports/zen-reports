@@ -2122,3 +2122,43 @@ test.describe('RemoteHistoryStore attachment upload bounds', () => {
     );
   });
 });
+
+test.describe('RemoteHistoryStore runId resolution', () => {
+  test.afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  test('prefers the explicit runId option over environment variables', () => {
+    vi.stubEnv('ZEN_REPORTER_RUN_ID', 'env-run');
+    vi.stubEnv('GITHUB_RUN_ID', 'ci-run');
+    const store = new RemoteHistoryStore({ mode: 'remote', runId: 'option-run' });
+    expect(store.runId).toBe('option-run');
+  });
+
+  test('falls back to ZEN_REPORTER_RUN_ID before GITHUB_RUN_ID', () => {
+    vi.stubEnv('ZEN_REPORTER_RUN_ID', 'env-run');
+    vi.stubEnv('GITHUB_RUN_ID', 'ci-run');
+    const store = new RemoteHistoryStore({ mode: 'remote' });
+    expect(store.runId).toBe('env-run');
+  });
+
+  test('falls back to GITHUB_RUN_ID when no explicit run id is configured', () => {
+    vi.stubEnv('ZEN_REPORTER_RUN_ID', '');
+    vi.stubEnv('GITHUB_RUN_ID', 'ci-run');
+    const store = new RemoteHistoryStore({ mode: 'remote' });
+    expect(store.runId).toBe('ci-run');
+  });
+
+  test('leaves runId undefined when no run id source is available', () => {
+    const savedZen = process.env.ZEN_REPORTER_RUN_ID;
+    const savedGithub = process.env.GITHUB_RUN_ID;
+    delete process.env.ZEN_REPORTER_RUN_ID;
+    delete process.env.GITHUB_RUN_ID;
+    try {
+      expect(new RemoteHistoryStore({ mode: 'remote' }).runId).toBeUndefined();
+    } finally {
+      if (savedZen !== undefined) process.env.ZEN_REPORTER_RUN_ID = savedZen;
+      if (savedGithub !== undefined) process.env.GITHUB_RUN_ID = savedGithub;
+    }
+  });
+});

@@ -514,3 +514,142 @@ describe('ZenVitestReporter report artifacts', { tags: ['config'] }, () => {
     }
   });
 });
+
+describe('ZenVitestReporter consoleProgress wiring', () => {
+  /**
+   * Drives a minimal reporter run with console.log and stdout writes captured.
+   * @param outputDir - Report output directory for the driven run.
+   * @param reporterOptions - Extra options passed to the reporter constructor.
+   * @returns The captured log lines and stdout write chunks.
+   */
+  async function driveWithCapturedOutput(
+    outputDir: string,
+    reporterOptions: Record<string, unknown>
+  ): Promise<{ logs: string[]; writes: string[] }> {
+    const anchor = cleanAnchorDir();
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const writeSpy = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    try {
+      const reporter = new ZenVitestReporter({ outputDir, ...reporterOptions });
+      reporter.onInit({ viteConfig: { configFile: path.join(anchor, 'vitest.config.ts') } });
+      reporter.onTestCaseResult({
+        name: 'progress case',
+        module: { moduleId: 'tests/progress.test.ts' },
+        diagnostic: () => ({ duration: 5, retryCount: 0 }),
+        result: () => ({ state: 'passed' }),
+      });
+      await reporter.onTestRunEnd();
+      return {
+        logs: logSpy.mock.calls.map((call) => String(call[0])),
+        writes: writeSpy.mock.calls.map((call) => String(call[0])),
+      };
+    } finally {
+      logSpy.mockRestore();
+      writeSpy.mockRestore();
+      rmSync(anchor, { recursive: true, force: true });
+    }
+  }
+
+  it('dot mode prints the legend banner and dot progress output', async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'zen-vitest-progress-dot-'));
+    try {
+      const { logs, writes } = await driveWithCapturedOutput(path.join(dir, 'report'), {
+        consoleProgress: 'dot',
+      });
+      expect(logs.some((line) => line.includes('Legend:'))).toBe(true);
+      expect(writes.length).toBeGreaterThan(0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('line mode prints the counter progress line without the legend banner', async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'zen-vitest-progress-line-'));
+    const ttyDescriptor = Object.getOwnPropertyDescriptor(process.stdout, 'isTTY');
+    Object.defineProperty(process.stdout, 'isTTY', {
+      value: true,
+      configurable: true,
+      writable: true,
+    });
+    try {
+      const { logs, writes } = await driveWithCapturedOutput(path.join(dir, 'report'), {
+        consoleProgress: 'line',
+      });
+      expect(logs.some((line) => line.includes('Legend:'))).toBe(false);
+      expect(writes.some((chunk) => chunk.includes('✅'))).toBe(true);
+    } finally {
+      Object.defineProperty(
+        process.stdout,
+        'isTTY',
+        ttyDescriptor ?? { value: undefined, configurable: true, writable: true }
+      );
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('false mode suppresses all progress output', async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'zen-vitest-progress-false-'));
+    try {
+      const { logs, writes } = await driveWithCapturedOutput(path.join(dir, 'report'), {
+        consoleProgress: false,
+      });
+      expect(logs.some((line) => line.includes('Legend:'))).toBe(false);
+      expect(writes).toHaveLength(0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('ZenVitestReporter errorLog wiring', () => {
+  it('writes config errors to the JSONL error log when errorLog is enabled', () => {
+    vi.stubEnv('ZEN_PROJECT_ID', '');
+    const anchor = cleanAnchorDir();
+    const outDir = path.join(outputDir, 'errorlog-on');
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const reporter = new ZenVitestReporter({
+        outputDir: outDir,
+        history: { mode: 'remote', serverUrl: 'https://zen.example.com', apiKey: 'k' },
+      });
+      expect(() =>
+        reporter.onInit({ viteConfig: { configFile: path.join(anchor, 'vitest.config.ts') } })
+      ).toThrow(/invalid configuration/);
+      const logPath = path.join(outDir, 'zen-reports-errors.jsonl');
+      expect(existsSync(logPath)).toBe(true);
+      const entries = readFileSync(logPath, 'utf8')
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line) as { level: string; stage: string });
+      expect(
+        entries.some((entry) => entry.level === 'FATAL' && entry.stage === 'Configuration')
+      ).toBe(true);
+    } finally {
+      errorSpy.mockRestore();
+      vi.unstubAllEnvs();
+      rmSync(anchor, { recursive: true, force: true });
+    }
+  });
+
+  it('skips the JSONL error log when errorLog is disabled', () => {
+    vi.stubEnv('ZEN_PROJECT_ID', '');
+    const anchor = cleanAnchorDir();
+    const outDir = path.join(outputDir, 'errorlog-off');
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const reporter = new ZenVitestReporter({
+        outputDir: outDir,
+        errorLog: false,
+        history: { mode: 'remote', serverUrl: 'https://zen.example.com', apiKey: 'k' },
+      });
+      expect(() =>
+        reporter.onInit({ viteConfig: { configFile: path.join(anchor, 'vitest.config.ts') } })
+      ).toThrow(/invalid configuration/);
+      expect(existsSync(path.join(outDir, 'zen-reports-errors.jsonl'))).toBe(false);
+    } finally {
+      errorSpy.mockRestore();
+      vi.unstubAllEnvs();
+      rmSync(anchor, { recursive: true, force: true });
+    }
+  });
+});

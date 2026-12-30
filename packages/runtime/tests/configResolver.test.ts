@@ -555,3 +555,101 @@ test.describe('loadZenConfig ZEN_CONFIG_FILE override', () => {
     expect(() => loadZenConfig(dir, dir)).toThrow(/does not exist/);
   });
 });
+
+test.describe('resolveConfig consoleProgress resolution', () => {
+  test('passes through valid consoleProgress strings unchanged', () => {
+    for (const value of ['auto', 'line', 'dot'] as const) {
+      expect(resolveConfig({ consoleProgress: value }, process.cwd()).consoleProgress).toBe(value);
+    }
+  });
+
+  test('passes boolean consoleProgress through unchanged', () => {
+    expect(resolveConfig(undefined, process.cwd()).consoleProgress).toBe('auto');
+    expect(resolveConfig({ consoleProgress: false }, process.cwd()).consoleProgress).toBe(false);
+    expect(resolveConfig({ consoleProgress: true }, process.cwd()).consoleProgress).toBe(true);
+  });
+
+  test('falls back to auto with a warning for an invalid consoleProgress', () => {
+    const config = resolveConfig({ consoleProgress: 'bogus' as never }, process.cwd());
+    expect(config.consoleProgress).toBe('auto');
+    expect(
+      (config.configWarnings ?? []).some((w) => w.includes('Unknown consoleProgress "bogus"'))
+    ).toBe(true);
+  });
+});
+
+test.describe('resolveConfig errorLog resolution', () => {
+  test.afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  test('defaults to enabled when neither config nor environment sets it', () => {
+    vi.stubEnv('ZEN_REPORTS_ERROR_LOG', '');
+    expect(resolveConfig(undefined, process.cwd()).errorLog).toBe(true);
+  });
+
+  test('honors an inline errorLog false', () => {
+    vi.stubEnv('ZEN_REPORTS_ERROR_LOG', '');
+    expect(resolveConfig({ errorLog: false }, process.cwd()).errorLog).toBe(false);
+  });
+
+  test('lets ZEN_REPORTS_ERROR_LOG=false override an enabled config', () => {
+    vi.stubEnv('ZEN_REPORTS_ERROR_LOG', 'false');
+    expect(resolveConfig({ errorLog: true }, process.cwd()).errorLog).toBe(false);
+  });
+
+  test('lets ZEN_REPORTS_ERROR_LOG=true override a disabled config', () => {
+    vi.stubEnv('ZEN_REPORTS_ERROR_LOG', 'true');
+    expect(resolveConfig({ errorLog: false }, process.cwd()).errorLog).toBe(true);
+  });
+});
+
+test.describe('resolveConfig systemNotices filtering', () => {
+  test('keeps non-empty strings and drops invalid entries', () => {
+    const config = resolveConfig(
+      { systemNotices: ['notice one', 42, '', '   ', null] as never },
+      process.cwd()
+    );
+    expect(config.systemNotices).toEqual(['notice one']);
+  });
+
+  test('resolves to undefined when no valid notices remain', () => {
+    const config = resolveConfig({ systemNotices: [42, ''] as never }, process.cwd());
+    expect(config.systemNotices).toBeUndefined();
+  });
+});
+
+test.describe('resolveConfig enableHistory bare values and derived flags', () => {
+  test('bare enableHistory false disables history without a history object', () => {
+    const config = resolveConfig({ enableHistory: false }, process.cwd());
+    expect(config.enableHistory).toBe(false);
+    expect(config.history).toBeUndefined();
+  });
+
+  test('bare enableHistory auto keeps auto mode', () => {
+    expect(resolveConfig({ enableHistory: 'auto' }, process.cwd()).enableHistory).toBe('auto');
+  });
+
+  test('invalid enableHistory falls back to auto with a warning', () => {
+    const config = resolveConfig({ enableHistory: 'yes' as never }, process.cwd());
+    expect(config.enableHistory).toBe('auto');
+    expect(
+      (config.configWarnings ?? []).some((w) => w.includes('Unknown enableHistory "yes"'))
+    ).toBe(true);
+  });
+
+  test('marks custom theme and darkMode flags', () => {
+    const defaults = resolveConfig(undefined, process.cwd());
+    expect(defaults.isCustomTheme).toBe(false);
+    expect(defaults.isCustomDarkMode).toBe(false);
+
+    const custom = resolveConfig({ theme: 'Lotus', darkMode: 'dark' }, process.cwd());
+    expect(custom.isCustomTheme).toBe(true);
+    expect(custom.isCustomDarkMode).toBe(true);
+  });
+
+  test('marks the custom outputDir flag only for user-provided directories', () => {
+    expect(resolveConfig(undefined, process.cwd()).isCustomOutputDir).toBe(false);
+    expect(resolveConfig({ outputDir: 'custom-out' }, process.cwd()).isCustomOutputDir).toBe(true);
+  });
+});

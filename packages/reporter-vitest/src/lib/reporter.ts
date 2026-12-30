@@ -77,6 +77,8 @@ export interface ZenVitestReporterOptions {
   openAutomatically?: 'always' | 'never' | 'on-failure-only';
   /** System-level notices shown in the report header. */
   systemNotices?: string[];
+  /** Whether to write the JSONL error log for warnings and errors. Defaults to true. */
+  errorLog?: boolean;
 }
 
 export interface VitestErrorLike {
