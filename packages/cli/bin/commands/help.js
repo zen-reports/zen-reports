@@ -46,6 +46,10 @@ Usage:
   npx zr history vacuum                 Directly repack SQLite history.db with VACUUM to reclaim free space
   npx zr history migrate [--clean]      Migrate historical .jsonl runs into SQLite history.db
   npx zr history upload                 Upload local fallback runs from SQLite to remote server
+  npx zr coverage report                Format an existing coverage-final.json (cli, html, json, markdown)
+  npx zr coverage merge <f1> <f2> ...   Merge multiple coverage-final.json reports
+  npx zr coverage upload <runId>        Attach coverage-final.json to a local or remote (--remote) run
+  npx zr coverage node [args...]        Run node --test with NODE_V8_COVERAGE and emit coverage reports
 
 History Display Options:
   --all                                 Show all records (bypass default 25 limit; mutually exclusive with --limit)

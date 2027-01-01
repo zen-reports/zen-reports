@@ -26,6 +26,8 @@ export default defineConfig({
         '@playwright/test',
         '@playwright/test/reporter',
         '@zen-reports/zen-core',
+        '@zen-reports/zen-coverage',
+        '@zen-reports/zen-coverage/playwright',
         '@zen-reports/zen-runtime',
       ],
       output: {

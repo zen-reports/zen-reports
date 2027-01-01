@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { handleCoverage } from './commands/coverage.js';
 import { handleEnv } from './commands/env.js';
 import { printHelp } from './commands/help.js';
 import { handleHistory } from './commands/history.js';
@@ -30,6 +31,8 @@ async function main() {
       await handleEnv(cwd);
     } else if (command === 'history') {
       await handleHistory(args.slice(1), cwd);
+    } else if (command === 'coverage') {
+      await handleCoverage(args.slice(1), cwd);
     } else if (command === 'mcp') {
       await handleMcp(args.slice(1), cwd);
     } else if (command === 'help' || command === '--help' || command === '-h') {

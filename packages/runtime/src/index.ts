@@ -11,6 +11,7 @@ export { countLegacyJsonlRuns } from './config/legacyRuns.js';
 export { deriveProjectName } from './config/projectName.js';
 export { loadZenConfig } from './config/loadZenConfig.js';
 export { resolveConfig } from './config/resolveConfig.js';
+export { resolveCoverageOptions } from './config/coverageOptions.js';
 export { resolveExecutorInfo } from './config/executor.js';
 export { resolveRunNumber } from './config/runNumber.js';
 export type { ReporterConfig } from './config/types.js';
@@ -36,6 +37,7 @@ export type { HistoryStore } from './history/HistoryStore.js';
 export { migrateJsonlToSqlite } from './history/migration.js';
 export type { MigrationOptions, MigrationResult } from './history/migration.js';
 export { aggregateAttachmentNotices } from './history/attachmentNotices.js';
+export { readCoverageReportFile, resolvePostRunCoveragePayload } from './history/coverageFile.js';
 export { uploadLocalRunsToRemote } from './history/upload.js';
 export type { UploadLocalRunsOptions, UploadLocalRunsResult } from './history/upload.js';
 

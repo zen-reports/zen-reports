@@ -1,17 +1,21 @@
 /// <reference types="node" />
 
-import MCR from 'monocart-coverage-reports';
 import { resolve } from 'node:path';
+import {
+  createPlaywrightCoverageCollector,
+  type PlaywrightCoverageCollector,
+} from '@zen-reports/zen-coverage/playwright';
 
 /**
- * Creates a configured `monocart-coverage-reports` instance for Zen UI E2E tests.
- * @returns Configured `CoverageReport` instance targeting `packages/ui/coverage-e2e`.
+ * Creates a configured `@zen-reports/zen-coverage` Playwright collector for Zen UI E2E tests.
+ *
+ * @returns Configured `PlaywrightCoverageCollector` targeting `packages/ui/coverage-e2e`.
  */
-export function createCoverageReport() {
-  return MCR({
+export function createCoverageReport(): PlaywrightCoverageCollector {
+  return createPlaywrightCoverageCollector({
     name: 'Zen UI E2E Coverage',
     outputDir: resolve(process.cwd(), 'coverage-e2e'),
-    reports: ['v8', 'console-summary', ['json', { file: 'coverage-final.json' }]],
+    formats: ['cli', 'html', 'json'],
     entryFilter: (entry) => entry.url.includes('127.0.0.1') && entry.url.includes('/src/'),
     sourceFilter: (sourcePath) => sourcePath.includes('packages/ui/src/'),
   });

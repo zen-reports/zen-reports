@@ -5,7 +5,7 @@ import { createCoverageReport } from './coverage-config';
 
 const coverageEnabled = process.env.ZEN_UI_COVERAGE === '1';
 
-const mcr = coverageEnabled ? createCoverageReport() : null;
+const coverageCollector = coverageEnabled ? createCoverageReport() : null;
 
 /**
  * Extended Playwright test fixture that collects V8 JS coverage when
@@ -18,9 +18,9 @@ export const test = base.extend<{ autoCoverage: void }>({
         await page.coverage.startJSCoverage({ resetOnNavigation: false });
       }
       await use();
-      if (coverageEnabled && mcr) {
+      if (coverageEnabled && coverageCollector) {
         const jsCoverage = await page.coverage.stopJSCoverage();
-        await mcr.add(jsCoverage);
+        await coverageCollector.add(jsCoverage);
       }
     },
     { auto: true },

@@ -90,6 +90,51 @@ CREATE TABLE IF NOT EXISTS history_attachments (
 );
 `;
 
+export const CREATE_COVERAGE_RUNS_TABLE_SQL = `
+CREATE TABLE IF NOT EXISTS history_coverage_runs (
+  run_id TEXT PRIMARY KEY REFERENCES history_runs(run_id) ON DELETE CASCADE,
+  runner TEXT,
+  generated_at TEXT NOT NULL,
+  lines_total INTEGER NOT NULL,
+  lines_covered INTEGER NOT NULL,
+  lines_pct REAL,
+  statements_total INTEGER NOT NULL,
+  statements_covered INTEGER NOT NULL,
+  statements_pct REAL,
+  functions_total INTEGER,
+  functions_covered INTEGER,
+  functions_pct REAL,
+  branches_total INTEGER,
+  branches_covered INTEGER,
+  branches_pct REAL,
+  thresholds_json TEXT,
+  threshold_passed INTEGER,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+`;
+
+export const CREATE_COVERAGE_FILES_TABLE_SQL = `
+CREATE TABLE IF NOT EXISTS history_coverage_files (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  run_id TEXT NOT NULL REFERENCES history_runs(run_id) ON DELETE CASCADE,
+  file_path TEXT NOT NULL,
+  lines_total INTEGER NOT NULL,
+  lines_covered INTEGER NOT NULL,
+  lines_pct REAL,
+  statements_total INTEGER NOT NULL,
+  statements_covered INTEGER NOT NULL,
+  statements_pct REAL,
+  functions_total INTEGER,
+  functions_covered INTEGER,
+  functions_pct REAL,
+  branches_total INTEGER,
+  branches_covered INTEGER,
+  branches_pct REAL,
+  line_hits_json TEXT,
+  details_json TEXT
+);
+`;
+
 /**
  * Individual analytics index statements. Each is executed independently during
  * schema migration so one failing index cannot silently abort the remaining creations.
@@ -102,6 +147,8 @@ export const CREATE_INDEXES_STATEMENTS = [
   'CREATE INDEX IF NOT EXISTS idx_hist_att_run_id ON history_attachments(run_id);',
   'CREATE INDEX IF NOT EXISTS idx_hist_att_file_title ON history_attachments(test_file, test_title);',
   'CREATE INDEX IF NOT EXISTS idx_hist_att_test_project ON history_attachments(test_file, test_title, project);',
+  'CREATE INDEX IF NOT EXISTS idx_history_cov_files_run_id ON history_coverage_files(run_id);',
+  'CREATE UNIQUE INDEX IF NOT EXISTS idx_history_cov_files_run_path ON history_coverage_files(run_id, file_path);',
 ];
 
 export const CREATE_INDEXES_SQL = `${CREATE_INDEXES_STATEMENTS.join('\n')}`;
@@ -159,12 +206,16 @@ export const CREATE_TABLES_SQL = [
   CREATE_RUNS_TABLE_SQL,
   CREATE_TEST_CASES_TABLE_SQL,
   CREATE_ATTACHMENTS_TABLE_SQL,
+  CREATE_COVERAGE_RUNS_TABLE_SQL,
+  CREATE_COVERAGE_FILES_TABLE_SQL,
 ];
 
 export const INIT_SCHEMA_STATEMENTS = [
   CREATE_RUNS_TABLE_SQL,
   CREATE_TEST_CASES_TABLE_SQL,
   CREATE_ATTACHMENTS_TABLE_SQL,
+  CREATE_COVERAGE_RUNS_TABLE_SQL,
+  CREATE_COVERAGE_FILES_TABLE_SQL,
   CREATE_INDEXES_SQL,
   CREATE_HISTORY_VIEW_SQL,
 ];

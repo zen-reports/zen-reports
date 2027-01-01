@@ -1,4 +1,4 @@
-import type { HistoryConfig } from '@zen-reports/zen-core';
+import type { CoverageConfig, HistoryConfig } from '@zen-reports/zen-core';
 
 /**
  * Fully resolved reporter configuration shared by all Zen Reports integrations.
@@ -42,4 +42,6 @@ export interface ReporterConfig {
   systemNotices?: string[];
   /** Whether JSONL error logging to `outputDir` is enabled. */
   errorLog: boolean;
+  /** Optional code coverage configuration. */
+  coverage?: CoverageConfig;
 }

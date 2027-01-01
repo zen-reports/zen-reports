@@ -15,12 +15,15 @@ import {
   getOsName,
   getPlaywrightVersion,
   resolveConfig,
+  resolvePostRunCoveragePayload,
   writeRunHistory,
   type ReporterConfig,
 } from '@zen-reports/zen-runtime';
+import { createPlaywrightCoverageCollector } from '@zen-reports/zen-coverage/playwright';
 import { processAttachments } from './attachmentManager';
 import {
   convertPlaywrightSteps,
+  evaluateCoverageThresholds,
   formatZenMessage,
   sanitizeAnsi,
   setFsModule,
@@ -40,6 +43,7 @@ import type {
   RemoteHistoryConfig,
 } from '@zen-reports/zen-core';
 import type {
+  CoverageReportPayload,
   ReportData,
   ResultSummary,
   TestCase as TestCaseModel,
@@ -538,6 +542,56 @@ class ZenReporter implements Reporter {
     const suites = this.buildSuites();
     const stepCategories = countStepCategories(suites);
 
+    let coveragePayload: CoverageReportPayload | undefined;
+    const covCfg = this.reportConfig.coverage;
+    if (covCfg?.enabled) {
+      // Prefer raw V8 chunks from the current run over any stale coverage-final.json on disk.
+      const covOutDir = path.resolve(process.cwd(), covCfg.outputDir ?? 'coverage-e2e');
+      const rawDir = path.join(covOutDir, '.zen-coverage-raw');
+      const hasRawChunks =
+        fs.existsSync(rawDir) && fs.readdirSync(rawDir).some((f) => f.endsWith('.json'));
+
+      if (hasRawChunks) {
+        try {
+          const collector = createPlaywrightCoverageCollector({
+            outputDir: covOutDir,
+            formats: covCfg.formats ?? ['cli', 'json', 'html'],
+            include: covCfg.include,
+            exclude: covCfg.exclude,
+            thresholds: covCfg.thresholds,
+          });
+          coveragePayload = await collector.generate();
+        } catch (covErr) {
+          this.errorLogger?.log(
+            'WARN',
+            'Report Generation',
+            'Failed to generate Playwright coverage report',
+            covErr
+          );
+        }
+      } else {
+        coveragePayload =
+          resolvePostRunCoveragePayload(
+            covCfg,
+            process.cwd(),
+            this.reportConfig.outputDir,
+            'playwright',
+            Number.isFinite(startTimeMs) ? startTimeMs : undefined
+          ) ?? undefined;
+        if (coveragePayload && covCfg.thresholds) {
+          const passed = evaluateCoverageThresholds(coveragePayload.summary, covCfg.thresholds);
+          coveragePayload = {
+            ...coveragePayload,
+            thresholds: covCfg.thresholds,
+            thresholdPassed: passed,
+          };
+          if (passed === false) {
+            process.exitCode = 1;
+          }
+        }
+      }
+    }
+
     if (this.reportConfig.enableHistory !== false) {
       const historyOptions =
         typeof this.reportConfig.history === 'object' &&
@@ -566,6 +620,7 @@ class ZenReporter implements Reporter {
         windowSize: historyOptions?.windowSize,
         configWarnings: this.reportConfig.configWarnings,
         systemNotices: this.reportConfig.systemNotices,
+        coverage: coveragePayload,
         onResolvedTestRunName: (resolvedName) => {
           this.reportConfig.testRunName = resolvedName;
         },

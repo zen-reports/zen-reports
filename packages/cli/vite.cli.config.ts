@@ -24,6 +24,8 @@ export default defineConfig({
         'stream',
         'util',
         '@zen-reports/zen-core',
+        '@zen-reports/zen-coverage',
+        '@zen-reports/zen-coverage/node',
         '@zen-reports/zen-runtime',
       ],
       output: {

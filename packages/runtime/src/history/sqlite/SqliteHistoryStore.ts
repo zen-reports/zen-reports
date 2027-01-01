@@ -1,11 +1,22 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import type {
+  CoverageHistoryData,
+  CoverageHistoryQueryOptions,
+  CoverageReportPayload,
+  CoverageRunFileReport,
+  CoverageRunReport,
   HistoryData,
   HistoryQueryOptions,
   RemoteProjectSummary,
   ReportData,
 } from '@zen-reports/zen-core';
+import {
+  queryCoverageHistory,
+  queryRunCoverage,
+  queryRunCoverageFile,
+  saveCoverageInDb,
+} from './coverage.js';
 import { buildRunId } from '../../runHistory.js';
 import type { WriteRunHistoryOptions } from '../../runHistoryWriter.js';
 import { queryHistoryData } from './analytics.js';
@@ -204,6 +215,59 @@ export class SqliteHistoryStore implements HistoryStore {
   async getRunReport(runId: string): Promise<ReportData | null> {
     const db = await this.readyDb();
     return queryRunReport(db, runId);
+  }
+
+  /**
+   * Persists or idempotently replaces coverage metrics and file details for a recorded run.
+   *
+   * @param runId - Existing run identifier in `history_runs`.
+   * @param coverage - Canonical coverage report payload.
+   * @returns Resolves once persisted inside a SQLite transaction.
+   */
+  async saveCoverage(runId: string, coverage: CoverageReportPayload): Promise<void> {
+    const db = await this.readyDb();
+    saveCoverageInDb(db, runId, coverage);
+  }
+
+  /**
+   * Retrieves run-level and per-file coverage metrics from SQLite.
+   *
+   * @param runId - Run identifier to query.
+   * @param options - Optional flags (`includeLines` defaults to `false`).
+   * @returns Run coverage report or `null` when not found.
+   */
+  async getRunCoverage(
+    runId: string,
+    options: { includeLines?: boolean } = {}
+  ): Promise<CoverageRunReport | null> {
+    const db = await this.readyDb();
+    return queryRunCoverage(db, runId, options.includeLines ?? false);
+  }
+
+  /**
+   * Retrieves per-file coverage metrics and line hits from SQLite.
+   *
+   * @param runId - Run identifier to query.
+   * @param filePath - POSIX relative file path.
+   * @returns Per-file coverage detail or `null` when not found.
+   */
+  async getRunCoverageFile(runId: string, filePath: string): Promise<CoverageRunFileReport | null> {
+    const db = await this.readyDb();
+    return queryRunCoverageFile(db, runId, filePath);
+  }
+
+  /**
+   * Queries historical per-run coverage summaries ordered oldest-first.
+   *
+   * @param options - Optional window size and filter criteria.
+   * @returns `CoverageHistoryData` with oldest-first runs.
+   */
+  async getCoverageHistory(
+    options: CoverageHistoryQueryOptions = {}
+  ): Promise<CoverageHistoryData> {
+    const db = await this.readyDb();
+    const windowSize = options.windowSize ?? this.windowSize;
+    return queryCoverageHistory(db, windowSize, options.filters);
   }
 
   /**

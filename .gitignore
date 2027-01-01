@@ -24,7 +24,8 @@ zen-report*/
 blob-report*/
 
 # Coverage
-coverage/
+/coverage/
+packages/*/coverage/
 coverage-e2e/
 coverage-combined/
 .tmp-e2e-server-fixture/

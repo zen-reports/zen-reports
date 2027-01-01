@@ -7,6 +7,7 @@ import {
 import type { HistoryConfig } from '@zen-reports/zen-core';
 import { detectPackageManager } from '../packageManager.js';
 import { findClosestConfigKey, KNOWN_CONFIG_KEYS, RUNNER_INTERNAL_KEYS } from './configKeys.js';
+import { resolveCoverageOptions } from './coverageOptions.js';
 import { resolveExecutorInfo } from './executor.js';
 import { resolveHistoryOptions } from './historyOptions.js';
 import { loadZenConfig } from './loadZenConfig.js';
@@ -175,6 +176,9 @@ export function resolveConfig(
   configWarnings.push(...historyResolution.warnings);
   configErrors.push(...historyResolution.errors);
 
+  const coverageResolution = resolveCoverageOptions(rawConfig.coverage, cwd);
+  configWarnings.push(...coverageResolution.warnings);
+
   if (minimalReport) {
     enableHistory = false;
   } else if (rawConfig.enableHistory !== undefined && history === undefined) {
@@ -272,5 +276,6 @@ export function resolveConfig(
     errorLog: resolveErrorLogEnabled(
       typeof rawConfig.errorLog === 'boolean' ? rawConfig.errorLog : undefined
     ),
+    ...(coverageResolution.coverage ? { coverage: coverageResolution.coverage } : {}),
   };
 }

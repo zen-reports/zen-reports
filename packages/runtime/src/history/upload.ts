@@ -1,6 +1,6 @@
 import type { RemoteHistoryConfig, TestCase } from '@zen-reports/zen-core';
 import { normalizeRunner } from '../runHistory.js';
-import { RemoteHistoryStore } from './RemoteHistoryStore.js';
+import { RemoteHistoryError, RemoteHistoryStore } from './RemoteHistoryStore.js';
 import { SqliteHistoryStore } from './sqlite/SqliteHistoryStore.js';
 
 export interface UploadLocalRunsOptions {
@@ -72,7 +72,7 @@ export async function uploadLocalRunsToRemote(
         const inferredRunner = normalizeRunner(testRun.runner, testRun.summary);
         const rawSystemNotices = await sqliteStore.getRawSystemNotices(runId);
 
-        await remoteStore.saveRun({
+        const remoteRunId = await remoteStore.saveRun({
           startTime: testRun.summary.startTime,
           testRunName: testRun.testRunName || runId,
           rawTestRunName: testRun.rawTestRunName,
@@ -88,6 +88,25 @@ export async function uploadLocalRunsToRemote(
           configWarnings: testRun.configWarnings,
           systemNotices: rawSystemNotices,
         });
+
+        const localCoverage = await sqliteStore.getRunCoverage(runId, { includeLines: true });
+        if (localCoverage) {
+          try {
+            await remoteStore.saveCoverage(remoteRunId, {
+              schemaVersion: 1,
+              runner: localCoverage.runner ?? undefined,
+              generatedAt: localCoverage.generatedAt,
+              summary: localCoverage.summary,
+              thresholds: localCoverage.thresholds ?? null,
+              thresholdPassed: localCoverage.thresholdPassed ?? null,
+              files: localCoverage.files,
+            });
+          } catch (covErr) {
+            if (!(covErr instanceof RemoteHistoryError && covErr.status === 404)) {
+              throw covErr;
+            }
+          }
+        }
 
         uploadedRunIds.push(runId);
 

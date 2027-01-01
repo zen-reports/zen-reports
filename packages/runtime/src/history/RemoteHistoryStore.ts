@@ -20,6 +20,11 @@ import type {
   AttachmentNotice,
   AttachmentNoticeCategory,
   AttachmentNoticeSeverity,
+  CoverageHistoryData,
+  CoverageHistoryQueryOptions,
+  CoverageReportPayload,
+  CoverageRunFileReport,
+  CoverageRunReport,
   FailedAttempt,
   HistoryAnalyticsSection,
   HistoryData,
@@ -1599,6 +1604,211 @@ export class RemoteHistoryStore implements HistoryStore {
         attachmentNotices,
       },
     };
+  }
+
+  /**
+   * Uploads or idempotently replaces coverage data for a persisted run via
+   * `POST /api/v1/runs/:runId/coverage`.
+   *
+   * Throws `RemoteHistoryError` on HTTP error responses (`400`/`401`/`403`/`404`/`409`)
+   * or `RemoteNetworkError` on timeout/network/JSON failures.
+   *
+   * @param runId - Remote run identifier.
+   * @param coverage - Canonical coverage report payload.
+   * @returns Resolves once the server acknowledges coverage ingestion.
+   */
+  async saveCoverage(runId: string, coverage: CoverageReportPayload): Promise<void> {
+    const url = `${this.serverUrl}/api/v1/runs/${encodeURIComponent(runId)}/coverage`;
+    const ingestTimeoutMs = Math.max(this.timeoutMs, 30000);
+    const res = await this.fetchWithTimeout(
+      url,
+      {
+        method: 'POST',
+        headers: this.getHeaders(),
+        body: JSON.stringify(coverage),
+      },
+      ingestTimeoutMs
+    );
+
+    if (!res.ok) {
+      const detail = await this.readErrorMessage(res);
+      throw new RemoteHistoryError(
+        res.status,
+        `Failed to save coverage for run "${runId}" (${res.status}): ${detail}`
+      );
+    }
+
+    await this.parseJsonResponse<unknown>(res, url);
+  }
+
+  /**
+   * Fetches run coverage summary and file metrics via `GET /api/v1/runs/:runId/coverage`.
+   *
+   * Returns `null` on `404`; throws `RemoteHistoryError` on other HTTP errors (e.g. `403`
+   * project scope mismatch) and `RemoteNetworkError` on transport or malformed responses.
+   *
+   * @param runId - Remote run identifier.
+   * @param options - Optional flags (`includeLines` defaults to `false`).
+   * @returns `CoverageRunReport` or `null` when not found.
+   */
+  async getRunCoverage(
+    runId: string,
+    options: { includeLines?: boolean } = {}
+  ): Promise<CoverageRunReport | null> {
+    const includeLines = options.includeLines ?? false;
+    const url = `${this.serverUrl}/api/v1/runs/${encodeURIComponent(runId)}/coverage?includeLines=${includeLines}`;
+    const res = await this.fetchWithTimeout(url, {
+      headers: this.getHeaders(),
+    });
+
+    if (res.status === 404) {
+      return null;
+    }
+
+    if (!res.ok) {
+      const detail = await this.readErrorMessage(res);
+      throw new RemoteHistoryError(
+        res.status,
+        `Failed to fetch coverage for run "${runId}" (${res.status}): ${detail}`
+      );
+    }
+
+    const payload = await this.parseJsonResponse<unknown>(res, url);
+    const obj = payload as Record<string, unknown> | null;
+    if (
+      typeof obj !== 'object' ||
+      obj === null ||
+      Array.isArray(obj) ||
+      typeof obj.runId !== 'string' ||
+      typeof obj.summary !== 'object' ||
+      obj.summary === null ||
+      Array.isArray(obj.summary) ||
+      !Array.isArray(obj.files)
+    ) {
+      throw new RemoteNetworkError(
+        'invalid-response',
+        `Invalid coverage response from ${redactUrl(url)}: expected runId, summary, and files array`
+      );
+    }
+
+    return payload as CoverageRunReport;
+  }
+
+  /**
+   * Fetches per-file coverage metrics and line hits via `GET /api/v1/runs/:runId/coverage/file`.
+   *
+   * Returns `null` on `404`; throws `RemoteHistoryError` on other HTTP errors and
+   * `RemoteNetworkError` on transport or malformed responses.
+   *
+   * @param runId - Remote run identifier.
+   * @param filePath - POSIX relative file path within the run's coverage report.
+   * @returns `CoverageRunFileReport` or `null` when missing.
+   */
+  async getRunCoverageFile(runId: string, filePath: string): Promise<CoverageRunFileReport | null> {
+    if (!filePath || !filePath.trim()) {
+      throw new Error('filePath is required for getRunCoverageFile');
+    }
+    const url = `${this.serverUrl}/api/v1/runs/${encodeURIComponent(runId)}/coverage/file?path=${encodeURIComponent(filePath)}`;
+    const res = await this.fetchWithTimeout(url, {
+      headers: this.getHeaders(),
+    });
+
+    if (res.status === 404) {
+      return null;
+    }
+
+    if (!res.ok) {
+      const detail = await this.readErrorMessage(res);
+      throw new RemoteHistoryError(
+        res.status,
+        `Failed to fetch coverage file "${filePath}" for run "${runId}" (${res.status}): ${detail}`
+      );
+    }
+
+    const payload = await this.parseJsonResponse<unknown>(res, url);
+    const obj = payload as Record<string, unknown> | null;
+    if (
+      typeof obj !== 'object' ||
+      obj === null ||
+      Array.isArray(obj) ||
+      typeof obj.runId !== 'string' ||
+      typeof obj.filePath !== 'string' ||
+      typeof obj.summary !== 'object' ||
+      obj.summary === null ||
+      Array.isArray(obj.summary) ||
+      typeof obj.lineHits !== 'object' ||
+      obj.lineHits === null ||
+      Array.isArray(obj.lineHits)
+    ) {
+      throw new RemoteNetworkError(
+        'invalid-response',
+        `Invalid coverage file response from ${redactUrl(url)}: expected runId, filePath, summary, and lineHits`
+      );
+    }
+
+    return payload as CoverageRunFileReport;
+  }
+
+  /**
+   * Queries historical per-run coverage summaries via `GET /api/v1/history/coverage`.
+   *
+   * Gracefully returns `{ runs: [] }` when an older remote server responds with `404`.
+   * Falls back to `this.projectId` when `options.filters` omits `projectId`.
+   *
+   * @param options - Query options (`windowSize` 1..200 default 50, plus project/env/gitBranch filters).
+   * @returns Historical coverage trend points ordered oldest-first.
+   */
+  async getCoverageHistory(
+    options: CoverageHistoryQueryOptions = {}
+  ): Promise<CoverageHistoryData> {
+    const windowSize = Math.min(200, Math.max(1, Math.trunc(options.windowSize ?? 50)));
+    const filters = options.filters ?? {};
+    const params = new URLSearchParams({ windowSize: String(windowSize) });
+    const effectiveProjectId = filters.projectId ?? this.projectId;
+    if (effectiveProjectId) {
+      params.set('projectId', effectiveProjectId);
+    }
+    if (filters.executionEnvironment) {
+      params.set('executionEnvironment', filters.executionEnvironment);
+    }
+    if (filters.testEnvironment) {
+      params.set('testEnvironment', filters.testEnvironment);
+    }
+    if (filters.gitBranch) {
+      params.set('gitBranch', filters.gitBranch);
+    }
+
+    const url = `${this.serverUrl}/api/v1/history/coverage?${params.toString()}`;
+    const res = await this.fetchWithTimeout(url, {
+      headers: this.getHeaders(),
+    });
+
+    if (res.status === 404) {
+      return { runs: [] };
+    }
+
+    if (!res.ok) {
+      const detail = await this.readErrorMessage(res);
+      throw new RemoteHistoryError(
+        res.status,
+        `Failed to query coverage history (${res.status}): ${detail}`
+      );
+    }
+
+    const payload = await this.parseJsonResponse<unknown>(res, url);
+    if (
+      typeof payload !== 'object' ||
+      payload === null ||
+      Array.isArray(payload) ||
+      !Array.isArray((payload as Record<string, unknown>).runs)
+    ) {
+      throw new RemoteNetworkError(
+        'invalid-response',
+        `Invalid coverage history response from ${redactUrl(url)}: expected "runs" array`
+      );
+    }
+
+    return payload as CoverageHistoryData;
   }
 
   /**

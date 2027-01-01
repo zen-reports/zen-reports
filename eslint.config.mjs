@@ -32,7 +32,8 @@ export default defineConfig([
       'zen-report*',
       'zen-report*/',
       '**/zen-report*/',
-      '**/coverage/**',
+      'coverage/**',
+      'packages/*/coverage/**',
       '**/coverage-e2e/**',
       '**/coverage-combined/**',
     ],
@@ -73,6 +74,7 @@ export default defineConfig([
   {
     files: [
       'packages/core/tests/**/*.{js,ts,tsx}',
+      'packages/coverage/tests/**/*.{js,ts,tsx}',
       'packages/cli/tests/**/*.{js,ts,tsx}',
       'packages/runtime/tests/**/*.{js,ts,tsx}',
       'packages/ui/tests/**/*.{js,ts,tsx}',

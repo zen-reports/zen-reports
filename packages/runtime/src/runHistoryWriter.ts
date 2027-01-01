@@ -7,6 +7,7 @@ import { buildRunId, deriveProjectId } from './runHistory.js';
 import { formatZenMessage } from '@zen-reports/zen-core';
 import type {
   AttachmentNotice,
+  CoverageReportPayload,
   HistoryConfig,
   ResultSummary,
   TestCase,
@@ -51,6 +52,8 @@ export interface WriteRunHistoryOptions {
   systemNotices?: string[];
   /** Structured per-attachment upload notices to persist in SQLite and pending-run sidecars. */
   attachmentNotices?: AttachmentNotice[];
+  /** Optional canonical coverage payload to persist/upload after `saveRun` completes. */
+  coverage?: CoverageReportPayload;
   onResolvedTestRunName?: (resolvedName: string) => void;
 }
 
@@ -148,6 +151,7 @@ async function saveRunWithRetry(
   windowSize?: number
 ): Promise<SaveResult> {
   let lastError: unknown;
+  let savedRunId: string | undefined;
   for (let attempt = 1; attempt <= MAX_SAVE_ATTEMPTS; attempt++) {
     try {
       const store = new SqliteHistoryStore({
@@ -157,7 +161,12 @@ async function saveRunWithRetry(
         autoMigrate: !shouldSkipJsonlAutoMigrate(options.historyConfig),
       });
       try {
-        await store.saveRun(options);
+        if (!savedRunId) {
+          savedRunId = await store.saveRun(options);
+        }
+        if (options.coverage) {
+          await store.saveCoverage(savedRunId, options.coverage);
+        }
         return { ok: true };
       } finally {
         await store.close();
@@ -226,6 +235,9 @@ async function rehydratePendingRuns(
       let runId: string;
       try {
         runId = await store.saveRun(withResolvedProjectId(pending));
+        if (pending.coverage) {
+          await store.saveCoverage(runId, pending.coverage);
+        }
       } finally {
         await store.close();
       }
@@ -371,18 +383,36 @@ export async function writeRunHistory(
           ...options.historyConfig,
           outputDir: options.outputDir,
         });
-        await remoteStore.saveRun(options);
+        const remoteRunId = await remoteStore.saveRun(options);
         const resolvedName = remoteStore.getLastSavedRunName();
         if (resolvedName && options.onResolvedTestRunName) {
           options.onResolvedTestRunName(resolvedName);
         }
+        const coverageNotices: string[] = [];
+        if (options.coverage) {
+          try {
+            await remoteStore.saveCoverage(remoteRunId, options.coverage);
+          } catch (covErr) {
+            const msg = covErr instanceof Error ? covErr.message : String(covErr);
+            printZenWarning(
+              'Remote coverage upload failed; test run was saved without coverage.',
+              msg
+            );
+            coverageNotices.push(
+              `warning:Remote coverage upload failed (${msg}). Test run was saved without coverage.`
+            );
+          }
+        }
         const attachmentNotices = remoteStore.getLastSavedAttachmentNotices();
-        const aggregatedNotices = aggregateAttachmentNotices(attachmentNotices);
-        if (aggregatedNotices.length > 0) {
-          printAggregatedAttachmentNotices(aggregatedNotices);
+        const aggregatedAttachmentNotices = aggregateAttachmentNotices(attachmentNotices);
+        if (aggregatedAttachmentNotices.length > 0) {
+          printAggregatedAttachmentNotices(aggregatedAttachmentNotices);
+        }
+        const combinedNotices = [...aggregatedAttachmentNotices, ...coverageNotices];
+        if (combinedNotices.length > 0) {
           return options.systemNotices
-            ? [...options.systemNotices, ...aggregatedNotices]
-            : aggregatedNotices;
+            ? [...options.systemNotices, ...combinedNotices]
+            : combinedNotices;
         }
         return options.systemNotices;
       } catch (remoteError) {

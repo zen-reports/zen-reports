@@ -1,6 +1,7 @@
 dist
 node_modules
-coverage
+/coverage
+packages/*/coverage
 test-results
 .playwright
 .playwright-cli

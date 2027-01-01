@@ -16,6 +16,7 @@ export const KNOWN_CONFIG_KEYS = new Set([
   'openAutomatically',
   'systemNotices',
   'errorLog',
+  'coverage',
 ]);
 
 /**

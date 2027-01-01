@@ -15,9 +15,15 @@ export {
   SqliteHistoryStore,
   loadZenConfig,
   migrateJsonlToSqlite,
+  readCoverageReportFile,
+  resolveCoverageOptions,
+  resolveHistoryDbPath,
+  resolvePostRunCoveragePayload,
   updateReportHtmlFiles,
   uploadLocalRunsToRemote,
 } from '@zen-reports/zen-runtime';
+export { generateCoverageReports, mergeCoverageReports } from '@zen-reports/zen-coverage';
+export { collectNodeV8Coverage, runNodeTestsWithCoverage } from '@zen-reports/zen-coverage/node';
 export {
   getOsName,
   getPlaywrightVersion,

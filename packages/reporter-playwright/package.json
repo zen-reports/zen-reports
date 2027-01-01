@@ -33,6 +33,7 @@
   },
   "dependencies": {
     "@zen-reports/zen-core": "^1.0.0-beta.0",
+    "@zen-reports/zen-coverage": "^1.0.0-beta.0",
     "@zen-reports/zen-runtime": "^1.0.0-beta.0"
   },
   "peerDependencies": {

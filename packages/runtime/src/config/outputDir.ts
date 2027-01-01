@@ -40,6 +40,28 @@ function realPathOf(target: string): string {
 }
 
 /**
+ * Checks whether `rawPath` resolves lexically and via realpath inside `cwd`.
+ *
+ * @param rawPath - Relative or candidate path string.
+ * @param cwd - Project root directory the path must remain inside.
+ * @returns True if `rawPath` is safely contained within `cwd`.
+ */
+export function isPathInsideCwd(rawPath: string, cwd: string): boolean {
+  const resolved = path.resolve(cwd, rawPath);
+  const sep = path.sep;
+  if (!isPathContained(resolved, cwd, sep)) {
+    return false;
+  }
+  try {
+    const realCwd = fs.realpathSync(cwd);
+    const realResolved = realPathOf(resolved);
+    return isPathContained(realResolved, realCwd, sep);
+  } catch {
+    return true;
+  }
+}
+
+/**
  * Validates and resolves the `outputDir` reporter option.
  *
  * The raw value must be a non-empty string that resolves inside `cwd` (both the

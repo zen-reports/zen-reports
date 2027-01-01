@@ -110,6 +110,7 @@ When tests are executed with Zen Reports configured as the Playwright or Vitest 
 
 | `npx zr env` | Print diagnostic system information (Node.js, OS, the detected test runner version (`@playwright/test` or `vitest`), and the `zen-reporter` version). |
 | `npx zr mcp [--local \| --remote]` | Start a stdio MCP server exposing `get_schema`, `query_reports`, and `debug_latest_failures` for AI agents (auto-detects remote Zen Server or local SQLite `history.db`). |
+| `npx zr coverage <subcommand>` | Manage and format code coverage reports: `report` (format `coverage-final.json`), `merge <files...>` (combine reports), `upload <runId>` (attach coverage to a local or `--remote` run), and `node [args...]` (run `node --test` with `NODE_V8_COVERAGE`). |
 | `npx zr version`, `-v`, `--version` | Print the `@zen-reports/zen-cli` package version. |
 | `npx zr help`, `-h`, `--help` | Print standard CLI help and subcommand descriptions. |
 

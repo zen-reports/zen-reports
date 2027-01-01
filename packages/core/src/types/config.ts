@@ -1,3 +1,4 @@
+import type { CoverageConfig } from './coverage.js';
 import type { HistoryConfig } from './history.js';
 
 /**
@@ -37,4 +38,6 @@ export interface ZenReporterOptions {
   systemNotices?: string[];
   /** Whether to write a JSONL error log file in `outputDir` when errors occur. Defaults to `true`. */
   errorLog?: boolean;
+  /** Optional code coverage configuration for collection, formatting, and history upload. */
+  coverage?: CoverageConfig;
 }

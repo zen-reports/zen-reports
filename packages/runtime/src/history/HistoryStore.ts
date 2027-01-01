@@ -1,4 +1,13 @@
-import type { HistoryData, HistoryQueryOptions, RemoteProjectSummary } from '@zen-reports/zen-core';
+import type {
+  CoverageHistoryData,
+  CoverageHistoryQueryOptions,
+  CoverageReportPayload,
+  CoverageRunFileReport,
+  CoverageRunReport,
+  HistoryData,
+  HistoryQueryOptions,
+  RemoteProjectSummary,
+} from '@zen-reports/zen-core';
 import type { WriteRunHistoryOptions } from '../runHistoryWriter.js';
 
 /**
@@ -68,6 +77,44 @@ export interface HistoryStore {
    * @returns Reconstructed ReportData object or null if not found.
    */
   getRunReport(runId: string): Promise<import('@zen-reports/zen-core').ReportData | null>;
+
+  /**
+   * Persists or idempotently replaces coverage metrics and per-file details for a recorded run.
+   *
+   * @param runId - Unique identifier of the run in history storage.
+   * @param coverage - Canonical coverage report payload to persist.
+   * @returns Resolves once coverage persistence completes.
+   */
+  saveCoverage(runId: string, coverage: CoverageReportPayload): Promise<void>;
+
+  /**
+   * Retrieves coverage summary and file metrics for a specific run.
+   *
+   * @param runId - Unique identifier of the run.
+   * @param options - Optional query flags (e.g. `includeLines` to include per-file `lineHits`).
+   * @returns Run coverage report or `null` if the run or coverage data does not exist.
+   */
+  getRunCoverage(
+    runId: string,
+    options?: { includeLines?: boolean }
+  ): Promise<CoverageRunReport | null>;
+
+  /**
+   * Retrieves detailed coverage metrics and line hits for a single file within a run.
+   *
+   * @param runId - Unique identifier of the run.
+   * @param filePath - POSIX relative file path within the coverage report.
+   * @returns Per-file coverage detail or `null` if the run or file is not found.
+   */
+  getRunCoverageFile(runId: string, filePath: string): Promise<CoverageRunFileReport | null>;
+
+  /**
+   * Queries historical per-run coverage summaries ordered oldest-first for trend visualization.
+   *
+   * @param options - Optional window size and filter criteria (project, environment, git branch).
+   * @returns Historical coverage trend points.
+   */
+  getCoverageHistory(options?: CoverageHistoryQueryOptions): Promise<CoverageHistoryData>;
 
   /**
    * Closes database connections, flushes buffered writes, or releases file locks.

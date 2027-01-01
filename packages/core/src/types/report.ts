@@ -1,3 +1,4 @@
+import type { CoverageConfig } from './coverage.js';
 import type { HistoryConfig } from './history.js';
 import type { AttachmentNotice } from './notifications.js';
 /**
@@ -160,4 +161,5 @@ export interface ReporterConfig {
   minimalReport?: boolean;
   openAutomatically?: 'always' | 'never' | 'on-failure-only';
   systemNotices?: string[];
+  coverage?: CoverageConfig;
 }

@@ -22,6 +22,7 @@ export default defineConfig({
           ],
           include: [
             'tests/reporter.test.ts',
+            'tests/coverage-wiring.test.ts',
             'tests/attachments.test.ts',
             'tests/artifacts-fixture.test.ts',
             'tests/config.spec.ts',

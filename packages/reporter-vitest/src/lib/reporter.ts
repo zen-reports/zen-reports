@@ -11,6 +11,7 @@ import {
   RemoteHistoryStore,
   resolveConfig,
   resolveHistoryDbPath,
+  resolvePostRunCoveragePayload,
   SqliteHistoryStore,
   updateReportHtmlFiles,
   writeRunHistory,
@@ -18,6 +19,8 @@ import {
 } from '@zen-reports/zen-runtime';
 import type {
   Annotation,
+  CoverageConfig,
+  CoverageReportPayload,
   HistoryConfig,
   ProgressMode,
   ReportData,
@@ -29,6 +32,7 @@ import type {
   TestSuite,
 } from '@zen-reports/zen-core';
 import {
+  evaluateCoverageThresholds,
   formatZenMessage,
   countStepCategories,
   generateTerminalSummaryTable,
@@ -79,6 +83,8 @@ export interface ZenVitestReporterOptions {
   systemNotices?: string[];
   /** Whether to write the JSONL error log for warnings and errors. Defaults to true. */
   errorLog?: boolean;
+  /** Optional code coverage configuration. */
+  coverage?: CoverageConfig;
 }
 
 export interface VitestErrorLike {
@@ -291,6 +297,7 @@ export class ZenVitestReporter {
   private reportConfig: ReturnType<typeof resolveConfig> | undefined;
   private progressPrinter = new ProgressPrinter();
   private errorLogger?: ErrorLogger;
+  private inMemoryCoverage: CoverageReportPayload | null = null;
   private caseSeq = 0;
   private readonly suitesByModule = new Map<string, TestSuite>();
   private readonly logsByTaskId = new Map<string, { stdout: string[]; stderr: string[] }>();
@@ -528,6 +535,26 @@ export class ZenVitestReporter {
   }
 
   /**
+   * Called by Vitest right before `onTestRunEnd` when coverage generation finishes.
+   * Captures canonical `CoverageReportPayload` objects emitted by `@zen-reports/zen-coverage/vitest`.
+   *
+   * @param coverage - Coverage payload emitted by the active Vitest coverage provider.
+   * @returns {void}
+   */
+  onCoverage(coverage: unknown): void {
+    if (
+      typeof coverage === 'object' &&
+      coverage !== null &&
+      !Array.isArray(coverage) &&
+      (coverage as Record<string, unknown>).schemaVersion === 1 &&
+      typeof (coverage as Record<string, unknown>).summary === 'object' &&
+      Array.isArray((coverage as Record<string, unknown>).files)
+    ) {
+      this.inMemoryCoverage = coverage as CoverageReportPayload;
+    }
+  }
+
+  /**
    * Called when the Vitest test run finishes.
    *
    * @returns {Promise<void>}
@@ -585,6 +612,34 @@ export class ZenVitestReporter {
           ? config.history
           : undefined;
 
+      let coveragePayload: CoverageReportPayload | undefined =
+        config.coverage?.enabled === false
+          ? undefined
+          : (this.inMemoryCoverage ??
+            resolvePostRunCoveragePayload(
+              config.coverage,
+              process.cwd(),
+              config.outputDir,
+              'vitest',
+              this.startMs > 0 ? this.startMs : undefined
+            ) ??
+            undefined);
+
+      if (coveragePayload && config.coverage?.thresholds && !this.inMemoryCoverage) {
+        const passed = evaluateCoverageThresholds(
+          coveragePayload.summary,
+          config.coverage.thresholds
+        );
+        coveragePayload = {
+          ...coveragePayload,
+          thresholds: config.coverage.thresholds,
+          thresholdPassed: passed,
+        };
+        if (passed === false) {
+          process.exitCode = 1;
+        }
+      }
+
       if (config.enableHistory !== false) {
         const updatedSystemNotices = await writeRunHistory({
           startTime: summary.startTime,
@@ -605,6 +660,7 @@ export class ZenVitestReporter {
           windowSize: localHistoryOpts?.windowSize,
           configWarnings: config.configWarnings,
           systemNotices: config.systemNotices,
+          coverage: coveragePayload,
           onResolvedTestRunName: (resolvedName) => {
             config.testRunName = resolvedName;
           },

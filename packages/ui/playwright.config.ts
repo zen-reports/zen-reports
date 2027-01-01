@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
-import { cpSync } from 'node:fs';
+import { cpSync, rmSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -8,6 +8,12 @@ const serverFixtureSrc = resolve(__dirname, 'e2e/fixtures/fixture-report-server'
 const serverFixtureTmp = resolve(__dirname, '.tmp-e2e-server-fixture');
 if (!process.env.TEST_WORKER_INDEX) {
   cpSync(serverFixtureSrc, serverFixtureTmp, { recursive: true, force: true });
+  if (process.env.ZEN_UI_COVERAGE === '1') {
+    rmSync(resolve(__dirname, 'coverage-e2e/.zen-coverage-raw'), {
+      recursive: true,
+      force: true,
+    });
+  }
 }
 
 /**

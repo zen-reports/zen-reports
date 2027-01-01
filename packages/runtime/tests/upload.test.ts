@@ -7,6 +7,7 @@ const mockSqliteStore = {
   listRuns: vi.fn(),
   getRunReport: vi.fn(),
   getRawSystemNotices: vi.fn(),
+  getRunCoverage: vi.fn(),
   cleanHistory: vi.fn(),
   close: vi.fn(),
 };
@@ -14,6 +15,7 @@ const mockSqliteStore = {
 const mockRemoteStore = {
   init: vi.fn(),
   saveRun: vi.fn(),
+  saveCoverage: vi.fn(),
   close: vi.fn(),
 };
 
@@ -36,9 +38,13 @@ describe('uploadLocalRunsToRemote', () => {
     mockSqliteStore.close.mockResolvedValue(undefined);
     mockSqliteStore.cleanHistory.mockResolvedValue(undefined);
     mockSqliteStore.getRawSystemNotices.mockResolvedValue(undefined);
+    mockSqliteStore.getRunCoverage.mockResolvedValue(null);
     mockRemoteStore.init.mockResolvedValue(undefined);
     mockRemoteStore.close.mockResolvedValue(undefined);
-    mockRemoteStore.saveRun.mockResolvedValue(undefined);
+    mockRemoteStore.saveRun.mockImplementation(async (opts: { testRunName?: string }) => {
+      return `remote-${opts.testRunName || 'run'}`;
+    });
+    mockRemoteStore.saveCoverage.mockResolvedValue(undefined);
   });
 
   /**
@@ -202,6 +208,53 @@ describe('uploadLocalRunsToRemote', () => {
 
     expect(vi.mocked(SqliteHistoryStore)).toHaveBeenCalledWith(
       expect.objectContaining({ dbPath: '/tmp/history.db', autoMigrate: false })
+    );
+  });
+
+  it('forwards local coverage to remoteStore.saveCoverage using the returned remote runId', async () => {
+    mockSqliteStore.listRuns.mockResolvedValue([
+      { run_id: 'local-run-1', started_at: '2026-01-01T00:00:00.000Z' },
+    ]);
+    mockSqliteStore.getRunReport.mockResolvedValue({
+      testRun: {
+        testRunName: 'cov-run',
+        projectName: 'Zen',
+        runner: 'vitest',
+        summary: createSummary(1),
+        suites: [],
+      },
+    });
+    mockSqliteStore.getRunCoverage.mockResolvedValue({
+      runId: 'local-run-1',
+      runner: 'vitest',
+      generatedAt: '2026-01-01T00:00:01.000Z',
+      summary: {
+        linesTotal: 2,
+        linesCovered: 2,
+        linesPct: 100,
+        statementsTotal: 2,
+        statementsCovered: 2,
+        statementsPct: 100,
+      },
+      thresholds: null,
+      thresholdPassed: null,
+      files: [],
+    });
+
+    const result = await uploadLocalRunsToRemote({
+      dbPath: '/tmp/history.db',
+      outputDir: '/tmp/out',
+      remoteConfig: { mode: 'remote', serverUrl: 'http://localhost:4000' },
+      runIds: ['local-run-1'],
+    });
+
+    expect(result.uploadedRunIds).toEqual(['local-run-1']);
+    expect(mockRemoteStore.saveCoverage).toHaveBeenCalledWith(
+      'remote-cov-run',
+      expect.objectContaining({
+        schemaVersion: 1,
+        runner: 'vitest',
+      })
     );
   });
 });
